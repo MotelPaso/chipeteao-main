@@ -17,7 +17,7 @@ const SILENT_LEVEL := 0.001
 
 @export_group("Canción")
 ## Archivo de la canción (.mp3, .ogg o .wav). Vacío = menús en silencio.
-@export_file("*.mp3", "*.ogg", "*.wav") var song_path: String = ""
+@export_file("*.mp3", "*.ogg", "*.wav") var song_path: String = "res://assets/audio/music/mvc3_online_lobby.mp3"
 ## Volumen de la canción, en dB (0 = como viene el archivo; -6 = la mitad).
 @export_range(-40.0, 6.0, 0.5) var volume_db: float = -6.0
 

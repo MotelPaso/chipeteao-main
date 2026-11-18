@@ -137,7 +137,7 @@ tools/verificar.sh       # import + lint + harness de UI y del selector + soaks 
 assets/
   audio/sfx/             # 24 wav sintetizados (regenerables, ver ARQUITECTURA)
   audio/ambient/         # camas de fondo: viento por bioma (forest_wind, desert_wind) y fuego (hell_fire)
-  audio/music/           # las canciones de los jefes (suenan por el bus Music)
+  audio/music/           # las canciones de los menús y de los jefes (suenan por el bus Music)
   materials/             # StandardMaterial3D .tres de los props low-poly
   enemies/enemy_look.tres  # look compartido de la horda (shiny, veneno, muerte)
   ui/menu_backdrop.tres  # fondo que comparten los menús
