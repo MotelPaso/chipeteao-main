@@ -30,6 +30,7 @@ Pools="*res://scripts/systems/autoloads/pools.gd"
 ScreenFade="*res://scripts/ui/screen_fade.gd"
 ControllerIcons="*res://addons/controller_icons/ControllerIcons.gd"
 MenuBackdrop="*res://scripts/ui/menu/menu_backdrop.gd"
+MenuMusic="*res://scenes/ui/menu/MenuMusic.tscn"
 
 [display]
 
