@@ -43,9 +43,17 @@ func _idle_visuals(_delta: float) -> void:
 	_visual.scale = Vector3.ONE * (1.0 + pulse_amount * sin(_age * pulse_speed))
 
 
-func _on_collected(collector: Node3D) -> void:
-	var health := Health.find_in(collector)
+## Cura a `raider` la fracción `fraction` (0-1) de su HP máx., como un orbe
+## recogido (también la paga TripParty por los orbes que se llevó de un mapa).
+static func heal_raider(raider: Node3D, fraction: float) -> void:
+	if raider == null:
+		return
+	var health := Health.find_in(raider)
 	if health != null:
 		# Health.heal recorta a max_hp (sin sobrecura) y no hace nada si murió.
-		health.heal(health.max_hp * heal_fraction)
+		health.heal(health.max_hp * fraction)
+
+
+func _on_collected(collector: Node3D) -> void:
+	heal_raider(collector, heal_fraction)
 	Sfx.play(&"heal")

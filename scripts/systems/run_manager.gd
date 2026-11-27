@@ -133,15 +133,26 @@ func _stage_goal() -> float:
 ## harness quita la mitad del jefe, porque un soak no puede matar a un
 ## Ancestral dentro de su tiempo. Una arena sin escena de jefe cuenta como
 ## "jefe muerto", así un bioma sin jefe igual se puede terminar.
+## Un jefe que pelea en una arena propia cuya salida lleva a la etapa
+## siguiente supera la etapa con su muerte, sin la mitad del reloj: el
+## equipo ya no vuelve al mapa a esperarla (BossArenaHost).
 func _stage_gate_open() -> bool:
+	var host := BossArenaHost.find(get_tree())
+	if host != null and host.stage_cleared_by_boss():
+		return true
 	if RunState.stage_time < _stage_goal():
 		return false
 	return _stage_fast or RunState.stage_boss_dead or not _stage_has_boss()
 
 
-## True si el spawner de esta etapa trae algún jefe.
+## True si el spawner de esta etapa trae algún jefe. Con el equipo en la
+## arena de un jefe se le pregunta al spawner del mapa suspendido: el que
+## responde al grupo es el de esa arena, que no trae jefes.
 func _stage_has_boss() -> bool:
-	var spawner := get_tree().get_first_node_in_group("enemy_spawner")
+	var host := BossArenaHost.find(get_tree())
+	var spawner: Node = host.stage_spawner() if host != null else null
+	if spawner == null:
+		spawner = get_tree().get_first_node_in_group("enemy_spawner")
 	return spawner != null and spawner.get("boss_scene") != null
 
 

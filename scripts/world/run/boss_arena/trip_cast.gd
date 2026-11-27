@@ -19,6 +19,8 @@ var _boss: BossBase = null
 var _portal: Node3D = null
 ## Segundos de juego que faltan para la salida tras la muerte del jefe (< 0 = nada pendiente).
 var _exit_left: float = -1.0
+## True desde que murió el jefe del viaje en curso.
+var _boss_down: bool = false
 
 
 func _init(host: Node) -> void:
@@ -167,8 +169,19 @@ func spawn_boss(row: Dictionary, arena: BossArena, schedule: RefCounted,
 # --- salida -----------------------------------------------------------------------
 
 ## El jefe murió: la salida de la arena llega en `seconds` segundos de juego.
-func arm_exit(seconds: float) -> void:
+## Con `hold_clock` (un viaje sin vuelta: esa muerte ya superó la etapa) el
+## anfitrión entra al grupo RunState.CLOCK_HOLD_GROUP hasta que el viaje se
+## olvida, y ningún reloj corre mientras la etapa espera su salida.
+func arm_exit(seconds: float, hold_clock: bool) -> void:
+	_boss_down = true
 	_exit_left = maxf(seconds, 0.0)
+	if hold_clock and not _host.is_in_group(RunState.CLOCK_HOLD_GROUP):
+		_host.add_to_group(RunState.CLOCK_HOLD_GROUP)
+
+
+## True desde que murió el jefe del viaje en curso.
+func boss_down() -> bool:
+	return _boss_down
 
 
 func exit_pending() -> bool:
@@ -200,9 +213,12 @@ func open_portal(row: Dictionary, arena: BossArena) -> bool:
 	return true
 
 
-## El viaje terminó: la arena se fue, con su jefe y su portal.
+## El viaje terminó: la arena se fue, con su jefe y su portal, y los relojes vuelven a correr.
 func forget() -> void:
 	_arena = null
 	_boss = null
 	_portal = null
 	_exit_left = -1.0
+	_boss_down = false
+	if _host.is_in_group(RunState.CLOCK_HOLD_GROUP):
+		_host.remove_from_group(RunState.CLOCK_HOLD_GROUP)

@@ -1,18 +1,21 @@
 class_name BossArenaPortal
 extends Interactable
-## El PORTAL DE REGRESO de la arena de un jefe (BossArenaPortal.tscn, campo
-## portal_scene de su fila en BossArenaCatalog). BossArenaHost lo cuelga de
-## la arena cuando el jefe muere y llama a open().
+## El PORTAL DE SALIDA de la arena de un jefe (campo portal_scene de su fila
+## en BossArenaCatalog: BossArenaPortal.tscn vuelve al mapa, StagePortal.tscn
+## lleva a la etapa siguiente). BossArenaHost lo cuelga de la arena cuando el
+## jefe muere y llama a open(). Cada escena guarda su color, su cierre, sus
+## textos y su sonido; los de aquí son neutros, de punto de partida.
 ##
 ## Cualquier raider vivo dentro del anillo puede tomarlo y sale TODO el
-## equipo, caídos incluidos. Si nadie lo toma, se cierra solo a los
-## close_seconds de juego y se lleva al equipo igual: nadie queda varado en
-## una arena vacía. Adónde lleva lo decide la fila del jefe (su campo exit):
-## este nodo solo pide la salida (BossArenaHost.request_exit).
+## equipo, caídos incluidos. Con closes_by_itself encendido, si nadie lo
+## toma se cierra solo a los close_seconds de juego y se lleva al equipo
+## igual: nadie queda varado en una arena vacía. Apagado, queda abierto hasta
+## que alguien lo toma. Adónde lleva lo decide la fila del jefe (su campo
+## exit): este nodo solo pide la salida (BossArenaHost.request_exit).
 ##
 ## Mientras está abierto, la flecha de objetivo del HUD apunta a él y una
-## tarjeta (nodo Notice) cuenta lo que falta. Su aspecto es el de los demás
-## portales (nodo Visual, PortalVisual).
+## tarjeta (nodo Notice) dice adónde lleva y, si se cierra solo, cuánto
+## falta. Su aspecto es el de los demás portales (nodo Visual, PortalVisual).
 ## Contrato por nombre: open, el grupo "boss_arena_portal" y la línea
 ## "Boss arena: portal opened".
 
@@ -20,7 +23,7 @@ const GROUP: StringName = &"boss_arena_portal"
 
 @export_group("Aspecto")
 ## Color del portal.
-@export var portal_color: Color = Color(0.45, 0.9, 1.0)
+@export var portal_color: Color = Color(1.0, 1.0, 1.0)
 
 @export_group("Anillo")
 ## Radio (metros) del anillo donde hay que pararse.
@@ -33,16 +36,18 @@ const GROUP: StringName = &"boss_arena_portal"
 @export var place_margin: float = 2.0
 
 @export_group("Cierre")
-## Segundos de juego que el portal queda abierto: al cumplirse se cierra solo y se lleva al equipo.
-@export var close_seconds: float = 45.0
+## Encendido: el portal se cierra solo a los close_seconds y se lleva al equipo. Apagado: queda abierto hasta que alguien lo toma, y la tarjeta no cuenta nada.
+@export var closes_by_itself: bool = true
+## Segundos de juego que el portal queda abierto: al cumplirse se cierra solo y se lleva al equipo (solo con closes_by_itself).
+@export var close_seconds: float = 30.0
 
 @export_group("Aviso")
 ## Título de la tarjeta.
-@export var notice_text: String = "Portal de regreso"
-## Segunda línea de la tarjeta; %d son los segundos que faltan.
-@export var countdown_text: String = "Se cierra en %d s"
+@export var notice_text: String = "Portal"
+## Segunda línea de la tarjeta; %d son los segundos que faltan. Sin %d (un portal que no se cierra solo) se muestra tal cual.
+@export var countdown_text: String = "%d s"
 ## Sonido con que se abre (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
-@export var open_sfx: StringName = &"return_portal"
+@export var open_sfx: StringName = &""
 
 var _host: BossArenaHost = null
 ## Segundos de juego que le quedan abierto.
@@ -76,6 +81,8 @@ func _physics_process(delta: float) -> void:
 		# La salida no pudo empezar todavía (un fundido en curso): se reintenta.
 		_leave(_reason)
 		return
+	if not closes_by_itself:
+		return
 	_left -= delta
 	_notice.set_subtitle(_countdown(maxi(ceili(_left), 0)))
 	if _left <= 0.0:
@@ -93,12 +100,13 @@ func open(host: BossArenaHost, origin: Vector3) -> void:
 	Sfx.play(open_sfx)
 	set_physics_process(true)
 	# Línea de log para los soaks.
-	print("Boss arena: portal opened at %.1fs closes_in=%.0fs" % [RunState.stage_time, _left])
+	print("Boss arena: portal opened at %.1fs closes_in=%s" % [RunState.stage_time,
+			("%.0fs" % _left) if closes_by_itself else "never"])
 
 
-## Segundos de juego que le quedan abierto (lo lee el harness).
+## Segundos de juego que le quedan abierto (INF si no se cierra solo; lo lee el harness).
 func seconds_left() -> float:
-	return _left
+	return _left if closes_by_itself else INF
 
 
 func _interact(_player: Node) -> void:
@@ -119,9 +127,12 @@ func _leave(reason: String) -> void:
 		set_physics_process(false)
 
 
-## La segunda línea de la tarjeta. Un countdown_text sin %d se muestra tal cual.
+## La segunda línea de la tarjeta. Un countdown_text sin %d (o un portal que
+## no se cierra solo) se muestra tal cual.
 func _countdown(seconds: int) -> String:
-	return countdown_text % seconds if countdown_text.contains("%d") else countdown_text
+	if not closes_by_itself or not countdown_text.contains("%d"):
+		return countdown_text
+	return countdown_text % seconds
 
 
 ## El punto más cercano a `origin` donde cabe el portal, a ras de suelo.

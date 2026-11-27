@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/run/boss_arena/boss_arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://scripts/world/run/boss_arena/boss_field.gd" id="2_field"]
+[ext_resource type="Script" path="res://scripts/world/run/terrain.gd" id="3_terrain"]
+[ext_resource type="Script" path="res://scripts/systems/enemy_spawner.gd" id="4_spawner"]
+[ext_resource type="Script" path="res://scripts/world/run/backdrop.gd" id="5_backdrop"]
+[ext_resource type="Shader" path="res://assets/shaders/forest_ground.gdshader" id="6_ground"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_jungle"]
+sky_top_color = Color(0.3, 0.52, 0.72, 1)
+sky_horizon_color = Color(0.74, 0.8, 0.62, 1)
+ground_bottom_color = Color(0.12, 0.22, 0.12, 1)
+ground_horizon_color = Color(0.62, 0.7, 0.52, 1)
+
+[sub_resource type="Sky" id="Sky_jungle"]
+sky_material = SubResource("ProceduralSkyMaterial_jungle")
+
+[sub_resource type="Environment" id="Environment_jungle"]
+background_mode = 2
+sky = SubResource("Sky_jungle")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.68, 0.54, 1)
+ambient_light_energy = 0.9
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.62, 0.72, 0.56, 1)
+fog_density = 0.007
+fog_sky_affect = 0.25
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jungle"]
+render_priority = 0
+shader = ExtResource("6_ground")
+shader_parameter/grass_dark = Color(0.2, 0.4, 0.19, 1)
+shader_parameter/grass_light = Color(0.3, 0.52, 0.25, 1)
+
+[node name="SunTemple" type="Node3D" unique_id=762398513]
+script = ExtResource("1_arena")
+map_id = "sun_temple"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=211849835]
+environment = SubResource("Environment_jungle")
+
+[node name="Backdrop" type="Node3D" parent="." unique_id=1101346180]
+script = ExtResource("5_backdrop")
+ground_color = Color(0.16, 0.3, 0.14, 1)
+hill_color = Color(0.14, 0.3, 0.16, 1)
+far_hill_color = Color(0.2, 0.34, 0.3, 1)
+hill_height_max = 34.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=27838059]
+transform = Transform3D(0.866025, 0.383022, -0.321394, 0, 0.642788, 0.766044, 0.5, -0.663414, 0.55667, 0, 12, 0)
+light_color = Color(1, 0.92, 0.76, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Field" type="Node3D" parent="." unique_id=1083426101]
+script = ExtResource("2_field")
+clearing_radius = 50.0
+
+[node name="Terrain" type="StaticBody3D" parent="." unique_id=102434308]
+script = ExtResource("3_terrain")
+amplitude = 0.3
+feature_size = 40.0
+surface_material = SubResource("ShaderMaterial_jungle")
+
+[node name="EnemySpawner" type="Node3D" parent="." unique_id=499969083]
+script = ExtResource("4_spawner")
+dormant = true
+
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=188612232]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 20)
+
+[node name="BossPoint" type="Marker3D" parent="." unique_id=744066650]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -18)
+
+[node name="PortalPoint" type="Marker3D" parent="." unique_id=208413187]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)

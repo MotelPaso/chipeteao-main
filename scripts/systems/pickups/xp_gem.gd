@@ -32,12 +32,18 @@ func _reset_extra() -> void:
 	xp_value = _default_xp_value
 
 
-## La XP es de toda la party, pero el multiplicador de XP de quien la
-## recoge (Tomo de Sabiduría) y la parte de dificultad de la partida la escalan.
-func _on_collected(collector: Node3D) -> void:
-	Sfx.play(&"gem_pickup")
+## La XP que esta gema le da a la party si la recoge `collector` (null =
+## nadie en particular): la parte de dificultad de la partida y el
+## multiplicador de XP de quien la recoge (Tomo de Sabiduría) la escalan.
+func xp_award(collector: Node3D) -> int:
 	var multiplier := RunState.difficulty_xp_multiplier()
 	var stats := PlayerStats.find_in(collector) if collector != null else null
 	if stats != null:
 		multiplier *= stats.xp_multiplier
-	RunState.add_xp(maxi(roundi(float(xp_value) * multiplier), 1))
+	return maxi(roundi(float(xp_value) * multiplier), 1)
+
+
+## La XP es de toda la party (ver xp_award).
+func _on_collected(collector: Node3D) -> void:
+	Sfx.play(&"gem_pickup")
+	RunState.add_xp(xp_award(collector))

@@ -169,6 +169,33 @@ func skip_action() -> StringName:
 	return skip_action_name
 
 
+## El viaje que lleva esta cinemática (MythosJourney) ya saltó su parte: el
+## acto en curso termina ya, como si alguien hubiera mantenido la acción.
+func skip() -> void:
+	if _active:
+		_finish(true)
+
+
+## True si la llegada tiene canción (el viaje lo dice en su línea de log).
+func has_arrival_song() -> bool:
+	return _music.has_song()
+
+
+## Los segundos de la llegada en que caen sus golpes: el anillo, el ascenso,
+## la cima, el golpe contra el suelo, la salida de la columna y el grito.
+func beat_times() -> PackedFloat32Array:
+	var times := PackedFloat32Array()
+	for fraction: float in [_entrance.comet_until, _entrance.ring_until, _entrance.apex_fraction,
+			_entrance.impact_fraction, _entrance.reveal_fraction, _entrance.roar_fraction]:
+		times.append(fraction * calm_seconds)
+	return times
+
+
+## El segundo de la llegada en que entra el cartel con su nombre.
+func title_seconds() -> float:
+	return _entrance.roar_fraction * calm_seconds
+
+
 ## El jefe murió: la canción que esté sonando se apaga de a poco. Si en
 ## `rebirth_in` segundos va a renacer, la de la segunda fase queda avisada.
 func fade_out_song(rebirth_in: float = -1.0) -> void:
