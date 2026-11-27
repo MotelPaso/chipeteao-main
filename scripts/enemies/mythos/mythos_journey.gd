@@ -6,8 +6,10 @@ extends Node3D
 ## viaje y llama a play(host).
 ##
 ## TRES PASOS:
-##   1. EL BOSQUE (forest_seconds, sin canción), en el mapa de la etapa. Al
-##      final el fuego tapa la pantalla entera (nodo Overlay).
+##   1. EL BOSQUE (forest_seconds, sin canción), en el mapa de la etapa: la
+##      sombra del fénix cruza el bosque y una columna de fuego se lleva a
+##      cada raider (nodo Forest). Al final el fuego tapa la pantalla entera
+##      (nodo Overlay).
 ##   2. EL CAMBIO DE MUNDO, con la pantalla tapada: cover_frames frames con el
 ##      equipo todavía en el mapa (BossArenaHost.prepare_departure), después
 ##      BossArenaHost.enter_arena() y warmup_frames para que la arena se
@@ -15,7 +17,11 @@ extends Node3D
 ##      tirón del primer dibujo no atrasa ningún corte.
 ##   3. LA PLAZA: el acto de llegada de Mythos (la cinemática del nodo
 ##      Arrival, MythosCinematic), que dura la calma de su canción; la pelea
-##      empieza cuando la canción entra de lleno.
+##      empieza cuando la canción entra de lleno. La llegada usa la percha y el
+##      camino de llegada de la arena (MythosArrivalStage): la cámara vuela
+##      sobre la jungla, Mythos golpea el ídolo y planea hasta donde pelea.
+## Cada plano de los dos actos imprime su línea al terminar, con lo que tapó
+## la vista (MythosJourneyShots).
 ## Cuando Mythos nace en el templo, su nodo Arrival (MythosArrival) encuentra
 ## este viaje y usa SU cinemática en lugar de instanciar otra: la llegada y,
 ## más tarde, el renacer son de esa instancia. El viaje le pasa el mundo
@@ -55,10 +61,6 @@ const BossScreen := preload("res://scripts/enemies/mythos/boss_screen.gd")
 @export var cover_seconds: float = 1.4
 ## Sonido con que empieza el viaje (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
 @export var start_sfx: StringName = &"phoenix_call"
-## Metros sobre el equipo desde los que mira la cámara del bosque.
-@export var forest_camera_height: float = 9.0
-## Metros detrás del equipo desde los que mira la cámara del bosque.
-@export var forest_camera_back: float = 12.0
 
 @export_group("Cambio de mundo")
 ## Frames con la pantalla tapada y el equipo todavía en el mapa, antes del cambio de mundo: el mapa recupera su cielo y terminan de irse los enemigos que estaban cayendo.
@@ -85,14 +87,15 @@ var _cover_left: int = 0
 var _warmup_left: int = 0
 ## True mientras este nodo tiene tomados el mundo, el HUD y la cámara.
 var _taken_over: bool = false
-var _skip_held: float = 0.0
-var _skip_armed: bool = false
+var _skip: MythosSkipHold = MythosSkipHold.new()
+var _shots: MythosJourneyShots = MythosJourneyShots.new()
 ## True desde que alguien saltó el bosque hasta que termina el viaje.
 var _skipping: bool = false
 
 @onready var _camera: Camera3D = $Camera
 @onready var _overlay: MythosJourneyOverlay = $Overlay
 @onready var _arrival: MythosCinematic = $Arrival
+@onready var _forest: MythosJourneyForest = $Forest
 
 
 func _enter_tree() -> void:
@@ -128,11 +131,10 @@ func play(host: BossArenaHost) -> void:
 	_host = host
 	_step = Step.FOREST
 	_clock = 0.0
-	_skip_held = 0.0
-	_skip_armed = false
+	_skip.reset()
 	_skipping = false
-	# El encuadre mide el mapa: tiene que pasar antes de congelarlo.
-	_frame_forest(host.party().bodies())
+	# El acto del bosque mide el mapa: tiene que pasar antes de congelarlo.
+	_begin_forest(host.party().bodies())
 	var keep: Array[Node] = [self]
 	_freeze.freeze(get_tree(), keep)
 	# Los números de daño que estaban en el aire quedarían ahí todo el viaje.
@@ -199,9 +201,9 @@ func skip_action() -> StringName:
 	return skip_action_name
 
 
-## Los segundos de viaje en que entra cada plano.
+## Los segundos de viaje en que entra cada plano del bosque y cae cada golpe de la plaza.
 func shot_times() -> PackedFloat32Array:
-	var times := PackedFloat32Array([0.0])
+	var times := PackedFloat32Array([0.0, _forest.shadow_until, _forest.rise_from])
 	for seconds: float in _arrival.beat_times():
 		times.append(forest_seconds + seconds)
 	return times
@@ -217,7 +219,8 @@ func title_seconds() -> float:
 func _tick_forest(delta: float) -> void:
 	_clock += delta
 	_overlay.cover((_clock - (forest_seconds - cover_seconds)) / maxf(cover_seconds, 0.01))
-	if _tick_skip(delta):
+	_shots.frame(_forest.advance(_clock, _camera), _clock, _camera, _forest.subjects())
+	if _taken_over and _skip.tick(delta, skip_action_name, skip_hold_seconds):
 		_skipping = true
 	if _skipping or _clock >= forest_seconds:
 		_begin_swap()
@@ -228,6 +231,8 @@ func _begin_swap() -> void:
 	_step = Step.SWAP
 	_clock = minf(_clock, forest_seconds)
 	_overlay.cover(1.0)
+	_shots.clear()
+	_forest.stop()
 	if _host != null:
 		_host.prepare_departure()
 	_cover_left = maxi(cover_frames, 1)
@@ -253,6 +258,9 @@ func _enter_world() -> void:
 	if boss == null:
 		_teardown("no_arena")
 		return
+	_arrival.set_stage(MythosArrivalStage.of_arena(_host.boss_arena()))
+	# Medir la arena cuesta un tirón: con la pantalla tapada y sin canción.
+	_begin_plaza_shots(boss)
 	_warmup_left = maxi(warmup_frames, 1)
 
 
@@ -272,6 +280,8 @@ func _begin_plaza() -> void:
 
 func _tick_plaza(delta: float) -> void:
 	_overlay.tick(delta)
+	var camera := _arrival.arrival_camera()
+	_shots.frame(_arrival.arrival_shot(), calm_elapsed(), camera, _bird_points(camera))
 	if not _arrival.is_calm_active():
 		_finish()
 
@@ -284,6 +294,7 @@ func _finish() -> void:
 	_step = Step.IDLE
 	set_process(false)
 	_overlay.clear()
+	_shots.clear()
 	if _host != null:
 		_host.settle_stage_loot()
 	print("Boss cinematic: journey over after=%.2fs skipped=%s forest=%.2fs" % [
@@ -306,6 +317,9 @@ func _teardown(reason: String) -> void:
 	_step = Step.IDLE
 	set_process(false)
 	_release()
+	_shots.clear()
+	if _forest != null:
+		_forest.stop()
 	if _overlay != null:
 		_overlay.clear()
 	if was_busy:
@@ -318,33 +332,52 @@ func _on_run_ended(_victory: bool) -> void:
 
 # --- privados ---------------------------------------------------------------------
 
-## La cámara del bosque, detrás y encima del equipo, mirándolo.
-func _frame_forest(party: Array[Node3D]) -> void:
-	var centroid := Vector3.ZERO
-	for raider: Node3D in party:
-		centroid += raider.global_position
-	centroid /= float(maxi(party.size(), 1))
-	var back := Vector3.BACK
+## Arranca el acto del bosque con `party` y junta la decoración del mapa
+## que podría tapar a los raiders en sus planos.
+func _begin_forest(party: Array[Node3D]) -> void:
+	var facing := Vector3.FORWARD
 	if not party.is_empty():
-		back = party[0].global_transform.basis.z
-		back.y = 0.0
-		back = back.normalized() if back.length_squared() > 0.01 else Vector3.BACK
-	_camera.global_position = centroid + back * forest_camera_back + Vector3.UP * forest_camera_height
-	_camera.look_at(centroid + Vector3.UP * 1.2, Vector3.UP)
+		facing = -party[0].global_transform.basis.z
+	var sun: DirectionalLight3D = null
+	var stage := RunRoot.stage_parent(get_tree())
+	if stage != null:
+		for node: Node in stage.find_children("*", "DirectionalLight3D", true, false):
+			sun = node as DirectionalLight3D
+			break
+	_forest.begin(party, sun, facing)
+	var keep := Vector3.ZERO
+	for raider: Node3D in party:
+		keep += raider.global_position / float(party.size())
+	var no_bodies: Array[Node3D] = []
+	_shots.begin_act("forest", MythosJourneySight.stage_holders(get_tree()), [self], keep, true,
+			no_bodies)
 
 
-## True cuando algún raider mantuvo la acción de saltar lo suficiente. Quien
-## la venía manteniendo desde antes (cargando un altar, reanimando) primero
-## tiene que soltarla: nadie salta el viaje por accidente.
-func _tick_skip(delta: float) -> bool:
-	if not _taken_over:
-		return false
-	var pressed := false
-	for slot: int in maxi(Coop.player_count, 1):
-		if Input.is_action_pressed(Coop.action(slot, skip_action_name)):
-			pressed = true
-	if not _skip_armed:
-		_skip_armed = not pressed
-		pressed = false
-	_skip_held = _skip_held + delta if pressed else 0.0
-	return _skip_held >= skip_hold_seconds
+## Las líneas de la plaza: filman a Mythos y cuentan lo que lo tapa de la
+## arena (menos él, el infierno y los raiders, que cuentan aparte). Corre en
+## el cambio de mundo, con la arena ya armada y la pantalla tapada; `boss`
+## es el jefe que acaba de nacer en ella.
+func _begin_plaza_shots(boss: Node3D) -> void:
+	var arena := _host.boss_arena() if _host != null else null
+	var raiders: Array[Node3D] = []
+	var skip: Array[Node] = [self]
+	for group: StringName in [&"player", &"downed_players"]:
+		for node: Node in get_tree().get_nodes_in_group(group):
+			if node is Node3D:
+				raiders.append(node as Node3D)
+				skip.append(node)
+	skip.append(boss)
+	skip.append_array(get_tree().get_nodes_in_group(&"stage_transformation"))
+	var holders: Array[Node] = []
+	if arena != null:
+		holders.append(arena)
+	_shots.begin_act("plaza", holders, skip, Vector3.ZERO, false, raiders)
+
+
+## Puntos del cuerpo de Mythos para medir si algo lo tapa: el centro y los
+## bordes, respecto de cómo lo mira `camera`.
+func _bird_points(camera: Camera3D) -> Array[Vector3]:
+	var bird := _arrival.bird_point()
+	var side := camera.global_basis.x if camera != null else Vector3.RIGHT
+	return [bird, bird + side * 2.2, bird - side * 2.2, bird + Vector3.UP * 2.0,
+			bird - Vector3.UP * 1.0]

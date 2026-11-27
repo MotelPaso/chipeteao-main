@@ -4,7 +4,8 @@ extends RefCounted
 ## cómo se orienta según avanza la calma, hasta que golpea el suelo. Los
 ## valores son exports del nodo Entrance (MythosEntrance, grupos «Cometa»,
 ## «Anillo de fuego» y «Ascenso y picada»); aquí solo está la geometría.
-## Cuatro tramos seguidos alrededor del punto donde aterriza:
+## Cuatro tramos seguidos alrededor del centro del anillo (donde aterriza,
+## salvo que la arena tenga una percha: ahí el ascenso se corre hasta ella):
 ##   COMETA   baja del cielo en línea recta hasta quedar rasante, justo en
 ##            el borde del anillo
 ##   ANILLO   da la vuelta al punto de llegada, ladeado hacia adentro
@@ -32,6 +33,8 @@ class Sample:
 
 var _values: MythosEntrance = null
 var _center: Vector3 = Vector3.ZERO
+## Donde golpea al final de la picada: el centro, o la percha de la arena.
+var _landing: Vector3 = Vector3.ZERO
 ## Hacia la cámara y hacia su derecha, a ras de suelo.
 var _toward: Vector3 = Vector3.BACK
 var _right: Vector3 = Vector3.RIGHT
@@ -39,14 +42,20 @@ var _radius: float = 30.0
 var _seconds: float = 8.0
 ## Altura sobre el punto de llegada a la que queda al golpear el suelo.
 var _landing_height: float = 2.0
+## Curva de la bajada del cometa: la de siempre, o la de una percha.
+var _drop_curve: float = 2.2
 
 
-## Fija el recorrido: aterriza en `center`, la cámara está hacia `toward`, el
-## anillo tiene `radius` metros y la calma dura `calm_seconds`.
+## Fija el recorrido: el anillo gira alrededor de `center`, la cámara está
+## hacia `toward`, el anillo tiene `radius` metros y la calma dura
+## `calm_seconds`. Golpea en `landing` (Vector3.INF: en `center`).
 func setup(values: MythosEntrance, center: Vector3, toward: Vector3, radius: float,
-		calm_seconds: float, landing_height: float) -> void:
+		calm_seconds: float, landing_height: float, landing: Vector3 = Vector3.INF) -> void:
 	_values = values
 	_center = center
+	_landing = landing if landing.is_finite() else center
+	_drop_curve = values.perch_comet_drop_curve if _landing.distance_to(center) > 1.0 \
+			else values.comet_drop_curve
 	_toward = Vector3(toward.x, 0.0, toward.z).normalized()
 	_right = Vector3.UP.cross(_toward).normalized()
 	_radius = radius
@@ -65,7 +74,7 @@ func point_at(progress: float) -> Vector3:
 		return _climb(_span(progress, v.ring_until, v.apex_fraction))
 	# Arriba se queda quieto hasta plunge_fraction; después cae cada vez más rápido.
 	var fall := _span(progress, v.plunge_fraction, v.impact_fraction)
-	return _center + Vector3.UP * lerpf(v.apex_height, _landing_height, fall * fall)
+	return _landing + Vector3.UP * lerpf(v.apex_height, _landing_height, fall * fall)
 
 
 ## Punto, rumbo, inclinación y ladeo con la calma en `progress` (0-1).
@@ -105,12 +114,13 @@ func _comet(u: float) -> Vector3:
 	var distance := maxf(v.comet_distance, ring_pace * 0.5)
 	var left := 1.0 - u
 	var back := ring_pace * left + (distance - ring_pace) * left * left
-	var height := lerpf(v.low_height, v.comet_height, pow(left, v.comet_drop_curve))
+	var height := lerpf(v.low_height, v.comet_height, pow(left, _drop_curve))
 	return _on_ring(0.0, _radius, height) - _toward * back
 
 
 ## Sube cerrando el giro: entra girando igual que en el anillo y termina
-## quieto sobre el punto de llegada. `w` es el avance del tramo (0-1).
+## quieto sobre donde golpea (el giro se corre hacia allá a medida que sube).
+## `w` es el avance del tramo (0-1).
 func _climb(w: float) -> Vector3:
 	var v := _values
 	var ring_rate := TAU * v.ring_laps * (v.apex_fraction - v.ring_until) \
@@ -118,7 +128,8 @@ func _climb(w: float) -> Vector3:
 	var total := maxf(TAU * v.climb_turns, ring_rate * 0.5)
 	var turn := TAU * v.ring_laps + ring_rate * w + (total - ring_rate) * w * w
 	var rise := smoothstep(0.0, 1.0, w)
-	return _on_ring(turn, _radius * (1.0 - rise), lerpf(v.low_height, v.apex_height, rise))
+	return _on_ring(turn, _radius * (1.0 - rise), lerpf(v.low_height, v.apex_height, rise)) \
+			+ (_landing - _center) * rise
 
 
 ## Radianes de anillo ya recorridos (0 = el punto por donde entra).

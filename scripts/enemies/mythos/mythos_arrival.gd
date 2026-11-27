@@ -68,10 +68,12 @@ func _start_calm() -> void:
 	print("%s calm started: seconds=%.2f at %.1fs" % [
 			_boss.boss_title, _calm_seconds, RunState.stage_time])
 	if _transformation != null:
-		# El mapa empieza a arder cuando Mythos golpea el suelo; en la entrada
-		# simple, enseguida.
+		# El mapa empieza a arder cuando Mythos golpea el suelo (o la percha de
+		# su arena, MythosCinematic.landing_point); en la entrada simple, enseguida.
 		var front_delay := _cinematic.impact_seconds() if _cinematic != null else 0.0
-		_transformation.begin(_boss.global_position, _calm_seconds, front_delay)
+		var origin := _cinematic.landing_point(_boss) if _cinematic != null \
+				else _boss.global_position
+		_transformation.begin(origin, _calm_seconds, front_delay)
 	if _cinematic != null:
 		_cinematic.play(_boss, _transformation)
 

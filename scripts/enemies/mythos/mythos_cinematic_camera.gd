@@ -16,8 +16,14 @@ extends Camera3D
 ## que va de la cámara a lo que mira, a la altura de los troncos (la copa de
 ## un árbol tapa aunque su tronco quede al costado). También tiembla cuando
 ## la cinemática se lo pide (shake).
+## En una arena con PERCHA (set_stage: el ídolo del templo) el cometa se filma
+## desde el CAMINO DE LLEGADA de la arena (la cámara vuela sobre la jungla
+## hasta la plaza), el cielo y el héroe miran la percha, y se suma un quinto
+## plano:
+##   PLANEO  a ras de suelo del lado del equipo: lo ve bajar de la percha y
+##           aterrizar donde pelea
 
-enum Shot { COMET, RING, SKY, HERO }
+enum Shot { COMET, RING, SKY, HERO, GLIDE }
 
 ## Lugares que prueban, de a uno, los planos a ras de suelo buscando uno sin
 ## árboles delante: metros hacia un costado (x) y metros hacia atrás (y).
@@ -111,6 +117,23 @@ const OPEN_SPOT_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(8.0, 0.0),
 ## Metros mínimos entre la cámara y el suelo.
 @export var ground_clearance: float = 1.4
 
+@export_group("Templo (con percha)")
+## Metros por delante sobre el camino de llegada a los que mira la cámara que vuela.
+@export var flight_look_ahead: float = 26.0
+## Parte del plano del cometa (0-1) desde la que la cámara que vuela gira hacia el fénix.
+@export_range(0.0, 1.0) var flight_turn_from: float = 0.35
+## Campo de visión de la cámara que vuela, en grados.
+@export var flight_fov: float = 66.0
+## Metros desde el pie de la percha hacia el equipo, hacia un costado y sobre el suelo del plano del cielo.
+@export var perch_sky_back: float = 46.0
+@export var perch_sky_side: float = 7.0
+@export var perch_sky_height: float = 3.0
+## Metros detrás de donde pelea (del lado del equipo) y sobre el suelo del plano del planeo.
+@export var glide_eye_back: float = 20.0
+@export var glide_eye_height: float = 2.6
+## Campo de visión del plano del planeo, en grados.
+@export var glide_fov: float = 62.0
+
 var _boss_point: Vector3 = Vector3.ZERO
 var _away: Vector3 = Vector3.BACK
 var _radius: float = 30.0
@@ -131,6 +154,22 @@ var _shake_left: float = 0.0
 var _shake_total: float = 1.0
 ## Azar propio: el temblor no toca el RNG de la partida.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## La percha de la arena (INF: sin percha), donde pelea y el camino de llegada.
+var _perch: Vector3 = Vector3.INF
+var _body: Vector3 = Vector3.ZERO
+var _flight: Path3D = null
+## Avance de la calma (0-1) en que empieza el planeo (más de 1: sin planeo).
+var _glide_from: float = 2.0
+
+
+## Una arena con percha: el fénix golpea `perch`, pelea en `body`, la cámara
+## del cometa vuela por `flight` (null: sin camino) y desde `glide_from` (0-1)
+## lo filma planear. Se llama antes de frame(); Vector3.INF en `perch` la saca.
+func set_stage(perch: Vector3, body: Vector3, flight: Path3D, glide_from: float) -> void:
+	_perch = perch
+	_body = body
+	_flight = flight
+	_glide_from = glide_from if perch.is_finite() else 2.0
 
 
 ## Fija el encuadre: `boss_point` es donde aterriza el jefe, `away` la
@@ -143,11 +182,19 @@ func frame(boss_point: Vector3, away: Vector3, ring_radius: float, impact_progre
 	_radius = ring_radius
 	_sky_shot_until = minf(impact_progress + sky_after_impact / maxf(calm_seconds, 0.01), 0.97)
 	_hero_turn = _freer_turn(away)
-	_away = _clearest_side(away)
-	# El cometa llega de frente y pasa hacia el lado del anillo.
-	_comet_from = _open_spot(_comet_eye(_away), [-_away, Vector3.UP.cross(_away)], INF)
-	# El plano del cielo se queda adentro del anillo de fuego, lejos de su muro.
-	_sky_from = _open_spot(_sky_eye(_away), [-_away], _radius - sky_wall_clearance)
+	if _perch.is_finite():
+		# Los planos de una percha están armados para su arena: no buscan lado.
+		_away = away
+		_sky_from = Vector3(_perch.x, _boss_point.y, _perch.z) + away * perch_sky_back \
+				+ Vector3.UP.cross(away) * perch_sky_side + Vector3.UP * perch_sky_height
+		_comet_from = _sky_from
+	else:
+		_away = MythosCameraClearance.clearest_side(self, away, clear_angles, _eyes, _boss_point,
+				open_spot_width, clear_mask)
+		# El cometa llega de frente y pasa hacia el lado del anillo.
+		_comet_from = _spot(_comet_eye(_away), [-_away, Vector3.UP.cross(_away)], INF)
+		# El plano del cielo se queda adentro del anillo de fuego, lejos de su muro.
+		_sky_from = _spot(_sky_eye(_away), [-_away], _radius - sky_wall_clearance)
 	_shot = -1
 	fov = camera_fov
 	_shake_left = 0.0
@@ -164,6 +211,11 @@ func side() -> Vector3:
 ## Mythos cuando sale de la columna de fuego.
 func hero_side() -> Vector3:
 	return _away.rotated(Vector3.UP, deg_to_rad(_hero_turn * hero_side_degrees))
+
+
+## El plano en curso (un valor de Shot; -1 antes del primero).
+func shot_index() -> int:
+	return _shot
 
 
 ## Tiembla con `strength` (metros de pantalla) durante `seconds`.
@@ -183,15 +235,18 @@ func shoot(progress: float, bird: Vector3, body_height: float, delta: float) -> 
 	var from := _boss_point
 	match shot:
 		Shot.COMET:
-			from = _shoot_comet(progress, bird)
+			from = _shoot_flight(progress, bird) if _flight != null \
+					else _shoot_comet(progress, bird)
 		Shot.RING:
 			from = _shoot_ring(progress, bird)
 		Shot.SKY:
 			from = _shoot_sky(bird)
+		Shot.GLIDE:
+			from = _shoot_glide(bird)
 		_:
 			from = _shoot_hero(progress, body_height)
 	# Los planos que siguen al fénix lo alcanzan de a poco; un corte, de golpe.
-	var follows := shot == Shot.COMET or shot == Shot.SKY
+	var follows := shot == Shot.COMET or shot == Shot.SKY or shot == Shot.GLIDE
 	if cut or not follows or delta <= 0.0:
 		_look = _aim
 	else:
@@ -210,6 +265,8 @@ func shoot(progress: float, bird: Vector3, body_height: float, delta: float) -> 
 # --- planos -----------------------------------------------------------------------
 
 func _shot_at(progress: float) -> Shot:
+	if progress >= _glide_from:
+		return Shot.GLIDE
 	if progress < comet_shot_until:
 		return Shot.COMET
 	if progress < ring_shot_until:
@@ -238,20 +295,47 @@ func _shoot_ring(progress: float, bird: Vector3) -> Vector3:
 
 
 ## Desde abajo y desde afuera del anillo: lo sigue al cielo, cerrando el
-## plano a medida que sube, y de vuelta al suelo.
+## plano a medida que sube, y de vuelta al suelo (o a la percha).
 func _shoot_sky(bird: Vector3) -> Vector3:
-	var high := (bird.y - _boss_point.y) / maxf(sky_zoom_height, 0.01)
+	var center := _hero_center()
+	var high := (bird.y - center.y) / maxf(sky_zoom_height, 0.01)
 	fov = lerpf(sky_fov, sky_fov_high, smoothstep(0.25, 1.0, high))
 	_aim = bird
-	_aim.y = maxf(_aim.y, _boss_point.y + sky_min_look)
+	_aim.y = maxf(_aim.y, center.y + sky_min_look)
 	return _sky_from
+
+
+## La cámara vuela por el camino de llegada de la arena (frenando al final) y
+## gira de mirar adelante a mirar al fénix que baja.
+func _shoot_flight(progress: float, bird: Vector3) -> Vector3:
+	var u := clampf(progress / maxf(comet_shot_until, 0.01), 0.0, 1.0)
+	var curve := _flight.curve
+	var length := curve.get_baked_length()
+	var along := (1.0 - (1.0 - u) * (1.0 - u)) * length
+	var to_world := _flight.global_transform
+	var eye := to_world * curve.sample_baked(along, true)
+	var ahead := to_world * curve.sample_baked(minf(along + flight_look_ahead, length), true)
+	if along + flight_look_ahead > length:
+		var tail := to_world * curve.sample_baked(maxf(length - 1.0, 0.0), true)
+		ahead = eye + (to_world * curve.sample_baked(length, true) - tail).normalized() \
+				* flight_look_ahead
+	fov = flight_fov
+	_aim = ahead.lerp(bird, smoothstep(flight_turn_from, 1.0, u))
+	return eye
+
+
+## Del lado del equipo, a ras de suelo: lo ve bajar de la percha y aterrizar.
+func _shoot_glide(bird: Vector3) -> Vector3:
+	fov = glide_fov
+	_aim = bird
+	return _body + _away * glide_eye_back + Vector3.UP * glide_eye_height
 
 
 ## A ras de suelo, girando despacio y acercándose.
 func _shoot_hero(progress: float, body_height: float) -> Vector3:
 	var u := _span(progress, _sky_shot_until, 1.0)
 	fov = lerpf(camera_fov, hero_fov, smoothstep(0.0, 1.0, u))
-	_aim = _boss_point + Vector3.UP * clampf(body_height, 3.0, 40.0) * hero_look_fraction
+	_aim = _hero_center() + Vector3.UP * clampf(body_height, 3.0, 40.0) * hero_look_fraction
 	return _hero_eye(_away, u)
 
 
@@ -269,8 +353,14 @@ func _sky_eye(side: Vector3) -> Vector3:
 func _hero_eye(side: Vector3, u: float) -> Vector3:
 	var angle := deg_to_rad(_hero_turn
 			* (hero_side_degrees + lerpf(-0.5, 0.5, u) * hero_orbit_degrees))
-	return _boss_point + side.rotated(Vector3.UP, angle) \
+	return _hero_center() + side.rotated(Vector3.UP, angle) \
 			* lerpf(hero_distance_start, hero_distance_end, u) + Vector3.UP * hero_height
+
+
+## Alrededor de qué gira el plano héroe y qué mira el del cielo: la percha o
+## el punto de llegada.
+func _hero_center() -> Vector3:
+	return _perch if _perch.is_finite() else _boss_point
 
 
 ## De los dos costados de la party, el que deja el plano héroe más lejos de
@@ -295,57 +385,11 @@ func _freer_turn(away: Vector3) -> float:
 
 # --- vista despejada --------------------------------------------------------------
 
-## De los lados de clear_angles, el que tiene menos estorbo entre la cámara
-## y el punto de llegada en el plano del cielo y en el plano héroe (a
-## igualdad, el primero de la lista). Tiene que correr ANTES de congelar el
-## mundo: congelada, la escenografía sale de la física y nada la toca.
-func _clearest_side(away: Vector3) -> Vector3:
-	var space := get_world_3d().direct_space_state
-	var terrain := Terrain.find(get_tree())
-	var best := away
-	var best_crowd := 1000.0
-	for degrees: float in clear_angles:
-		var side := away.rotated(Vector3.UP, deg_to_rad(degrees))
-		var crowd := 0.0
-		for eye: Vector3 in _eyes(side):
-			var ground := terrain.height_at(eye.x, eye.z) if terrain != null else eye.y
-			crowd += MythosSightline.crowd_between(get_tree(), space, eye, _boss_point,
-					ground, open_spot_width, clear_mask)
-		if crowd < best_crowd:
-			best_crowd = crowd
-			best = side
-		if crowd <= 0.0:
-			break
-	return best
-
-
-## De los lugares de OPEN_SPOT_STEPS alrededor de `base`, el que tiene menos
-## estorbo en los pasillos que salen hacia cada dirección de `views` (a
-## igualdad, el primero), sin alejarse más de `max_distance` metros del
-## jefe. Los pasos se miden respecto de la primera dirección. Corre antes de
-## congelar el mundo, igual que _clearest_side.
-func _open_spot(base: Vector3, views: Array[Vector3], max_distance: float) -> Vector3:
-	var space := get_world_3d().direct_space_state
-	var terrain := Terrain.find(get_tree())
-	var sideways := Vector3.UP.cross(views[0]).normalized()
-	var best := base
-	var best_crowd := 1000.0
-	for step: Vector2 in OPEN_SPOT_STEPS:
-		var eye := base + sideways * step.x - views[0] * step.y
-		if Vector2(eye.x - _boss_point.x, eye.z - _boss_point.z).length() > max_distance:
-			continue
-		var ground := terrain.height_at(eye.x, eye.z) if terrain != null else _boss_point.y
-		eye.y = maxf(eye.y, ground + ground_clearance)
-		var crowd := 0.0
-		for view: Vector3 in views:
-			crowd += MythosSightline.crowd(space, eye, view, ground, open_spot_reach,
-					open_spot_width, clear_mask)
-		if crowd < best_crowd:
-			best_crowd = crowd
-			best = eye
-		if crowd <= 0.0:
-			break
-	return best
+## El lugar más despejado alrededor de `base` (MythosCameraClearance.open_spot)
+## para mirar hacia `views`, a no más de `max_distance` metros del jefe.
+func _spot(base: Vector3, views: Array[Vector3], max_distance: float) -> Vector3:
+	return MythosCameraClearance.open_spot(self, base, views, max_distance, _boss_point,
+			OPEN_SPOT_STEPS, open_spot_reach, open_spot_width, clear_mask, ground_clearance)
 
 
 ## Los puntos desde donde la cámara mira al jefe si se para del lado `side`:

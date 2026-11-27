@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_journey.gd" id="1_journey"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_journey_overlay.gd" id="2_overlay"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/mythos/MythosCinematic.tscn" id="3_arrival"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_journey_forest.gd" id="4_forest"]
 
 [node name="MythosJourney" type="Node3D" unique_id=1397553253]
 process_mode = 1
@@ -26,3 +27,6 @@ mouse_filter = 2
 color = Color(1, 0.42, 0.08, 0)
 
 [node name="Arrival" parent="." unique_id=762053110 instance=ExtResource("3_arrival")]
+
+[node name="Forest" type="Node3D" parent="." unique_id=1693787476]
+script = ExtResource("4_forest")

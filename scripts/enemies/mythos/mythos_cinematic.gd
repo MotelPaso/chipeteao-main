@@ -23,6 +23,10 @@ extends Node3D
 ## la pelea sigue ya, la canción salta al final de su calma y el mapa a como
 ## queda al terminar el acto.
 ##
+## DÓNDE. La llegada pasa donde Mythos aparece, salvo que el viaje le dé la
+## percha de su arena (set_stage, MythosArrivalStage): ahí golpea el ídolo y
+## planea hasta donde pelea.
+##
 ## SALIDAS. Fin de partida (muerte de toda la party o extracción), cambio de
 ## etapa y «Salir al menú» pasan todas por _teardown(): devuelve el mundo, el
 ## HUD, la pantalla dividida y la cámara, y para las canciones.
@@ -73,8 +77,9 @@ var _active: bool = false
 var _elapsed: float = 0.0
 ## True mientras este nodo tiene tomados el mundo, el HUD y la cámara.
 var _taken_over: bool = false
-var _skip_held: float = 0.0
-var _skip_armed: bool = false
+var _skip: MythosSkipHold = MythosSkipHold.new()
+## Dónde pasa la llegada: donde aparece, o la percha de la arena del viaje.
+var _arrival_stage: MythosArrivalStage = MythosArrivalStage.new()
 
 @onready var _camera: MythosCinematicCamera = $Camera
 @onready var _entrance: MythosEntrance = $Entrance
@@ -111,9 +116,9 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_advance_act(calm_progress(), delta)
 	_overlay.show_progress(_elapsed, _title_fraction() * _act_seconds,
-			_skip_held / maxf(skip_hold_seconds, 0.01))
+			_skip.fraction(skip_hold_seconds))
 	_song.follow(_elapsed, delta)
-	if _tick_skip(delta):
+	if _skip.tick(delta, skip_action_name, skip_hold_seconds):
 		_finish(true)
 	elif _elapsed >= _act_seconds:
 		_finish(false)
@@ -169,6 +174,32 @@ func skip_action() -> StringName:
 	return skip_action_name
 
 
+## La percha de la arena del viaje (MythosJourney la da antes de la llegada):
+## la llegada golpea ahí y planea hasta donde pelea.
+func set_stage(stage: MythosArrivalStage) -> void:
+	_arrival_stage = stage if stage != null else MythosArrivalStage.new()
+
+
+## Donde golpea `boss` al llegar (lo que arde primero).
+func landing_point(boss: Node3D) -> Vector3:
+	return _arrival_stage.landing(boss)
+
+
+## El plano en curso de la llegada (MythosCinematicCamera.Shot; -1 sin llegada)
+## y su cámara: el viaje mide con ellos lo que tapa cada plano.
+func arrival_shot() -> int:
+	return _camera.shot_index() if _active and _act == Act.ARRIVAL else -1
+
+
+func arrival_camera() -> Camera3D:
+	return _camera
+
+
+## Dónde está el fénix ahora en la llegada (lo que sigue la cámara).
+func bird_point() -> Vector3:
+	return _entrance.bird_point()
+
+
 ## El viaje que lleva esta cinemática (MythosJourney) ya saltó su parte: el
 ## acto en curso termina ya, como si alguien hubiera mantenido la acción.
 func skip() -> void:
@@ -217,8 +248,7 @@ func _begin_act(act: Act, seconds: float, song: BossSong) -> void:
 	_act_seconds = seconds
 	_song = song
 	_elapsed = 0.0
-	_skip_held = 0.0
-	_skip_armed = false
+	_skip.reset()
 	_active = true
 	# El encuadre mide la escenografía: tiene que pasar antes de congelarla.
 	_stage_act()
@@ -238,18 +268,15 @@ func _begin_act(act: Act, seconds: float, song: BossSong) -> void:
 ## Fija el encuadre del acto y arranca lo que hace el fénix: dónde está el
 ## jefe y de qué lado está la party.
 func _stage_act() -> void:
-	var boss_point := _boss.global_position
-	var toward := _party_offset(boss_point)
-	var away := toward.normalized() if toward.length_squared() > 0.01 else Vector3.BACK
+	var facing := Vector3.BACK
 	# Queda de frente al plano héroe (-Z es su frente), con las alas abiertas
 	# hacia la cámara.
-	var facing := away
 	if _act == Act.ARRIVAL:
-		var radius := _entrance.ring_radius_for(toward.length())
-		_camera.frame(boss_point, away, radius, _entrance.impact_fraction, _act_seconds)
-		facing = _camera.hero_side()
-		_entrance.begin(_boss, boss_point, _camera.side(), radius, _act_seconds)
+		facing = _arrival_stage.stage(_boss, _camera, _entrance, _act_seconds)
 	else:
+		var boss_point := _boss.global_position
+		var toward := MythosArrivalStage.party_offset(get_tree(), boss_point)
+		var away := toward.normalized() if toward.length_squared() > 0.01 else Vector3.BACK
 		_rebirth_camera.frame(boss_point, away)
 		facing = _rebirth_camera.hero_side()
 		_rebirth.begin(_boss, _transformation, boss_point, _act_seconds)
@@ -378,35 +405,3 @@ func _teardown(reason: String) -> void:
 func _on_run_ended(_victory: bool) -> void:
 	_teardown("run_ended")
 
-
-# --- privados ---------------------------------------------------------------------
-
-## Desde `point` hasta el centro de la party (raiders en pie y caídos), a ras
-## de suelo.
-func _party_offset(point: Vector3) -> Vector3:
-	var centroid := Vector3.ZERO
-	var count := 0
-	for group: StringName in [&"player", &"downed_players"]:
-		for node: Node in get_tree().get_nodes_in_group(group):
-			var body := node as Node3D
-			if body != null:
-				centroid += body.global_position
-				count += 1
-	var toward := (centroid / float(maxi(count, 1))) - point
-	toward.y = 0.0
-	return toward
-
-
-## True cuando algún raider mantuvo la acción de saltar lo suficiente. Quien
-## ya la venía manteniendo al empezar (cargando un altar, reanimando) primero
-## tiene que soltarla: así nadie salta la cinemática por accidente.
-func _tick_skip(delta: float) -> bool:
-	var pressed := false
-	for slot: int in maxi(Coop.player_count, 1):
-		if Input.is_action_pressed(Coop.action(slot, skip_action_name)):
-			pressed = true
-	if not _skip_armed:
-		_skip_armed = not pressed
-		pressed = false
-	_skip_held = _skip_held + delta if pressed else 0.0
-	return _skip_held >= skip_hold_seconds

@@ -37,7 +37,7 @@ ambient_light_energy = 0.9
 tonemap_mode = 2
 fog_enabled = true
 fog_light_color = Color(0.62, 0.72, 0.56, 1)
-fog_density = 0.006
+fog_density = 0.0035
 fog_sky_affect = 0.25
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_jungle"]
@@ -53,16 +53,16 @@ _data = {
 }
 point_count = 4
 
-[node name="SunTemple" type="Node3D" unique_id=556365310]
+[node name="SunTemple" type="Node3D" unique_id=1788582248]
 script = ExtResource("1_arena")
 perch_path = NodePath("Temple/Pyramid")
 arrival_flight_path = NodePath("Cinematic/ArrivalFlight")
 map_id = "sun_temple"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=215466448]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2098950409]
 environment = SubResource("Environment_jungle")
 
-[node name="Backdrop" type="Node3D" parent="." unique_id=1289783801]
+[node name="Backdrop" type="Node3D" parent="." unique_id=953860896]
 script = ExtResource("5_backdrop")
 ground_color = Color(0.15, 0.28, 0.13, 1)
 hill_color = Color(0.13, 0.28, 0.15, 1)
@@ -70,338 +70,326 @@ far_hill_color = Color(0.2, 0.33, 0.29, 1)
 hill_height_min = 14.0
 hill_height_max = 38.0
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=957848799]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1629971690]
 transform = Transform3D(0.866025, 0.383022, -0.321394, 0, 0.642788, 0.766044, 0.5, -0.663414, 0.55667, 0, 12, 0)
 light_color = Color(1, 0.92, 0.76, 1)
 light_energy = 1.2
 shadow_enabled = true
 
-[node name="Field" type="Node3D" parent="." unique_id=67438853]
+[node name="Field" type="Node3D" parent="." unique_id=480224037]
 script = ExtResource("2_field")
 clearing_radius = 50.0
 
-[node name="Terrain" type="StaticBody3D" parent="." unique_id=1809544355]
+[node name="Terrain" type="StaticBody3D" parent="." unique_id=749494414]
 script = ExtResource("3_terrain")
 amplitude = 0.0
 surface_material = SubResource("ShaderMaterial_jungle")
 
-[node name="Temple" type="Node3D" parent="." unique_id=1236433096 groups=["scatter_keepout"]]
+[node name="Temple" type="Node3D" parent="." unique_id=311366978 groups=["scatter_keepout"]]
 
-[node name="Plaza" type="Node3D" parent="Temple" unique_id=612975056]
+[node name="Plaza" type="Node3D" parent="Temple" unique_id=1387610395]
 script = ExtResource("11_floor")
 shape_seed = 1
 
-[node name="Ruins" type="Node3D" parent="Temple" unique_id=1588887212]
+[node name="Ruins" type="Node3D" parent="Temple" unique_id=928482935]
 script = ExtResource("10_ruins")
 shape_seed = 2
 step_heights = PackedFloat32Array(1.2, 2.1, 3)
 
-[node name="Pyramid" type="StaticBody3D" parent="Temple" unique_id=1313786213]
+[node name="Pyramid" type="StaticBody3D" parent="Temple" unique_id=778336443]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -78)
 script = ExtResource("8_pyramid")
 shape_seed = 3
 
-[node name="TopBrazier1" type="Node3D" parent="Temple/Pyramid" unique_id=1442145315]
+[node name="TopBrazier1" type="Node3D" parent="Temple/Pyramid" unique_id=237484764]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 18, 7)
 script = ExtResource("9_brazier")
 shape_seed = 30
 
-[node name="TopBrazier2" type="Node3D" parent="Temple/Pyramid" unique_id=174104656]
+[node name="TopBrazier2" type="Node3D" parent="Temple/Pyramid" unique_id=1338746640]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 18, 7)
 script = ExtResource("9_brazier")
 shape_seed = 31
 
-[node name="Braziers" type="Node3D" parent="Temple" unique_id=295159806]
+[node name="Braziers" type="Node3D" parent="Temple" unique_id=2049551170]
 script = ExtResource("7_grounded")
 
-[node name="Brazier1" type="Node3D" parent="Temple/Braziers" unique_id=1757131908]
+[node name="Brazier1" type="Node3D" parent="Temple/Braziers" unique_id=344943970]
 transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -36.5, 0, -36.5)
 script = ExtResource("9_brazier")
 shape_seed = 20
 
-[node name="Brazier2" type="Node3D" parent="Temple/Braziers" unique_id=589909548]
+[node name="Brazier2" type="Node3D" parent="Temple/Braziers" unique_id=11708629]
 transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 36.5, 0, -36.5)
 script = ExtResource("9_brazier")
 shape_seed = 21
 
-[node name="Brazier3" type="Node3D" parent="Temple/Braziers" unique_id=937701614]
+[node name="Brazier3" type="Node3D" parent="Temple/Braziers" unique_id=1353655626]
 transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -51.6, 0, 0)
 script = ExtResource("9_brazier")
 shape_seed = 22
 
-[node name="Brazier4" type="Node3D" parent="Temple/Braziers" unique_id=717546931]
+[node name="Brazier4" type="Node3D" parent="Temple/Braziers" unique_id=622957198]
 transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 51.6, 0, 0)
 script = ExtResource("9_brazier")
 shape_seed = 23
 
-[node name="Brazier5" type="Node3D" parent="Temple/Braziers" unique_id=929754720]
+[node name="Brazier5" type="Node3D" parent="Temple/Braziers" unique_id=626404956]
 transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, -36.5, 0, 36.5)
 script = ExtResource("9_brazier")
 shape_seed = 24
 
-[node name="Brazier6" type="Node3D" parent="Temple/Braziers" unique_id=24290609]
+[node name="Brazier6" type="Node3D" parent="Temple/Braziers" unique_id=1502412626]
 transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, 36.5, 0, 36.5)
 script = ExtResource("9_brazier")
 shape_seed = 25
 
-[node name="Covers" type="Node3D" parent="." unique_id=301606298 groups=["scatter_keepout"]]
+[node name="Covers" type="Node3D" parent="." unique_id=1762910305 groups=["scatter_keepout"]]
 script = ExtResource("7_grounded")
 
-[node name="HeadWest" type="StaticBody3D" parent="Covers" unique_id=1838378288]
+[node name="HeadWest" type="StaticBody3D" parent="Covers" unique_id=1388307833]
 transform = Transform3D(0.141421, 0, 0.989949, 0, 1, 0, -0.989949, 0, 0.141421, -28, 0, -4)
 script = ExtResource("12_colossal_head")
 shape_seed = 3
 
-[node name="HeadEast" type="StaticBody3D" parent="Covers" unique_id=35598451]
+[node name="HeadEast" type="StaticBody3D" parent="Covers" unique_id=1401452377]
 transform = Transform3D(-0.347314, 0, -0.937749, 0, 1, 0, 0.937749, 0, -0.347314, 27, 0, 10)
 script = ExtResource("12_colossal_head")
 shape_seed = 7
 
-[node name="ShaftNorthWest" type="StaticBody3D" parent="Covers" unique_id=899650846]
+[node name="ShaftNorthWest" type="StaticBody3D" parent="Covers" unique_id=757492849]
 transform = Transform3D(0.916157, 0, 0.400819, 0, 1, 0, -0.400819, 0, 0.916157, -14, 0, -32)
 script = ExtResource("13_broken_shaft")
 shape_seed = 2
 
-[node name="ShaftSouthEast" type="StaticBody3D" parent="Covers" unique_id=2115216144]
+[node name="ShaftSouthEast" type="StaticBody3D" parent="Covers" unique_id=1141965712]
 transform = Transform3D(-0.894427, 0, -0.447214, 0, 1, 0, 0.447214, 0, -0.894427, 16, 0, 32)
 script = ExtResource("13_broken_shaft")
 shape_seed = 5
 
-[node name="DrumsNorthEast" type="StaticBody3D" parent="Covers" unique_id=1349374992]
+[node name="DrumsNorthEast" type="StaticBody3D" parent="Covers" unique_id=1378890678]
 transform = Transform3D(0.660628, 0, -0.750714, 0, 1, 0, 0.750714, 0, 0.660628, 25, 0, -22)
 script = ExtResource("14_drum_pile")
 shape_seed = 4
 
-[node name="Jungle" type="Node3D" parent="." unique_id=1406359693 groups=["scatter_keepout"]]
+[node name="Jungle" type="Node3D" parent="." unique_id=1935081670 groups=["scatter_keepout"]]
 
-[node name="Trees" type="Node3D" parent="Jungle" unique_id=1443074540]
+[node name="Trees" type="Node3D" parent="Jungle" unique_id=958990217]
 script = ExtResource("7_grounded")
 
-[node name="Tree1" type="Node3D" parent="Jungle/Trees" unique_id=2068630331]
+[node name="Tree1" type="Node3D" parent="Jungle/Trees" unique_id=1648847445]
 transform = Transform3D(-0.519289, 0, 0.854599, 0, 1, 0, -0.854599, 0, -0.519289, 66, 0, 0)
 script = ExtResource("15_tree")
 height = 44.0
 shape_seed = 12
 
-[node name="Tree2" type="Node3D" parent="Jungle/Trees" unique_id=892602555]
+[node name="Tree2" type="Node3D" parent="Jungle/Trees" unique_id=1480609428]
 transform = Transform3D(-0.947722, 0, 0.319098, 0, 1, 0, -0.319098, 0, -0.947722, 65.6293, 0, 19.2705)
 script = ExtResource("15_tree")
 height = 32.0
 shape_seed = 13
 
-[node name="Tree3" type="Node3D" parent="Jungle/Trees" unique_id=1894751171]
+[node name="Tree3" type="Node3D" parent="Jungle/Trees" unique_id=449310412]
 transform = Transform3D(-0.930426, 0, -0.366479, 0, 1, 0, 0.366479, 0, -0.930426, 59.5608, 0, 38.2774)
 script = ExtResource("15_tree")
 height = 33.0
 shape_seed = 14
 
-[node name="Tree4" type="Node3D" parent="Jungle/Trees" unique_id=2065617983]
+[node name="Tree4" type="Node3D" parent="Jungle/Trees" unique_id=1876370065]
 transform = Transform3D(-0.475537, 0, -0.879696, 0, 1, 0, 0.879696, 0, -0.475537, 43.6137, 0, 50.3329)
 script = ExtResource("15_tree")
 height = 34.0
 shape_seed = 15
 
-[node name="Tree5" type="Node3D" parent="Jungle/Trees" unique_id=1044994538]
+[node name="Tree5" type="Node3D" parent="Jungle/Trees" unique_id=1653800393]
 transform = Transform3D(0.203005, 0, -0.979178, 0, 1, 0, 0.979178, 0, 0.203005, 28.6636, 0, 62.7646)
 script = ExtResource("15_tree")
 height = 35.0
 shape_seed = 16
 
-[node name="Tree6" type="Node3D" parent="Jungle/Trees" unique_id=1574903331]
-transform = Transform3D(0.78607, 0, -0.618137, 0, 1, 0, 0.618137, 0, 0.78607, 10.1613, 0, 70.6733)
-script = ExtResource("15_tree")
-height = 36.0
-shape_seed = 17
-
-[node name="Tree7" type="Node3D" parent="Jungle/Trees" unique_id=721471000]
-transform = Transform3D(0.999435, 0, 0.033623, 0, 1, 0, -0.033623, 0, 0.999435, -9.56356, 0, 66.516)
-script = ExtResource("15_tree")
-height = 37.0
-shape_seed = 18
-
-[node name="Tree8" type="Node3D" parent="Jungle/Trees" unique_id=1272074181]
+[node name="Tree6" type="Node3D" parent="Jungle/Trees" unique_id=2122293222]
 transform = Transform3D(0.742749, 0, 0.66957, 0, 1, 0, -0.66957, 0, 0.742749, -28.9129, 0, 63.3104)
 script = ExtResource("15_tree")
 shape_seed = 19
 
-[node name="Tree9" type="Node3D" parent="Jungle/Trees" unique_id=1597725437]
+[node name="Tree7" type="Node3D" parent="Jungle/Trees" unique_id=1801860548]
 transform = Transform3D(0.136737, 0, 0.990607, 0, 1, 0, -0.990607, 0, 0.136737, -47.15, 0, 54.414)
 script = ExtResource("15_tree")
 height = 39.0
 shape_seed = 20
 
-[node name="Tree10" type="Node3D" parent="Jungle/Trees" unique_id=793013548]
+[node name="Tree8" type="Node3D" parent="Jungle/Trees" unique_id=1262727741]
 transform = Transform3D(-0.533584, 0, 0.845747, 0, 1, 0, -0.845747, 0, -0.533584, -57.037, 0, 36.6554)
 script = ExtResource("15_tree")
 height = 40.0
 shape_seed = 21
 
-[node name="Tree11" type="Node3D" parent="Jungle/Trees" unique_id=2105713777]
+[node name="Tree9" type="Node3D" parent="Jungle/Trees" unique_id=1887201835]
 transform = Transform3D(-0.952953, 0, 0.303118, 0, 1, 0, -0.303118, 0, -0.952953, -67.3564, 0, 19.7776)
 script = ExtResource("15_tree")
 height = 41.0
 shape_seed = 22
 
-[node name="Tree12" type="Node3D" parent="Jungle/Trees" unique_id=1998427503]
+[node name="Tree10" type="Node3D" parent="Jungle/Trees" unique_id=961093340]
 transform = Transform3D(0.21944, 0, -0.975626, 0, 1, 0, 0.975626, 0, 0.21944, -59.5608, 0, -38.2774)
 script = ExtResource("15_tree")
 height = 44.0
 shape_seed = 25
 
-[node name="Tree13" type="Node3D" parent="Jungle/Trees" unique_id=1903469738]
+[node name="Tree11" type="Node3D" parent="Jungle/Trees" unique_id=421503377]
 transform = Transform3D(0.796352, 0, -0.604833, 0, 1, 0, 0.604833, 0, 0.796352, -43.6137, 0, -50.3329)
 script = ExtResource("15_tree")
 height = 32.0
 shape_seed = 26
 
-[node name="Tree14" type="Node3D" parent="Jungle/Trees" unique_id=370321894]
+[node name="Tree12" type="Node3D" parent="Jungle/Trees" unique_id=170108704]
 transform = Transform3D(-0.957915, 0, 0.287053, 0, 1, 0, -0.287053, 0, -0.957915, 47.15, 0, -54.414)
 script = ExtResource("15_tree")
 height = 37.0
 shape_seed = 31
 
-[node name="Tree15" type="Node3D" parent="Jungle/Trees" unique_id=829004281]
+[node name="Tree13" type="Node3D" parent="Jungle/Trees" unique_id=1372928104]
 transform = Transform3D(-0.917578, 0, -0.397556, 0, 1, 0, 0.397556, 0, -0.917578, 57.037, 0, -36.6554)
 script = ExtResource("15_tree")
 shape_seed = 32
 
-[node name="Tree16" type="Node3D" parent="Jungle/Trees" unique_id=1563861609]
+[node name="Tree14" type="Node3D" parent="Jungle/Trees" unique_id=130567677]
 transform = Transform3D(-0.44569, 0, -0.895187, 0, 1, 0, 0.895187, 0, -0.44569, 67.3564, 0, -19.7776)
 script = ExtResource("15_tree")
 height = 39.0
 shape_seed = 33
 
-[node name="Tree17" type="Node3D" parent="Jungle/Trees" unique_id=538661457]
+[node name="Tree15" type="Node3D" parent="Jungle/Trees" unique_id=1942786026]
 transform = Transform3D(0.235813, 0, -0.971798, 0, 1, 0, 0.971798, 0, 0.235813, 83.3875, 0, 10.1251)
 script = ExtResource("15_tree")
 height = 40.0
 shape_seed = 34
 
-[node name="Tree18" type="Node3D" parent="Jungle/Trees" unique_id=1898781210]
+[node name="Tree16" type="Node3D" parent="Jungle/Trees" unique_id=2085578241]
 transform = Transform3D(0.806409, 0, -0.591358, 0, 1, 0, 0.591358, 0, 0.806409, 80.7854, 0, 30.6379)
 script = ExtResource("15_tree")
 height = 41.0
 shape_seed = 35
 
-[node name="Tree19" type="Node3D" parent="Jungle/Trees" unique_id=1358340901]
+[node name="Tree17" type="Node3D" parent="Jungle/Trees" unique_id=719595468]
 transform = Transform3D(0.997739, 0, 0.0672081, 0, 1, 0, -0.0672081, 0, 0.997739, 73.081, 0, 50.4441)
 script = ExtResource("15_tree")
 height = 42.0
 shape_seed = 36
 
-[node name="Tree20" type="Node3D" parent="Jungle/Trees" unique_id=1596535020]
+[node name="Tree18" type="Node3D" parent="Jungle/Trees" unique_id=64028791]
 transform = Transform3D(0.719816, 0, 0.694165, 0, 1, 0, -0.694165, 0, 0.719816, 56.1002, 0, 63.324)
 script = ExtResource("15_tree")
 height = 43.0
 shape_seed = 37
 
-[node name="Tree21" type="Node3D" parent="Jungle/Trees" unique_id=2090304064]
+[node name="Tree19" type="Node3D" parent="Jungle/Trees" unique_id=631007363]
 transform = Transform3D(0.103353, 0, 0.994645, 0, 1, 0, -0.994645, 0, 0.103353, 40.4309, 0, 77.0347)
 script = ExtResource("15_tree")
 height = 44.0
 shape_seed = 38
 
-[node name="Tree22" type="Node3D" parent="Jungle/Trees" unique_id=160699788]
+[node name="Tree20" type="Node3D" parent="Jungle/Trees" unique_id=713960765]
 transform = Transform3D(-0.561719, 0, 0.827328, 0, 1, 0, -0.827328, 0, -0.561719, 21.3948, 0, 86.8022)
 script = ExtResource("15_tree")
 height = 32.0
 shape_seed = 39
 
-[node name="Tree23" type="Node3D" parent="Jungle/Trees" unique_id=803323642]
+[node name="Tree21" type="Node3D" parent="Jungle/Trees" unique_id=1448301461]
 transform = Transform3D(-0.910764, 0, -0.412928, 0, 1, 0, 0.412928, 0, -0.910764, -20.9641, 0, 85.0545)
 script = ExtResource("15_tree")
 height = 34.0
 shape_seed = 41
 
-[node name="Tree24" type="Node3D" parent="Jungle/Trees" unique_id=1535013271]
+[node name="Tree22" type="Node3D" parent="Jungle/Trees" unique_id=2045161169]
 transform = Transform3D(-0.430575, 0, -0.902555, 0, 1, 0, 0.902555, 0, -0.430575, -41.8251, 0, 79.691)
 script = ExtResource("15_tree")
 height = 35.0
 shape_seed = 42
 
-[node name="Tree25" type="Node3D" parent="Jungle/Trees" unique_id=1178766235]
+[node name="Tree23" type="Node3D" parent="Jungle/Trees" unique_id=488707380]
 transform = Transform3D(0.252119, 0, -0.967696, 0, 1, 0, 0.967696, 0, 0.252119, -56.8959, 0, 64.2222)
 script = ExtResource("15_tree")
 height = 36.0
 shape_seed = 43
 
-[node name="Tree26" type="Node3D" parent="Jungle/Trees" unique_id=2094419663]
+[node name="Tree24" type="Node3D" parent="Jungle/Trees" unique_id=1711464652]
 transform = Transform3D(0.816239, 0, -0.577715, 0, 1, 0, 0.577715, 0, 0.816239, -72.5872, 0, 50.1033)
 script = ExtResource("15_tree")
 height = 37.0
 shape_seed = 44
 
-[node name="Tree27" type="Node3D" parent="Jungle/Trees" unique_id=2058967603]
+[node name="Tree25" type="Node3D" parent="Jungle/Trees" unique_id=1668629319]
 transform = Transform3D(0.996468, 0, 0.0839745, 0, 1, 0, -0.0839745, 0, 0.996468, -78.5414, 0, 29.7868)
 script = ExtResource("15_tree")
 shape_seed = 45
 
-[node name="Tree28" type="Node3D" parent="Jungle/Trees" unique_id=680822746]
+[node name="Tree26" type="Node3D" parent="Jungle/Trees" unique_id=1000470325]
 transform = Transform3D(-0.967025, 0, 0.254682, 0, 1, 0, -0.254682, 0, -0.967025, -71.5996, 0, -49.4216)
 script = ExtResource("15_tree")
 height = 42.0
 shape_seed = 49
 
-[node name="Tree29" type="Node3D" parent="Jungle/Trees" unique_id=1979303727]
+[node name="Tree27" type="Node3D" parent="Jungle/Trees" unique_id=2052169369]
 transform = Transform3D(-0.903692, 0, -0.428183, 0, 1, 0, 0.428183, 0, -0.903692, -59.2832, 0, -66.9169)
 script = ExtResource("15_tree")
 height = 43.0
 shape_seed = 50
 
-[node name="Tree30" type="Node3D" parent="Jungle/Trees" unique_id=706812318]
+[node name="Tree28" type="Node3D" parent="Jungle/Trees" unique_id=1447091032]
 transform = Transform3D(-0.415339, 0, -0.909667, 0, 1, 0, 0.909667, 0, -0.415339, -39.5944, 0, -75.4409)
 script = ExtResource("15_tree")
 height = 44.0
 shape_seed = 51
 
-[node name="Tree31" type="Node3D" parent="Jungle/Trees" unique_id=1067196663]
+[node name="Tree29" type="Node3D" parent="Jungle/Trees" unique_id=507267160]
 transform = Transform3D(0.696069, 0, 0.717975, 0, 1, 0, -0.717975, 0, 0.696069, 40.9886, 0, -78.0972)
 script = ExtResource("15_tree")
 height = 35.0
 shape_seed = 55
 
-[node name="Tree32" type="Node3D" parent="Jungle/Trees" unique_id=866147243]
+[node name="Tree30" type="Node3D" parent="Jungle/Trees" unique_id=1920422793]
 transform = Transform3D(0.0698512, 0, 0.997557, 0, 1, 0, -0.997557, 0, 0.0698512, 55.7023, 0, -62.8749)
 script = ExtResource("15_tree")
 height = 36.0
 shape_seed = 56
 
-[node name="Tree33" type="Node3D" parent="Jungle/Trees" unique_id=200612363]
+[node name="Tree31" type="Node3D" parent="Jungle/Trees" unique_id=1181687022]
 transform = Transform3D(-0.589219, 0, 0.807973, 0, 1, 0, -0.807973, 0, -0.589219, 71.1058, 0, -49.0808)
 script = ExtResource("15_tree")
 height = 37.0
 shape_seed = 57
 
-[node name="Tree34" type="Node3D" parent="Jungle/Trees" unique_id=1987648580]
+[node name="Tree32" type="Node3D" parent="Jungle/Trees" unique_id=1302607535]
 transform = Transform3D(-0.97117, 0, 0.238387, 0, 1, 0, -0.238387, 0, -0.97117, 83.0294, 0, -31.4889)
 script = ExtResource("15_tree")
 shape_seed = 58
 
-[node name="Tree35" type="Node3D" parent="Jungle/Trees" unique_id=2104457292]
+[node name="Tree33" type="Node3D" parent="Jungle/Trees" unique_id=1633551989]
 transform = Transform3D(-0.896365, 0, -0.443317, 0, 1, 0, 0.443317, 0, -0.896365, 83.9832, 0, -10.1974)
 script = ExtResource("15_tree")
 height = 39.0
 shape_seed = 59
 
-[node name="Tree36" type="Node3D" parent="Jungle/Trees" unique_id=750511623]
+[node name="Tree34" type="Node3D" parent="Jungle/Trees" unique_id=2002661242]
 transform = Transform3D(-0.399985, 0, -0.916522, 0, 1, 0, 0.916522, 0, -0.399985, -38, 0, -94.1)
 script = ExtResource("15_tree")
 height = 46.0
 shape_seed = 60
 
-[node name="Tree37" type="Node3D" parent="Jungle/Trees" unique_id=1354551429]
+[node name="Tree35" type="Node3D" parent="Jungle/Trees" unique_id=242524495]
 transform = Transform3D(0.284514, 0, -0.958672, 0, 1, 0, 0.958672, 0, 0.284514, 0, 0, -96)
 script = ExtResource("15_tree")
 height = 49.0
 shape_seed = 61
 
-[node name="Tree38" type="Node3D" parent="Jungle/Trees" unique_id=1478646085]
+[node name="Tree36" type="Node3D" parent="Jungle/Trees" unique_id=389553980]
 transform = Transform3D(0.835202, 0, -0.549944, 0, 1, 0, 0.549944, 0, 0.835202, 38, 0, -94.1)
 script = ExtResource("15_tree")
 height = 46.0
 shape_seed = 62
 
-[node name="MidTree1" type="Node3D" parent="Jungle/Trees" unique_id=1804791487]
+[node name="MidTree1" type="Node3D" parent="Jungle/Trees" unique_id=1076159532]
 transform = Transform3D(-0.669581, 0, 0.742739, 0, 1, 0, -0.742739, 0, -0.669581, 61.8638, 0, 8.89468)
 script = ExtResource("15_tree")
 height = 22.0
@@ -415,7 +403,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree2" type="Node3D" parent="Jungle/Trees" unique_id=288324746]
+[node name="MidTree2" type="Node3D" parent="Jungle/Trees" unique_id=1566727158]
 transform = Transform3D(-0.998026, 0, -0.0628068, 0, 1, 0, 0.0628068, 0, -0.998026, 57.3068, 0, 26.1711)
 script = ExtResource("15_tree")
 height = 18.0
@@ -429,7 +417,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree3" type="Node3D" parent="Jungle/Trees" unique_id=1377939861]
+[node name="MidTree3" type="Node3D" parent="Jungle/Trees" unique_id=847677822]
 transform = Transform3D(-0.571184, 0, -0.820822, 0, 1, 0, 0.820822, 0, -0.571184, 47.9901, 0, 41.5837)
 script = ExtResource("15_tree")
 height = 23.0
@@ -443,7 +431,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree4" type="Node3D" parent="Jungle/Trees" unique_id=984336766]
+[node name="MidTree4" type="Node3D" parent="Jungle/Trees" unique_id=1233857084]
 transform = Transform3D(0.287918, 0, -0.957655, 0, 1, 0, 0.957655, 0, 0.287918, 34.601, 0, 53.8402)
 script = ExtResource("15_tree")
 height = 19.0
@@ -457,7 +445,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree5" type="Node3D" parent="Jungle/Trees" unique_id=579217599]
+[node name="MidTree5" type="Node3D" parent="Jungle/Trees" unique_id=1983573127]
 transform = Transform3D(0.92913, 0, -0.369754, 0, 1, 0, 0.369754, 0, 0.92913, 18.1717, 0, 61.8873)
 script = ExtResource("15_tree")
 height = 15.0
@@ -471,7 +459,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree6" type="Node3D" parent="Jungle/Trees" unique_id=1228621122]
+[node name="MidTree6" type="Node3D" parent="Jungle/Trees" unique_id=594899631]
 transform = Transform3D(0.148984, 0, 0.98884, 0, 1, 0, -0.98884, 0, 0.148984, -17.4674, 0, 59.4886)
 script = ExtResource("15_tree")
 height = 16.0
@@ -485,7 +473,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree7" type="Node3D" parent="Jungle/Trees" unique_id=1244720949]
+[node name="MidTree7" type="Node3D" parent="Jungle/Trees" unique_id=645556686]
 transform = Transform3D(-0.681975, 0, 0.731376, 0, 1, 0, -0.731376, 0, -0.681975, -33.7901, 0, 52.5783)
 script = ExtResource("15_tree")
 height = 21.0
@@ -499,7 +487,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree8" type="Node3D" parent="Jungle/Trees" unique_id=2081693656]
+[node name="MidTree8" type="Node3D" parent="Jungle/Trees" unique_id=104202801]
 transform = Transform3D(-0.996829, 0, -0.0795786, 0, 1, 0, 0.0795786, 0, -0.996829, -47.6122, 0, 41.2562)
 script = ExtResource("15_tree")
 height = 17.0
@@ -513,7 +501,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree9" type="Node3D" parent="Jungle/Trees" unique_id=352589232]
+[node name="MidTree9" type="Node3D" parent="Jungle/Trees" unique_id=1268721261]
 transform = Transform3D(-0.557303, 0, -0.83031, 0, 1, 0, 0.83031, 0, -0.557303, -57.7616, 0, 26.3789)
 script = ExtResource("15_tree")
 height = 22.0
@@ -527,7 +515,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree10" type="Node3D" parent="Jungle/Trees" unique_id=901146020]
+[node name="MidTree10" type="Node3D" parent="Jungle/Trees" unique_id=1204080400]
 transform = Transform3D(0.132337, 0, 0.991205, 0, 1, 0, -0.991205, 0, 0.132337, -46.8565, 0, -40.6014)
 script = ExtResource("15_tree")
 height = 15.0
@@ -541,7 +529,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree11" type="Node3D" parent="Jungle/Trees" unique_id=1941850755]
+[node name="MidTree11" type="Node3D" parent="Jungle/Trees" unique_id=1054918351]
 transform = Transform3D(-0.694176, 0, 0.719806, 0, 1, 0, -0.719806, 0, -0.694176, -33.7901, 0, -52.5783)
 script = ExtResource("15_tree")
 height = 20.0
@@ -555,7 +543,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree12" type="Node3D" parent="Jungle/Trees" unique_id=2132107521]
+[node name="MidTree12" type="Node3D" parent="Jungle/Trees" unique_id=1720194400]
 transform = Transform3D(0.941037, 0, -0.338305, 0, 1, 0, 0.338305, 0, 0.941037, 34.8713, 0, -54.2609)
 script = ExtResource("15_tree")
 height = 22.0
@@ -569,7 +557,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree13" type="Node3D" parent="Jungle/Trees" unique_id=1804653313]
+[node name="MidTree13" type="Node3D" parent="Jungle/Trees" unique_id=1838575166]
 transform = Transform3D(0.849961, 0, 0.526845, 0, 1, 0, -0.526845, 0, 0.849961, 49.1237, 0, -42.5659)
 script = ExtResource("15_tree")
 height = 18.0
@@ -583,7 +571,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree14" type="Node3D" parent="Jungle/Trees" unique_id=1433364310]
+[node name="MidTree14" type="Node3D" parent="Jungle/Trees" unique_id=843913623]
 transform = Transform3D(0.115652, 0, 0.99329, 0, 1, 0, -0.99329, 0, 0.115652, 56.3972, 0, -25.7557)
 script = ExtResource("15_tree")
 height = 23.0
@@ -597,7 +585,7 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="MidTree15" type="Node3D" parent="Jungle/Trees" unique_id=71913307]
+[node name="MidTree15" type="Node3D" parent="Jungle/Trees" unique_id=1520760403]
 transform = Transform3D(-0.70618, 0, 0.708032, 0, 1, 0, -0.708032, 0, -0.70618, 61.8638, 0, -8.89468)
 script = ExtResource("15_tree")
 height = 19.0
@@ -611,12 +599,12 @@ branch_count = 3
 vine_count = 6
 epiphyte_count = 4
 
-[node name="Lianas" type="Node3D" parent="Jungle" unique_id=1326052995]
+[node name="Lianas" type="Node3D" parent="Jungle" unique_id=690325473]
 script = ExtResource("16_lianas")
-anchors = PackedVector3Array(66, 34.32, 0, 65.63, 24.96, 19.27, 59.56, 25.74, 38.28, 43.61, 26.52, 50.33, 28.66, 27.3, 62.76, 10.16, 28.08, 70.67, -9.56, 28.86, 66.52, -28.91, 29.64, 63.31, -47.15, 30.42, 54.41, -57.04, 31.2, 36.66, -67.36, 31.98, 19.78, -59.56, 34.32, -38.28, -43.61, 24.96, -50.33, 47.15, 28.86, -54.41, 57.04, 29.64, -36.66, 67.36, 30.42, -19.78, 83.39, 31.2, 10.13, 80.79, 31.98, 30.64, 73.08, 32.76, 50.44, 56.1, 33.54, 63.32, 40.43, 34.32, 77.03, 21.39, 24.96, 86.8, -20.96, 26.52, 85.05, -41.83, 27.3, 79.69, -56.9, 28.08, 64.22, -72.59, 28.86, 50.1, -78.54, 29.64, 29.79, -71.6, 32.76, -49.42, -59.28, 33.54, -66.92, -39.59, 34.32, -75.44, 40.99, 27.3, -78.1, 55.7, 28.08, -62.87, 71.11, 28.86, -49.08, 83.03, 29.64, -31.49, 83.98, 30.42, -10.2, -38, 35.88, -94.1, 0, 38.22, -96, 38, 35.88, -94.1)
+anchors = PackedVector3Array(66, 34.32, 0, 65.63, 24.96, 19.27, 59.56, 25.74, 38.28, 43.61, 26.52, 50.33, 28.66, 27.3, 62.76, -28.91, 29.64, 63.31, -47.15, 30.42, 54.41, -57.04, 31.2, 36.66, -67.36, 31.98, 19.78, -59.56, 34.32, -38.28, -43.61, 24.96, -50.33, 47.15, 28.86, -54.41, 57.04, 29.64, -36.66, 67.36, 30.42, -19.78, 83.39, 31.2, 10.13, 80.79, 31.98, 30.64, 73.08, 32.76, 50.44, 56.1, 33.54, 63.32, 40.43, 34.32, 77.03, 21.39, 24.96, 86.8, -20.96, 26.52, 85.05, -41.83, 27.3, 79.69, -56.9, 28.08, 64.22, -72.59, 28.86, 50.1, -78.54, 29.64, 29.79, -71.6, 32.76, -49.42, -59.28, 33.54, -66.92, -39.59, 34.32, -75.44, 40.99, 27.3, -78.1, 55.7, 28.08, -62.87, 71.11, 28.86, -49.08, 83.03, 29.64, -31.49, 83.98, 30.42, -10.2, -38, 35.88, -94.1, 0, 38.22, -96, 38, 35.88, -94.1)
 shape_seed = 41
 
-[node name="Undergrowth" type="Node3D" parent="Jungle" unique_id=1390215395]
+[node name="Undergrowth" type="Node3D" parent="Jungle" unique_id=724347958]
 script = ExtResource("17_undergrowth")
 inner_radius = 60.5
 keepouts = Array[Vector4]([Vector4(0, -78, 27, 0), Vector4(-73, -8, 13, 0), Vector4(-92, -8, 17, 0), Vector4(0, 54, 6, 0), Vector4(0, 59, 6, 0), Vector4(0, 64, 6, 0), Vector4(0, 69, 6, 0), Vector4(0, 74, 6, 0), Vector4(0, 79, 6, 0), Vector4(0, 84, 6, 0), Vector4(0, 89, 6, 0), Vector4(0, 94, 6, 0), Vector4(0, 99, 6, 0)])
@@ -625,25 +613,25 @@ density_near = 26.0
 near_band = 16.0
 max_triangles = 90000
 
-[node name="Waterfall" type="Node3D" parent="Jungle" unique_id=1149144724]
+[node name="Waterfall" type="Node3D" parent="Jungle" unique_id=1408105067]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -86, 0, -8)
 script = ExtResource("18_waterfall")
 shape_seed = 43
 
-[node name="Cinematic" type="Node3D" parent="." unique_id=2086195847]
+[node name="Cinematic" type="Node3D" parent="." unique_id=883483763]
 
-[node name="ArrivalFlight" type="Path3D" parent="Cinematic" unique_id=251124882]
+[node name="ArrivalFlight" type="Path3D" parent="Cinematic" unique_id=592720874]
 curve = SubResource("Curve3D_flight")
 
-[node name="EnemySpawner" type="Node3D" parent="." unique_id=1488543937]
+[node name="EnemySpawner" type="Node3D" parent="." unique_id=556674001]
 script = ExtResource("4_spawner")
 dormant = true
 
-[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1284310044]
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=369681934]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 20)
 
-[node name="BossPoint" type="Marker3D" parent="." unique_id=1171241558]
+[node name="BossPoint" type="Marker3D" parent="." unique_id=449725644]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -18)
 
-[node name="PortalPoint" type="Marker3D" parent="." unique_id=220326063]
+[node name="PortalPoint" type="Marker3D" parent="." unique_id=1625764094]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)
