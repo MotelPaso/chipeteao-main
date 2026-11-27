@@ -8,11 +8,15 @@ extends RefCounted
 ##                     centro del claro, el tiempo más largo seguido fuera de
 ##                     él y los frames con su cuerpo dentro de algo sólido del
 ##                     mundo que no sea el suelo (una cobertura, la pirámide)
+##   Probe trip field detail: los primeros frames con el cuerpo dentro de
+##                     algo sólido: dónde, en qué andaba y con qué choca
 ##   Probe trip dawn:  cada Amanecer: cuántos de sus círculos cayeron fuera del
 ##                     suelo pisable y cuántos pisan una cobertura
 
 ## Capa de colisión del mundo.
 const WORLD_LAYER: int = 1
+## Frames con el cuerpo dentro de algo sólido que se cuentan con detalle.
+const DETAIL_LIMIT: int = 3
 
 var _tree: SceneTree = null
 var _max_distance: float = 0.0
@@ -55,8 +59,15 @@ func tick(delta: float) -> void:
 		_outside_longest = maxf(_outside_longest, _outside_run)
 	else:
 		_outside_run = 0.0
-	if _inside_solid(boss):
+	var solid := _solid_under(boss)
+	if solid != null:
 		_inside_solid_frames += 1
+		if _inside_solid_frames <= DETAIL_LIMIT:
+			var move := boss.get(&"_move") as Node
+			print("Probe trip field detail: inside=%s at=(%.1f,%.1f,%.1f) state=%s move=%s" % [
+					solid.name, boss.global_position.x, boss.global_position.y,
+					boss.global_position.z, boss.call(&"fight_state"),
+					move.name if move != null else "none"])
 	_watch_dawn(field)
 
 
@@ -72,9 +83,9 @@ func report() -> void:
 			_inside_solid_frames])
 
 
-## True si el cuerpo del jefe (su centro, a un metro del suelo) está dentro de
-## algo sólido del mundo que no sea el suelo.
-func _inside_solid(boss: Node3D) -> bool:
+## Lo sólido del mundo (que no sea el suelo) donde está el cuerpo del jefe (su
+## centro, a un metro del suelo), o null.
+func _solid_under(boss: Node3D) -> Node:
 	var params := PhysicsPointQueryParameters3D.new()
 	params.position = boss.global_position + Vector3.UP
 	params.collision_mask = WORLD_LAYER
@@ -83,7 +94,8 @@ func _inside_solid(boss: Node3D) -> bool:
 	if terrain != null:
 		skip.append(terrain.get_rid())
 	params.exclude = skip
-	return not boss.get_world_3d().direct_space_state.intersect_point(params, 1).is_empty()
+	var hits := boss.get_world_3d().direct_space_state.intersect_point(params, 1)
+	return hits[0].get("collider") as Node if not hits.is_empty() else null
 
 
 ## Los círculos a salvo de un Amanecer nuevo: el centro sobre suelo pisable y

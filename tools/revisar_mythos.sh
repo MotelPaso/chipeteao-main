@@ -53,6 +53,11 @@ MYTHOS_VIAJE=(
 	'^Boss cinematic: started calm=[0-9.]+s song=[a-z]+ audio=[A-Za-z]+ act=rebirth$'
 	'^Boss cinematic: journey over after=[0-9.]+s skipped=false forest=[0-9.]+s$'
 	'^Probe trip field: max_distance=[0-9.]+m clearing=[0-9.]+m outside_longest=[0-9.]+s inside_solid=0$'
+	'^Probe trip hell: hell skipped=[0-9]+ interactable=[0-9]+ backdrop=[0-9]+ bodies=[0-9]+ pooled=[0-9]+ fx=[0-9]+ unburnt=0$'
+	'^Probe trip braziers: total=([1-9][0-9]*) lit_at_arrival=0 lit_at_fight=\1$'
+	'^Probe sky: tag=fight look=hell '
+	'^Probe sky: tag=reborn look=hell '
+	'^Probe sky: tag=charred look=charred '
 	'^Probe trip drops: chests=[0-9]+ gems=[0-9]+ orbs=[0-9]+ pickups=[0-9]+ off_floor=0$'
 	'^Probe trip portal: can_place=true near_point=[0-9.]+m cover_gap=[0-9.inf]+ rim_gap=[0-9.]+ arrow=true closes_in=never countdown=false prompt=true$'
 	'^Probe portal wait: waited=[0-9.]+s run_time=\+0\.0 stage_time=\+0\.0 pseudo=0\.0 endless=\+0\.0 enemies=0 events=0$'
@@ -151,6 +156,21 @@ revisar_mythos() {
 		fi
 		previo=${linea:-$previo}
 	done
+	# El cielo del templo cambia en cada paso: el infierno, el renacer y lo carbonizado.
+	local cielos
+	cielos=$(grep -E '^Probe sky: tag=(fight look=hell|reborn look=hell|charred look=charred) ' "$log" \
+		| sed -n 's/.* sun=(\([0-9.,]*\)).*/\1/p' | sort -u | wc -l | tr -d ' ')
+	if [ "$cielos" -ne 3 ]; then
+		echo "  FALLO (mythos): el sol del templo no cambió en cada paso del infierno ($cielos soles distintos de 3)"
+		grep -nE '^Probe sky: ' "$log" | head -4
+		FALLOS=$((FALLOS + 1))
+	fi
+	# Cada Amanecer deja sus círculos a salvo en suelo pisable, fuera de toda cobertura.
+	if grep -E '^Probe trip dawn: ' "$log" | grep -qvE ' off_walkable=0 over_cover=0 at '; then
+		echo "  FALLO (mythos): un círculo a salvo del Amanecer cayó fuera del suelo pisable o sobre una cobertura"
+		grep -nE '^Probe trip dawn: ' "$log" | grep -vE ' off_walkable=0 over_cover=0 at ' | head -3
+		FALLOS=$((FALLOS + 1))
+	fi
 	# Mythos nunca pasa más de 3 s seguidos fuera del claro.
 	if ! sed -n 's/^Probe trip field: .* outside_longest=\([0-9.]*\)s .*/\1/p' "$log" \
 		| awk 'NF == 1 { n++; if ($1 + 0 > 3.0) bad = 1 } END { exit (n == 1 && !bad) ? 0 : 1 }'; then

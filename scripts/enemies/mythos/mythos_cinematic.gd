@@ -304,6 +304,8 @@ func _finish(skipped: bool) -> void:
 			_transformation.ascend_now()
 		song_target = _act_seconds + _song.lead_seconds
 		_song.jump_to(_act_seconds)
+		if _act == Act.ARRIVAL:
+			_entrance.light_braziers_now()
 	_release()
 	# Desde aquí la canción ya no sigue a la cinemática: no se corta con las
 	# pausas del juego (subidas de nivel, vendedor, menú de pausa).
@@ -325,6 +327,9 @@ func _take_over() -> void:
 	var keep: Array[Node] = [self, _boss]
 	if _transformation != null and is_instance_valid(_transformation):
 		keep.append(_transformation)
+	# Los braseros de la arena se encienden con el golpe, en plena llegada.
+	if _act == Act.ARRIVAL:
+		keep.append_array(get_tree().get_nodes_in_group(MythosEntrance.BRAZIER_GROUP))
 	_freeze.freeze(get_tree(), keep)
 	# Los números de daño que estaban en el aire quedarían ahí todo el acto.
 	Pools.release_live_of(Pools.DAMAGE_POPUP_SCENE)

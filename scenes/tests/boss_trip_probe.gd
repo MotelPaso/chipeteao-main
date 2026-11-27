@@ -23,6 +23,9 @@ extends RefCounted
 ##   Probe trip field / Probe trip dawn: dónde anduvo el jefe en el campo y
 ##                      dónde cayeron los círculos de cada Amanecer (los
 ##                      imprime BossTripField)
+##   Probe trip hell / Probe trip braziers / Probe sky (reborn, charred): el
+##                      infierno sobre la arena, sus braseros y su cielo (los
+##                      imprime BossTripLook)
 ##   Probe trip credit: al cruzar, las etapas superadas de la partida y los
 ##                      mapas superados (la muerte del jefe acredita una vez)
 ##   Probe portal wait: al cruzar, lo que avanzaron los relojes, los enemigos
@@ -69,6 +72,8 @@ var _frames: int = 0
 var _clock: float = 0.0
 ## Lo que hace el jefe en el campo durante la pelea (BossTripField).
 var _field: BossTripField = null
+## Cómo arde la arena: el infierno, los braseros y el cielo (BossTripLook).
+var _look: BossTripLook = null
 
 
 func _init(host_node: Node, stage_probe: StageBossProbe) -> void:
@@ -77,6 +82,7 @@ func _init(host_node: Node, stage_probe: StageBossProbe) -> void:
 	_calm = MiniBossCalm.new(_tree, "Probe calm", "Probe trip frames",
 			BossSchedule.STAGE_BOSS_GROUP)
 	_field = BossTripField.new(_tree)
+	_look = BossTripLook.new(_tree, stage_probe)
 
 
 ## True mientras la calma de un viaje sin vuelta está en curso: StageBossProbe
@@ -95,6 +101,8 @@ func tick(delta: float, frames: int) -> void:
 	_tick_wait()
 	if _host != null and _host.is_one_way() and _host.is_away():
 		_field.tick(delta)
+		var journey := _journey()
+		_look.tick(delta, String(journey.call(&"act_name")) if journey != null else "")
 	if _leftovers_at >= 0 and frames >= _leftovers_at:
 		_leftovers_at = -1
 		_print_leftovers()
@@ -179,6 +187,7 @@ func _on_arena_entered(arena: Node3D) -> void:
 	if journey != null:
 		_tracked.append(journey)
 	_field.reset()
+	_look.reset()
 
 
 func _on_loot_paid(xp: int, heals: int) -> void:

@@ -317,8 +317,9 @@ func _world_frozen() -> bool:
 	return false
 
 
-## Sol y ambiente de la arena viva, y la foto de ese momento.
-func _print_sky(tag: String) -> void:
+## Sol y ambiente de la arena viva, y la foto de ese momento (también lo
+## pide BossTripLook en los pasos del infierno de un viaje sin vuelta).
+func print_sky(tag: String) -> void:
 	var arena := RunRoot.stage_parent(_tree)
 	if arena == null:
 		return
@@ -364,7 +365,7 @@ func _tick_sky(delta: float) -> void:
 		report["left"] = float(report["left"]) - delta
 		if float(report["left"]) <= 0.0:
 			_sky_reports.remove_at(index)
-			_print_sky(String(report["tag"]))
+			print_sky(String(report["tag"]))
 
 
 # --- fotos ---------------------------------------------------------------------

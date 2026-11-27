@@ -23,6 +23,10 @@ signal shake_requested(strength: float, seconds: float)
 ## Pide un destello a pantalla completa de opacidad `alpha` (0-1).
 signal flash_requested(alpha: float)
 
+## Los braseros de la arena (grupo TempleBrazier.GROUP) se encienden cuando
+## la onda del golpe los alcanza. Una arena sin braseros no tiene ninguno.
+const BRAZIER_GROUP: StringName = TempleBrazier.GROUP
+
 
 ## Un momento de la entrada: en qué fracción de la calma pasa y qué hace.
 class Beat:
@@ -321,6 +325,7 @@ func _on_impact() -> void:
 	if waves > 0:
 		_send_wave()
 	_raise_pillar()
+	_light_braziers()
 	Sfx.play(impact_sfx)
 	shake_requested.emit(impact_shake, impact_shake_seconds)
 	flash_requested.emit(impact_flash_alpha)
@@ -357,6 +362,23 @@ func _on_roar() -> void:
 func _forward(at: MythosEntrancePath.Sample) -> Vector3:
 	var pitch := deg_to_rad(at.pitch)
 	return Vector3(-sin(at.yaw) * cos(pitch), sin(pitch), -cos(at.yaw) * cos(pitch))
+
+
+## Enciende ya los braseros de la arena (la cinemática se saltó antes del golpe).
+func light_braziers_now() -> void:
+	for node: Node in get_tree().get_nodes_in_group(BRAZIER_GROUP):
+		if node.has_method(&"light_now"):
+			node.call(&"light_now")
+
+
+## Cada brasero de la arena se enciende cuando la onda del golpe llega a él.
+func _light_braziers() -> void:
+	for node: Node in get_tree().get_nodes_in_group(BRAZIER_GROUP):
+		var brazier := node as Node3D
+		if brazier == null or not brazier.has_method(&"ignite"):
+			continue
+		var distance := brazier.global_position.distance_to(_center) - wave_start_radius
+		brazier.call(&"ignite", maxf(distance, 0.0) / maxf(wave_speed, 0.1))
 
 
 ## Una onda de fuego que no daña, desde el punto del golpe.
