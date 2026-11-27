@@ -220,6 +220,18 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Return portal (el portal que aparece en la arena de un jefe cuando muere) | Portal de regreso |
 | `Closes in %d s` (cuenta del portal de regreso) | Se cierra en %d s |
 | `[E] Back to the map` (el portal de regreso) | `[E] Volver al mapa` |
+| Sun temple ruins (la arena de Mythos, en la jungla) | Templo del sol en ruinas |
+| Step pyramid (al fondo de la plaza del templo) | Pirámide escalonada |
+| Phoenix idol (en la cima de la pirámide: ahí se posa Mythos) | Ídolo del fénix |
+| Brazier (se encienden cuando Mythos aterriza) | Brasero |
+| Colossal head (cobertura del templo) | Cabeza colosal |
+| Broken column (cobertura del templo) | Columna caída |
+| `%s approaches` (título del presagio de Mythos; va sin artículo) | Se acerca %s |
+| `No way back · %d s` (cuenta del presagio de Mythos) | No hay vuelta atrás · %d s |
+| `The phoenix descends` (último aviso del presagio de Mythos) | El fénix desciende |
+| Stage portal (el portal que abre la muerte de Mythos en su templo: lleva a la etapa siguiente y no se cierra solo) | Portal a la etapa siguiente |
+| `Cross whenever you like` (segunda línea de la tarjeta de ese portal) | Cruza cuando quieras |
+| `[E] Go to the next stage` (ese portal) | `[E] Ir a la etapa siguiente` |
 | the blue scare of the Hollow Woods (Colección) | el susto azul del Bosque Hueco |
 
 ## Mapas
