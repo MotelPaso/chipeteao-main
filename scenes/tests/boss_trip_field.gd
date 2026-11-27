@@ -84,7 +84,8 @@ func report() -> void:
 
 
 ## Lo sólido del mundo (que no sea el suelo) donde está el cuerpo del jefe (su
-## centro, a un metro del suelo), o null.
+## centro, a un metro del suelo), o null. Los raiders también están en la capa
+## del mundo y el jefe les pasa por encima: no cuentan.
 func _solid_under(boss: Node3D) -> Node:
 	var params := PhysicsPointQueryParameters3D.new()
 	params.position = boss.global_position + Vector3.UP
@@ -93,6 +94,10 @@ func _solid_under(boss: Node3D) -> Node:
 	var terrain := Terrain.find(_tree)
 	if terrain != null:
 		skip.append(terrain.get_rid())
+	for group: StringName in [&"player", &"downed_players"]:
+		for node: Node in _tree.get_nodes_in_group(group):
+			if node is CollisionObject3D:
+				skip.append((node as CollisionObject3D).get_rid())
 	params.exclude = skip
 	var hits := boss.get_world_3d().direct_space_state.intersect_point(params, 1)
 	return hits[0].get("collider") as Node if not hits.is_empty() else null
