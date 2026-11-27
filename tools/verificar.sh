@@ -2,15 +2,19 @@
 # Verificación headless del proyecto: import limpio + lint de catálogos +
 # sonda del campo de las arenas de jefe + harness de UI + harness del selector
 # + soak por arena + arranques de cada receta del relieve + soak de etapa +
-# soak de co-op + soak del jefe de etapa (Mythos) + soak del minijefe (la
-# Langosta Azul y el viaje a su arena).
+# soak de co-op + soak del jefe de etapa (Mythos y su viaje al Templo del
+# sol) + soak del jefe de etapa sin su arena (Mythos en el bosque) + soak del
+# minijefe (la Langosta Azul y el viaje a su arena).
 # Uso: tools/verificar.sh [segundos_por_arena]   (por defecto 360)
 #      tools/verificar.sh --revisar-minijefe <log>   (solo revisar_minijefe
 #      sobre un log ya escrito; ver esa función)
+#      tools/verificar.sh --revisar-mythos <log>   (solo revisar_mythos, de
+#      tools/revisar_mythos.sh, sobre un log ya escrito)
 #
 # PASOS: VERIFICAR_PASOS=mythos,minijefe corre solo esos pasos, en el orden
 # de siempre; sin la variable corre todos. Los nombres: import lint campo ui
-# selector bosque dunas cienaga recetas etapa coop mythos minijefe. Un nombre
+# selector bosque dunas cienaga recetas etapa coop mythos mythos_bosque
+# minijefe. Un nombre
 # que no existe sale con exit 2 antes de correr nada, y una corrida parcial
 # termina en «VERIFICACIÓN PARCIAL (pasos: …)», nunca en «VERIFICACIÓN OK».
 # Con BONK_RELIEF_RECIPE delante también es parcial: los soaks de co-op,
@@ -51,9 +55,15 @@
 #     cruzar, o pierde progreso al hacerlo.
 #   - el soak de CO-OP no arranca con dos raiders, no cruza
 #     de etapa, ensucia un barrido o no reanima a nadie.
-#   - el soak del JEFE DE ETAPA no ve llegar a Mythos, la calma no congela
-#     el mundo, no renace, su muerte no sale exactamente una vez, o no abre
-#     la puerta, el portal y el cruce de etapa.
+#   - el soak del JEFE DE ETAPA no muestra el viaje entero de Mythos a su
+#     arena (revisar_mythos): el presagio, la cinemática con el mundo
+#     congelado del bosque a la plaza, el botín del bosque, un solo mundo,
+#     la pelea con sus dos vidas y el infierno del templo, la puerta con su
+#     muerte, el portal que no se cierra, los relojes quietos mientras
+#     espera y el cruce de etapa; o el soak SIN SU ARENA (BONK_ARENA_OFF=mythos)
+#     no ve llegar a Mythos al bosque, la calma no congela el mundo, no
+#     renace, su muerte no sale exactamente una vez, o no abre la puerta, el
+#     portal y el cruce de etapa.
 #   - una etapa con RELIEVE POR ZONAS (el Bosque Hueco) no imprime sus
 #     barridos, alguno no da cero, la pendiente pasa de su cota, o el bot
 #     del soak del bosque no pisa una zona elevada ni cruza un puente.
@@ -72,11 +82,18 @@
 set -uo pipefail
 # Modo de una sola revisión: la ruta del log se resuelve antes del cd.
 SOLO_MINIJEFE=""
+SOLO_MYTHOS=""
 if [ "${1:-}" = "--revisar-minijefe" ]; then
 	SOLO_MINIJEFE="$(cd "$(dirname "${2:?uso: tools/verificar.sh --revisar-minijefe <log>}")" && pwd)/$(basename "$2")"
 	shift 2
+elif [ "${1:-}" = "--revisar-mythos" ]; then
+	SOLO_MYTHOS="$(cd "$(dirname "${2:?uso: tools/verificar.sh --revisar-mythos <log>}")" && pwd)/$(basename "$2")"
+	shift 2
 fi
 cd "$(dirname "$0")/.."
+# revisar_mythos y sus listas (el viaje del jefe de etapa a su arena).
+# shellcheck source=tools/revisar_mythos.sh
+source tools/revisar_mythos.sh
 
 SECS="${1:-360}"
 FRAMES=$(( SECS * 60 ))
@@ -86,7 +103,8 @@ FALLOS=0
 INTERACCIONES=0
 
 # --- Selector de pasos ------------------------------------------------------
-PASOS_TODOS=(import lint campo ui selector bosque dunas cienaga recetas etapa coop mythos minijefe)
+PASOS_TODOS=(import lint campo ui selector bosque dunas cienaga recetas etapa coop mythos mythos_bosque
+	minijefe)
 PASOS="${VERIFICAR_PASOS:-}"
 PASOS="${PASOS// /}"
 if [ -n "$PASOS" ]; then
@@ -412,6 +430,15 @@ UI_STEPS=(collection quests relics hunt_back hunt coop_count_reject unlock_confi
 # Lienzos que resultan de las ventanas de select_probe.gd (WINDOWS).
 SELECT_SIZES=(1280x720 1280x831 1280x960 1706x720)
 
+if [ -n "$SOLO_MYTHOS" ]; then
+	revisar_mythos "$SOLO_MYTHOS"
+	if [ "$FALLOS" -eq 0 ]; then
+		echo "REVISIÓN OK — $SOLO_MYTHOS"
+		exit 0
+	fi
+	echo "REVISIÓN FALLIDA: $FALLOS problema(s) — $SOLO_MYTHOS"
+	exit 1
+fi
 if [ -n "$SOLO_MINIJEFE" ]; then
 	revisar_minijefe "$SOLO_MINIJEFE"
 	if [ "$FALLOS" -eq 0 ]; then
@@ -852,12 +879,16 @@ fi  # coop
 
 # --- Soak del jefe de etapa ------------------------------------------------
 # El sexto soak es el único que llega a un JEFE DE ETAPA y lo mata. Ningún
-# otro alcanza el minuto 11, y BONK_STAGE_FAST quita la mitad de jefe de la
-# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s y BONK_STAGE_GOAL
-# acorta SOLO la mitad de tiempo: la puerta sigue esperando su muerte. Mide
-# la llegada con su calma (el mundo congelado), al menos un renacer, la
-# muerte final, la puerta, el portal y el cruce de etapa. Fuera de la cuenta
-# de interactuables, como el de etapa.
+# otro alcanza el minuto 10, y BONK_STAGE_FAST quita la mitad de jefe de la
+# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s (con su presagio
+# desde los 30) y BONK_STAGE_GOAL acorta SOLO la mitad de tiempo. Mythos tiene
+# arena propia: el soak mide su VIAJE entero al Templo del sol en
+# revisar_mythos (tools/revisar_mythos.sh): presagio, cinemática, botín del
+# bosque, un solo mundo, la pelea con su infierno, la puerta que abre su
+# muerte, el portal que no se cierra, los relojes quietos y el cruce. Los
+# chequeos de errores, reportes, partida terminada, receta, barridos, cofres
+# y relieve del bosque quedan aquí, como siempre. Fuera de la cuenta de
+# interactuables, como el de etapa.
 # A los 60 s y no más tarde: la pelea dura entre 2 y 3 minutos y el raider
 # tiene que cruzar el portal después. BONK_MINI_BOSS_AT deja a la Langosta
 # Azul fuera de este soak (su viaje del minuto 5 se llevaba al equipo justo
@@ -871,6 +902,71 @@ MYTHOS_LOG="$LOGDIR/soak_mythos.log"
 BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
 	BONK_SAVE_PATH="$(save_path_for mythos)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
+	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
+	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
+chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
+
+if grep -qE "$PATRON_ERROR" "$MYTHOS_LOG"; then
+	echo "  FALLO: errores en tiempo de ejecución"
+	grep -nE "$PATRON_ERROR" "$MYTHOS_LOG" | head -30
+	FALLOS=$((FALLOS + 1))
+else
+	MYTHOS_REPORTES=$(grep -c '^frame ' "$MYTHOS_LOG")
+	MYTHOS_ESPERADO=$(( MYTHOS_FRAMES / 120 ))
+	MYTHOS_VIDAS=$(grep -c '^Mythos scaling: life=' "$MYTHOS_LOG")
+	MYTHOS_MUERTES=$(grep -c '^Stage boss slain: Mythos at ' "$MYTHOS_LOG")
+	MYTHOS_SUCIOS=$(grep '^Stage sweep: ' "$MYTHOS_LOG" | grep -cv 'enemies=0 gems=0 orbs=0 chests=0 altars=0 beacons=0 pickups=0 vendors=0 possessed=0')
+	MYTHOS_PELEA=$(sed -n 's/^Mythos fight over: took=\([0-9.]*\)s.*/\1/p' "$MYTHOS_LOG" | head -1)
+	echo "  vidas=$MYTHOS_VIDAS muertes=$MYTHOS_MUERTES pelea=${MYTHOS_PELEA:-?}s sweeps_sucios=$MYTHOS_SUCIOS"
+	fase_fin
+	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ]; then
+		echo "  FALLO: terminó antes de tiempo ($MYTHOS_REPORTES/$MYTHOS_ESPERADO reportes)"
+		tail -15 "$MYTHOS_LOG"
+		FALLOS=$((FALLOS + 1))
+	fi
+	if grep -q '^Probe fog: skipped' "$MYTHOS_LOG"; then
+		echo "  FALLO: la partida godmode terminó sola"
+		FALLOS=$((FALLOS + 1))
+	fi
+	# El viaje entero: ver tools/revisar_mythos.sh.
+	revisar_mythos "$MYTHOS_LOG"
+	if [ "$MYTHOS_SUCIOS" -ne 0 ]; then
+		echo "  FALLO: el cambio de etapa dejó objetos vivos"
+		grep '^Stage sweep: ' "$MYTHOS_LOG" | head -5
+		FALLOS=$((FALLOS + 1))
+	fi
+	chequear_tope_cofres "$MYTHOS_LOG"
+	chequear_relieve "$MYTHOS_LOG"
+fi
+fi  # mythos
+
+# --- Soak del jefe de etapa sin su arena -----------------------------------
+# El camino de un jefe de etapa SIN fila en BossArenaCatalog: BONK_ARENA_OFF
+# saca la fila de Mythos de la búsqueda y Mythos llega al Bosque Hueco como
+# un jefe sin arena propia (el mismo camino de los Ancestrales de los otros
+# mapas). Lo que sigue es el paso del jefe de etapa en el mapa, tal como era
+# antes del viaje, con el interruptor delante.
+# El sexto soak es el único que llega a un JEFE DE ETAPA y lo mata. Ningún
+# otro alcanza el minuto 11, y BONK_STAGE_FAST quita la mitad de jefe de la
+# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s y BONK_STAGE_GOAL
+# acorta SOLO la mitad de tiempo: la puerta sigue esperando su muerte. Mide
+# la llegada con su calma (el mundo congelado), al menos un renacer, la
+# muerte final, la puerta, el portal y el cruce de etapa. Fuera de la cuenta
+# de interactuables, como el de etapa.
+# A los 60 s y no más tarde: la pelea dura entre 2 y 3 minutos y el raider
+# tiene que cruzar el portal después. BONK_MINI_BOSS_AT deja a la Langosta
+# Azul fuera de este soak (su viaje del minuto 5 se llevaba al equipo justo
+# cuando iba hacia el portal); la mide el soak del minijefe.
+if corre mythos_bosque; then
+MYTHOS_SECS=450
+MYTHOS_FRAMES=$(( MYTHOS_SECS * 60 ))
+echo "== soak jefe de etapa sin su arena (HollowWoods, Mythos en el bosque, ${MYTHOS_SECS}s de partida) =="
+fase
+MYTHOS_LOG="$LOGDIR/soak_mythos_bosque.log"
+BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
+	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
+	BONK_ARENA_OFF=mythos \
+	BONK_SAVE_PATH="$(save_path_for mythos_bosque)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
 	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
 chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
@@ -951,7 +1047,7 @@ else
 	chequear_tope_cofres "$MYTHOS_LOG"
 	chequear_relieve "$MYTHOS_LOG"
 fi
-fi  # mythos
+fi  # mythos_bosque
 
 # --- Soak del minijefe ------------------------------------------------------
 # El séptimo soak es el único que ve al MINIJEFE del Bosque Hueco (la Langosta

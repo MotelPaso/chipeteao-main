@@ -1,7 +1,8 @@
 class_name MiniBossCalm
 extends RefCounted
-## Lo que MiniBossProbe mide de la CALMA de la cinemática de un minijefe: con
-## el mundo congelado ninguna vida cambia y nada nace. La calma es lo que dura
+## Lo que MiniBossProbe (y BossTripProbe, para el viaje del jefe de etapa)
+## mide de la CALMA de la cinemática de un viaje: con el mundo congelado
+## ninguna vida cambia y nada nace. La calma es lo que dura
 ## la cinemática (su is_calm_active()), del rapto en el mapa al principio de
 ## la pelea, y a mitad de camino el mapa de la etapa sale del árbol.
 ##
@@ -33,6 +34,11 @@ const MINI_BOSS_GROUP: StringName = &"mini_boss"
 const SLOW_FRAME_MS: float = 33.3
 
 var _tree: SceneTree = null
+## Prefijos de las dos líneas y el grupo del jefe que nace a mitad de la calma
+## (su vida no cuenta como nacida). Por defecto, los del minijefe.
+var _calm_label: String = "Probe mini calm"
+var _frames_label: String = "Probe mini frames"
+var _boss_group: StringName = MINI_BOSS_GROUP
 ## Las vidas del primer frame, con lo que marcaban entonces y en la última muestra.
 var _healths: Array[Health] = []
 var _first_hp: Array[float] = []
@@ -50,8 +56,12 @@ var _frame_usec: int = 0
 var _slow_frames: Array[Array] = []
 
 
-func _init(tree: SceneTree) -> void:
+func _init(tree: SceneTree, calm_label: String = "Probe mini calm",
+		frames_label: String = "Probe mini frames", boss_group: StringName = MINI_BOSS_GROUP) -> void:
 	_tree = tree
+	_calm_label = calm_label
+	_frames_label = frames_label
+	_boss_group = boss_group
 
 
 ## Primer frame de la calma.
@@ -99,8 +109,8 @@ func report() -> void:
 	for index: int in _first_hp.size():
 		if is_nan(_last_hp[index]) or not is_equal_approx(_last_hp[index], _first_hp[index]):
 			changed += 1
-	print(("Probe mini calm: frames=%d seconds=%.2f healths=%d changed=%d born=%d"
-			+ " enemies=%d->%d bolts=%d->%d shots=%d->%d") % [
+	print(("%s: frames=%d seconds=%.2f healths=%d changed=%d born=%d"
+			+ " enemies=%d->%d bolts=%d->%d shots=%d->%d") % [_calm_label,
 			_last_frame - _first_frame + 1, _seconds, _first_hp.size(), changed, _born,
 			(_counted[0] as Array).size(), _last_alive[0], (_counted[1] as Array).size(),
 			_last_alive[1], (_counted[2] as Array).size(), _last_alive[2]])
@@ -113,7 +123,7 @@ func report() -> void:
 			hidden += 1
 		detail.append("%s:%.0fms:covered=%s:song=%s" % [entry[1], float(entry[0]), entry[2],
 				entry[3]])
-	print("Probe mini frames: over_33ms=%d covered_silent=%d worst=%.1fms detail=%s" % [
+	print("%s: over_33ms=%d covered_silent=%d worst=%.1fms detail=%s" % [_frames_label,
 			_slow_frames.size(), hidden, worst,
 			",".join(detail) if not detail.is_empty() else "none"])
 
@@ -135,12 +145,12 @@ func frame(cinematic: Node, song_playing: bool) -> void:
 
 
 ## Las vidas de los cuerpos de la partida que están en el árbol, menos la del
-## minijefe.
+## jefe que esta calma trae (el grupo de _boss_group).
 func _live_healths() -> Array[Health]:
 	var found: Array[Health] = []
 	for group: StringName in HEALTH_GROUPS:
 		for node: Node in _tree.get_nodes_in_group(group):
-			if node.is_in_group(MINI_BOSS_GROUP):
+			if node.is_in_group(_boss_group):
 				continue
 			var health := Health.find_in(node)
 			if health != null and not found.has(health):

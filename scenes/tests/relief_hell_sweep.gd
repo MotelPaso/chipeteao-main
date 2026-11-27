@@ -17,7 +17,11 @@ const DETAIL_LIMIT: int = ReliefPlacement.DETAIL_LIMIT
 ## resto, que es lo que quedaría verde en el infierno. La geometría que no es
 ## un MeshInstance3D bajo el Backdrop o el bosque de afuera (una MultiMesh,
 ## partículas) tampoco se quema ni se tiñe: cuenta como resto.
-static func run(tree: SceneTree, arena: Node3D, terrain: Terrain) -> void:
+## `label` es el comienzo de las dos líneas: el del barrido del relieve por
+## zonas, o el de quien lo corre sobre otra arena con la misma regla (la del
+## jefe de etapa, "Probe trip hell").
+static func run(tree: SceneTree, arena: Node3D, terrain: Terrain,
+		label: String = "Relief sweep") -> void:
 	var burning: Dictionary[int, bool] = {}
 	for child: Node in terrain.find_children("*", "MeshInstance3D", true, false):
 		var view := child as MeshInstance3D
@@ -52,11 +56,11 @@ static func run(tree: SceneTree, arena: Node3D, terrain: Terrain) -> void:
 			counts["other"] = int(counts["other"]) + 1
 			if notes.size() < DETAIL_LIMIT:
 				notes.append("%s (%s)" % [arena.get_path_to(child), child.get_class()])
-	print(("Relief sweep: hell skipped=%d interactable=%d backdrop=%d bodies=%d pooled=%d"
-			+ " fx=%d unburnt=%d") % [skipped, counts["interactable"], counts["backdrop"],
+	print(("%s: hell skipped=%d interactable=%d backdrop=%d bodies=%d pooled=%d"
+			+ " fx=%d unburnt=%d") % [label, skipped, counts["interactable"], counts["backdrop"],
 			counts["body"], counts["pooled"], counts["fx"], counts["other"]])
 	for note: String in notes:
-		print("Relief sweep detail: hell unburnt %s" % note)
+		print("%s detail: hell unburnt %s" % [label, note])
 
 
 ## Lo que la arena tiene afuera del muro y no arde por sí solo: el Backdrop

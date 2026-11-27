@@ -188,16 +188,22 @@ func _watch_boss() -> void:
 
 
 func _on_state_changed(from: StringName, to: StringName) -> void:
+	# En un viaje sin vuelta la calma empieza antes que el jefe (en el mapa que
+	# se deja) y la mide entera BossTripProbe: esta no se duplica.
+	var trip_calm := _one_way_trip()
 	if to == &"arrival":
 		_calm_from_frame = _frames
-		_census.begin_calm()
+		if not trip_calm:
+			_census.begin_calm()
 	elif from == &"arrival" and to == &"":
 		# El jefe se fue en plena calma (cambio de etapa forzado): no hay
 		# pelea que empiece ni vidas que comparar con las de otra arena.
-		print("Probe calm: aborted after %d frames (stage boss gone)" % (
-				_frames - _calm_from_frame))
+		if not trip_calm:
+			print("Probe calm: aborted after %d frames (stage boss gone)" % (
+					_frames - _calm_from_frame))
 	elif from == &"arrival":
-		_census.report_calm(_frames - _calm_from_frame)
+		if not trip_calm:
+			_census.report_calm(_frames - _calm_from_frame)
 		_fight_from = _now
 		_stage_reports.append({"left": STAGE_REPORT_FRAMES, "reason": "calm_end"})
 		_sky_reports.append({"left": 5.0, "tag": "fight"})
@@ -244,11 +250,18 @@ func _tick_stage_reports() -> void:
 		report["left"] = int(report["left"]) - 1
 		if int(report["left"]) <= 0:
 			_stage_reports.remove_at(index)
-			_print_stage(String(report["reason"]))
+			print_stage(String(report["reason"]))
+
+
+## True mientras el equipo está en la arena de un viaje sin vuelta.
+func _one_way_trip() -> bool:
+	var host := BossArenaHost.find(_tree)
+	return host != null and host.is_one_way()
 
 
 ## Cómo quedó la pantalla: lo que la cinemática toca y tiene que devolver.
-func _print_stage(reason: String) -> void:
+## También la pide BossTripProbe, en el bosque y en la plaza del viaje.
+func print_stage(reason: String) -> void:
 	var hud := "n/a"
 	for node: Node in _tree.get_nodes_in_group(&"hud"):
 		hud = str(bool(node.get("visible")))
