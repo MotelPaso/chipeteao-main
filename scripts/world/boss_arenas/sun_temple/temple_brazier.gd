@@ -49,7 +49,7 @@ const CAPITAL_HEIGHT: float = 0.3
 ## Chispas a la vez (hasta 40; 0 = sin chispas).
 @export_range(0, 40) var spark_amount: int = 12
 ## Cuánto suben las llamas sobre las brasas, en metros.
-@export var flame_height: float = 1.6
+@export var flame_height: float = 2.3
 ## Color de las llamas.
 @export var flame_color: Color = Color(1.0, 0.52, 0.14)
 ## Color del corazón de las llamas (el de cada llama recién nacida).
@@ -61,10 +61,15 @@ const CAPITAL_HEIGHT: float = 0.3
 ## Color de la luz del fuego.
 @export var light_color: Color = Color(1.0, 0.62, 0.3)
 ## Energía de la luz con el fuego ya encendido.
-@export var light_energy: float = 2.2
+@export var light_energy: float = 2.8
 ## Alcance de la luz, en metros.
 @export var light_range: float = 9.0
-## Segundos que tarda la luz en llegar a su energía al encenderse.
+## Fogonazo del encendido: cuántas veces light_energy alcanza la luz justo al
+## prender (1 = sin fogonazo), y en cuántos segundos llega a ese punto.
+@export var ignite_flare: float = 3.0
+@export var flare_seconds: float = 0.15
+## Segundos que tarda la luz en bajar del fogonazo a su energía (o en subir a
+## ella, sin fogonazo).
 @export var fade_in_time: float = 0.8
 ## Cuánto parpadea la luz encendida (0 = fija, 0.2 = un 20 % arriba y abajo).
 @export_range(0.0, 0.5) var flicker: float = 0.12
@@ -135,9 +140,9 @@ func _process(delta: float) -> void:
 
 
 ## Enciende el brasero dentro de `delay` segundos de juego (0 = en el próximo
-## cuadro): suena el encendido, arrancan las llamas y la luz sube en
-## fade_in_time segundos. Encendido, no hace nada; si ya estaba por
-## encenderse, vuelve a contar desde ahora.
+## cuadro): suena el encendido, arrancan las llamas, la luz da su fogonazo
+## (ignite_flare) y en fade_in_time segundos queda en su energía. Encendido,
+## no hace nada; si ya estaba por encenderse, vuelve a contar desde ahora.
 func ignite(delay: float = 0.0) -> void:
 	if _lit:
 		return
@@ -149,7 +154,10 @@ func ignite(delay: float = 0.0) -> void:
 	if delay > 0.0:
 		_tween.tween_interval(delay)
 	_tween.tween_callback(_start_fire.bind(true))
-	_tween.tween_method(_set_glow, 0.0, 1.0, maxf(fade_in_time, 0.01))
+	var flare := maxf(ignite_flare, 1.0)
+	if flare > 1.0:
+		_tween.tween_method(_set_glow, 0.0, flare, maxf(flare_seconds, 0.01))
+	_tween.tween_method(_set_glow, flare if flare > 1.0 else 0.0, 1.0, maxf(fade_in_time, 0.01))
 
 
 ## True si ya está encendido (la espera de ignite() no cuenta).
