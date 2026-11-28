@@ -350,7 +350,8 @@ func _begin_forest(party: Array[Node3D]) -> void:
 		keep += raider.global_position / float(party.size())
 	var no_bodies: Array[Node3D] = []
 	_shots.begin_act("forest", MythosJourneySight.stage_holders(get_tree()), [self], keep, true,
-			no_bodies)
+			no_bodies, _forest.shot_eyes)
+	_forest.face_clear(_shots.large_blocking)
 
 
 ## Las líneas de la plaza: filman a Mythos y cuentan lo que lo tapa de la

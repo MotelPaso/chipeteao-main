@@ -356,6 +356,10 @@ func _drop_lucky_blocks() -> void:
 		var angle := TAU * float(i) / float(count)
 		var at := global_position \
 				+ Vector3(cos(angle), 0.0, sin(angle)) * drop_ring_radius
+		# En el campo de batalla de un jefe el bloque se corre al lugar libre
+		# más cercano, fuera de las coberturas y del borde; en un mapa queda
+		# en el anillo.
+		at = EnemyLoot.pickup_point(get_tree(), at)
 		# Cada bloque del anillo cae sobre el relieve bajo SU propio punto, así
 		# un jefe que muere en una pendiente no entierra la mitad del pago.
 		var terrain := Terrain.find(get_tree())

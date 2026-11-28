@@ -26,18 +26,22 @@ var _hidden: int = 0
 var _blocked_by: Array[String] = []
 ## Lo que puede tapar a quien se filma sin ser decoración (los raiders en la plaza).
 var _bodies: Array[Node3D] = []
+## Por dónde pasará la cámara en un plano (recibe el plano): lo que se esconde al empezarlo.
+var _path: Callable = Callable()
 
 
 ## Empieza el acto `act`: junta lo que puede tapar, de `holders`, menos lo de
 ## `skip`; `keep` es un punto sobre el que no se esconde nada. Con `hide`, lo
-## chico que cruza la vista se esconde mientras dura cada plano. `bodies`
-## cuenta como estorbo además de la decoración.
+## chico que cruza la vista se esconde mientras dura cada plano, desde el ojo
+## del primer frame y desde los puntos que `path` devuelve para ese plano (por
+## donde pasará la cámara). `bodies` cuenta como estorbo además de la decoración.
 func begin_act(act: String, holders: Array[Node], skip: Array[Node], keep: Vector3,
-		hide: bool, bodies: Array[Node3D]) -> void:
+		hide: bool, bodies: Array[Node3D], path: Callable = Callable()) -> void:
 	close()
 	_act = act
 	_hide = hide
 	_bodies = bodies
+	_path = path
 	_sight.collect(holders, skip, keep)
 
 
@@ -57,7 +61,10 @@ func frame(shot: int, at: float, camera: Camera3D, targets: Array[Vector3]) -> v
 		_subjects = targets.size()
 		_in_view = targets.size()
 		if _hide:
-			_sight.hide_crossing(eyes, targets)
+			var path_eyes: Array[Vector3] = eyes.duplicate()
+			if _path.is_valid():
+				path_eyes.append_array(_path.call(shot))
+			_sight.hide_crossing(path_eyes, targets)
 		_hidden = _sight.hidden_count()
 	var now_blocking := _sight.blocking(eyes, targets, _bodies)
 	if now_blocking > _blocking:
@@ -68,6 +75,12 @@ func frame(shot: int, at: float, camera: Camera3D, targets: Array[Vector3]) -> v
 		if camera.is_position_in_frustum(point):
 			seen += 1
 	_in_view = mini(_in_view, seen)
+
+
+## Cuánta decoración grande, de la juntada en begin_act, tapa la vista entre
+## `eyes` y `targets` (lo chico no cuenta: el bosque lo esconde).
+func large_blocking(eyes: Array[Vector3], targets: Array[Vector3]) -> int:
+	return _sight.large_blocking(eyes, targets)
 
 
 ## Termina el plano abierto e imprime su línea. Se puede llamar siempre.

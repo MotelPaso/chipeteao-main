@@ -63,11 +63,17 @@ static func stage_holders(tree: SceneTree) -> Array[Node]:
 	return holders
 
 
-## Esconde lo chico que cruza la vista entre algún punto de `eyes` y alguno de `targets`.
+## Esconde lo chico que cruza la vista entre algún punto de `eyes` y alguno de
+## `targets`. Lo que queda lejos de la caja que los envuelve a todos ni se mide.
 func hide_crossing(eyes: Array[Vector3], targets: Array[Vector3]) -> void:
+	var span := AABB(eyes[0] if not eyes.is_empty() else Vector3.ZERO, Vector3.ZERO)
+	for point: Vector3 in eyes + targets:
+		span = span.expand(point)
 	for entry: Array in _small:
 		var view := entry[0] as MeshInstance3D
 		if not is_instance_valid(view) or not view.visible:
+			continue
+		if not span.grow(float(entry[2]) + clearance).has_point(entry[1]):
 			continue
 		if crosses(entry[1], float(entry[2]), eyes, targets):
 			view.visible = false
@@ -87,14 +93,21 @@ func blocking(eyes: Array[Vector3], targets: Array[Vector3], bodies: Array[Node3
 			count += 1
 			last_blockers.append(String(view.get_path()))
 	for entry: Array in _large:
-		var view := entry[0] as MeshInstance3D
-		if is_instance_valid(view) and view.is_visible_in_tree() \
-				and _cuts(view, entry[1] as TriangleMesh, eyes, targets):
+		if _large_cuts(entry, eyes, targets):
 			count += 1
-			last_blockers.append(String(view.get_path()))
+			last_blockers.append(String((entry[0] as Node).get_path()))
 	for body: Node3D in bodies:
 		if is_instance_valid(body) and crosses(body.global_position + Vector3.UP * BODY_RADIUS,
 				BODY_RADIUS, eyes, targets):
+			count += 1
+	return count
+
+
+## Cuánto de lo grande (lo que no se esconde) tapa la vista entre `eyes` y `targets`.
+func large_blocking(eyes: Array[Vector3], targets: Array[Vector3]) -> int:
+	var count := 0
+	for entry: Array in _large:
+		if _large_cuts(entry, eyes, targets):
 			count += 1
 	return count
 
@@ -135,6 +148,21 @@ func crosses(center: Vector3, radius: float, eyes: Array[Vector3],
 
 
 # --- privados ---------------------------------------------------------------------
+
+## True si alguna línea de vista corta un triángulo de la malla grande de
+## `entry`. Antes descarta, con la esfera que envuelve la malla, las líneas
+## que le pasan lejos: es lo que deja medir varios lados en un frame.
+func _large_cuts(entry: Array, eyes: Array[Vector3], targets: Array[Vector3]) -> bool:
+	var view := entry[0] as MeshInstance3D
+	if not is_instance_valid(view) or not view.is_visible_in_tree():
+		return false
+	var box := view.get_aabb()
+	var stretch := view.global_basis.get_scale()
+	var bound := box.size.length() * 0.5 * maxf(stretch.x, maxf(stretch.y, stretch.z))
+	if not crosses(view.global_transform * box.get_center(), bound, eyes, targets):
+		return false
+	return _cuts(view, entry[1] as TriangleMesh, eyes, targets)
+
 
 ## True si alguna línea de vista corta un triángulo de `view`.
 func _cuts(view: MeshInstance3D, triangles: TriangleMesh, eyes: Array[Vector3],
