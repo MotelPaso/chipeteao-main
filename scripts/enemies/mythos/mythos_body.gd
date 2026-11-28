@@ -121,7 +121,8 @@ func floor_point(point: Vector3) -> Vector3:
 func glide_to(point: Vector3) -> void:
 	var at := Vector3(point.x, _ground_height(point), point.z)
 	var field := _bounds as BossField
-	if field != null and field.cover_distance(Vector2(at.x, at.z)) < 0.0:
+	# cover_distance da 0 dentro de la huella de una cobertura.
+	if field != null and field.cover_distance(Vector2(at.x, at.z)) <= 0.0:
 		at.y = maxf(at.y, AttackFloor.height(self, at + Vector3.UP * COVER_CLEAR_HEIGHT))
 	global_position = at
 	velocity = Vector3.ZERO
