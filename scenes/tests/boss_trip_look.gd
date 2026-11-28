@@ -10,7 +10,8 @@ extends RefCounted
 ##                        con la misma regla: unburnt tiene que dar 0
 ##   Probe trip braziers: en el primer frame de la pelea, cuántos braseros
 ##                        tiene la arena, cuántos ardían al llegar el equipo a
-##                        ella y cuántos arden ya
+##                        ella (none si un salto se comió el acto de la plaza
+##                        entero) y cuántos arden ya
 ##   Probe sky (tag=reborn, tag=charred): el sol y el ambiente de la arena unos
 ##                        segundos después de que empieza la segunda vida (el
 ##                        infierno ya en su paleta del renacer) y de que queda
@@ -54,7 +55,7 @@ func reset() -> void:
 func tick(delta: float, act: String) -> void:
 	if act == "plaza" and _lit_at_arrival < 0:
 		_lit_at_arrival = _lit_count()
-	if act.is_empty() and _lit_at_arrival >= 0 and not _fight_reported and _fighting():
+	if act.is_empty() and not _fight_reported and _fighting():
 		_fight_reported = true
 		_report_fight()
 	_tick_hell_state()
@@ -75,8 +76,9 @@ func _report_fight() -> void:
 	var terrain := Terrain.find(_tree)
 	if arena != null and terrain != null:
 		ReliefHellSweep.run(_tree, arena, terrain, "Probe trip hell")
-	print("Probe trip braziers: total=%d lit_at_arrival=%d lit_at_fight=%d" % [
-			_tree.get_node_count_in_group(BRAZIER_GROUP), _lit_at_arrival, _lit_count()])
+	var at_arrival := str(_lit_at_arrival) if _lit_at_arrival >= 0 else "none"
+	print("Probe trip braziers: total=%d lit_at_arrival=%s lit_at_fight=%d" % [
+			_tree.get_node_count_in_group(BRAZIER_GROUP), at_arrival, _lit_count()])
 
 
 ## Cuando el infierno queda carbonizado, la lectura de cielo queda pendiente.
