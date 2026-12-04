@@ -1236,12 +1236,14 @@ se une solo al grupo `map_markers` cuando ese export no está vacío, y expone
     dicen cuánto de él es tinta.
   - Con el mapa de Tab de su jugador abierto, el minimapa se transparenta
     (`modulate`, no `visible`): quedaría justo bajo los paneles.
-  - **Dónde va, exactamente.** El rectángulo del minimapa en las celdas que
-    tocan el borde superior de la ventana es el nodo
-    `HUD.tscn > ViewWidgets > MinimapSlot`: se mueve y se redimensiona en el
-    editor. Las celdas de abajo (co-op) usan el margen superior
-    `lower_cell_top_margin`, y en co-op todos miden `coop_size_scale` (0.8)
-    de ese tamaño; los dos son exports de `ViewWidgets`.
+  - **Dónde va, exactamente.** En solitario, el rectángulo del minimapa es
+    el nodo `HUD.tscn > ViewWidgets > MinimapSlot`: se mueve y se
+    redimensiona en el editor. En co-op cada minimapa cuelga de la esquina
+    de arriba a la derecha de su vista con el margen derecho de MinimapSlot,
+    el margen de arriba `coop_top_margin` (en las vistas de abajo se le
+    suma lo que ocupa la franja de la partida, `CoopHud.seam_inset_for`) y
+    `coop_size_scale` (0.8) de su tamaño; los dos son exports de
+    `ViewWidgets`.
 - **`MapOverlay`** (`scenes/ui/maps/MapOverlay.tscn`): en su propia
   `CanvasLayer` de capa **8** (`UiLayers.MAP_OVERLAY` en `scripts/ui/ui_layers.gd`; bajo
   `UpgradeCardUI` 10 — una carta abierta tiene que verse por encima),
@@ -1329,7 +1331,7 @@ se une solo al grupo `map_markers` cuando ese export no está vacío, y expone
   foco None por defecto y `mouse_filter = 2`. **Un nodo nuevo en esas escenas
   tiene que quedar con foco None.**
 - Los construye `ViewWidgets` (`scripts/ui/game/hud/view_widgets.gd`, nodo
-  `HUD.tscn > ViewWidgets`): `build(player_count)` crea el `MapDraw` y un par
+  `HUD.tscn > ViewWidgets`): `build(player_count, seam_inset)` crea el `MapDraw` y un par
   de widgets por jugador, y `_anchor_to_cell` ancla el overlay usando
   **`SplitScreenView.cell_rect(i, n)`** (con un caso `1:` explícito que
   devuelve el rect entero). Sus exports `build_strip` y `bag_strip` apuntan a
@@ -1799,14 +1801,18 @@ Cada casilla de la tira de equipamiento (`scenes/ui/hud/LoadoutTile.tscn`, `scri
 
 La existencia se comprueba con `ResourceLoader.exists(path, "Texture2D")`, **no** con `FileAccess.file_exists`: en una build exportada el PNG viaja empaquetado como `.ctex` y el chequeo de archivo daría falso. El único PNG del repo es el placeholder, generado por `scripts/tools/generate_placeholder_icon.gd` (`godot --headless -s ...`, sin autoloads, hermano de `generate_sfx.gd`) y commiteado junto a su `.import`.
 
-- HUD (`scenes/ui/HUD.tscn`, raíz `scripts/ui/game/hud.gd`): grupos `hud` y `boss_ui`. `hud.gd` se queda con las barras de HP y XP, el nivel, el cronómetro (se repinta solo cuando cambia el segundo), las bajas, los puntos y la etapa, todos con sus colores, formatos y tiempos como exports agrupados («Vida», «Experiencia», «Textos», «Animación»…). Al principio del archivo está la API por grupo (`announce`, `announce_major`, `show_loot`, `track_boss`, `track_objective`, `show_stage_tag`, `on_stage_started`, `set_quake_offset`), que reenvía a los componentes. Cada componente es un nodo de `HUD.tscn` con su script en `scripts/ui/game/hud/`, dueño de su propio look:
+- HUD (`scenes/ui/HUD.tscn`, raíz `scripts/ui/game/hud.gd`): grupos `hud` y `boss_ui`. `hud.gd` se queda con la barra de XP, el nivel, el cronómetro (se repinta solo cuando cambia el segundo), las bajas, los puntos y la etapa, todos con sus colores, formatos y tiempos como exports agrupados («Experiencia», «Textos», «Animación»…). Al principio del archivo está la API por grupo (`announce`, `announce_major`, `show_loot`, `track_boss`, `track_objective`, `show_stage_tag`, `on_stage_started`, `set_quake_offset`, `show_seam_notice`, `hp_color`…), que reenvía a los componentes. Cada componente es un nodo de `HUD.tscn` con su script en `scripts/ui/game/hud/`, dueño de su propio look:
   - `StreakLabel` → `streak_popup.gd` (`StreakPopup`): las rachas de bajas, sus palabras, colores y umbrales.
   - `AnnounceLabel` → `announce_banner.gd` (`AnnounceBanner`): los avisos y los banners mayores (`announce_major`: evoluciones, etapa superada).
   - `BossBar` → `boss_bar.gd` (`BossBar`), con su `BossNameLabel`.
   - `BuildStrip` y `BagStrip` → `loadout_strip.gd` (`LoadoutStrip`, export `contents`), apiladas en `LoadoutDock` abajo a la izquierda: armas y tomos en la fila de abajo, objetos encima; cada casilla es `scenes/ui/hud/LoadoutTile.tscn`. Si el equipo no cambió de forma, las casillas se actualizan en su lugar y la que subió recibe un golpe de escala.
   - `RunInfo/DifficultyChip` → `difficulty_chip.gd` (`DifficultyChip`, escena `scenes/ui/hud/DifficultyChip.tscn`): la dificultad extra de la partida, junto al reloj y la etapa.
   - `PowerUpRow` → `powerup_row.gd` (`PowerUpRow`): las fichas de power-ups, abajo al centro (bajo la tarjeta de botín).
-  - `MatePanel` → `mate_panel.gd` (`MatePanel`): las filas compactas J2-J4 en co-op, cada una `scenes/ui/hud/MateRow.tscn` (`mate_row.gd`). El daño a un compañero **no** dispara viñeta/shake globales, solo el pop de su fila.
+  - `HpBar` → `hp_gauge.gd` (`HpGauge`): la barra de vida de un jugador (rampa de color, suavizado, latido con vida baja). La misma barra va en el bloque de cada jugador en co-op; `hud.hp_color()` reenvía a su rampa para el mapa de Tab.
+  - **Co-op.** Con 2-4 jugadores el HUD de un jugador (HpBar, PointsLabel, LoadoutDock, PowerUpRow, LootToast: la lista `solo_parts`) se esconde y `CoopHud` (`coop_hud.gd`) arma:
+    - un **bloque por jugador** dentro de su vista (`scenes/ui/hud/PlayerPanel.tscn`, `player_panel.gd`), anclado con `SplitScreenView.cell_rect`: etiqueta J1-J4 con el color del jugador en el mapa (`MapDraw.player_color`), vida, puntos, armas y tomos, «Objetos N» (la lista completa está en su mapa de Tab) y power-ups, arriba a la izquierda en **todas** las vistas; su tarjeta de botín (`show_loot` va a la vista de `player_index`) y el aviso **CAÍDO**, que sale solo en la vista del jugador caído. El daño a un compañero **no** dispara viñeta/shake globales: eso queda para el jugador 1, como antes;
+    - la **franja de la partida** (`SeamStrip`, `seam_strip.gd`), una banda de tinta sobre la costura horizontal (en las tres distribuciones de co-op la costura horizontal está a media altura): toma por `reparent` el nivel, `RunInfo`, el clima, las bajas, la barra de XP, la barra del jefe, la racha, el cartel de avisos y la lista de eventos, y les pide `set_compact()` (cada uno guarda su forma compacta en su grupo «Co-op (franja)»). Al centro se muestra un cartel a la vez; la `StickerNotice` (presagio del jefe, portal de regreso) no saca su tarjeta en co-op y manda su texto a la franja por `show_seam_notice`. Los bloques y los minimapas de las vistas de abajo empiezan debajo de la franja (`CoopHud.seam_inset_for`);
+    - una línea de tinta en las costuras verticales (3 y 4 jugadores).
   - `LootToast` (instancia de `scenes/ui/hud/LootToast.tscn`, `loot_toast.gd`): el **toast de botín** (`show_loot`).
   - `FpsBadge` → `fps_badge.gd`: el **badge de FPS** opcional (`SaveData.show_fps`, Ajustes → «Mostrar FPS»; se sondea, no se escucha, porque la opción se cambia con el HUD vivo o antes de que exista).
   - `TimerLabel/WeatherBadge` → `weather_badge.gd`: la chapa de clima.
@@ -1877,7 +1883,7 @@ colocar un `Control`: eso es lo que el stretch ya resuelve.
 - **Knobs de partida que venden los altares y pactos**: `PlayerStats.powerup_drop_chance` lo lee la tirada de drop de power-ups (`PowerUpDrops`) y `RunState.disaster_chance_bonus` la tirada de clima del `WeatherDirector`. Los dos **se reinician** (`recompute()` / `reset()`).
 - **Health** (`scripts/systems/health.gd`): componente hijo reutilizable (los números flotantes no son suyos: le dice a `DamagePopup` qué pasó); señales `damaged`, `damaged_by(attacker)` (thorns), `dodged(attacker)` (ejecuciones), `hp_changed(current, max)` y `died`. El **setter de `max_hp` es dueño de la invariante**: un cuerpo a vida llena sigue lleno tras subirle el máximo, uno herido queda clampado, y `hp_changed` reporta ambos valores — ningún sitio que escale HP tiene que acordarse. Un golpe siempre quita al menos `MIN_CHIP_DAMAGE` (o su valor bruto si ya era menor), así que la armadura nunca vuelve a un cuerpo inmortal. Esa armadura plana es la de los enemigos; la del jugador es **porcentual**: `PlayerStats` convierte sus puntos en `damage_reduction` con una curva con techo (`soft_cap`: 80% como máximo) y la escribe en el Health, que la aplica después de la plana. La evasión usa la misma curva, y la velocidad de ataque se suma como velocidad (`cooldown_multiplier = 1 / (1 + bono)`). Un golpe al jugador también está topado por `max_hit_fraction`. `Health.find_in(body)` / `PlayerStats.find_in(body)` son la forma estándar de encontrar componentes.
 - **Co-op** (`scripts/systems/autoloads/coop.gd`, autoload `Coop`): `player_count`, `devices`, `character_ids`, `action(slot, base)` (acciones clonadas por slot), `look_vector(slot)`, `nearest_player(tree, from)`, `random_player(tree)`, `alive_players(tree)`, `alive_player_count(tree)`. El snapshot de jugadores está tipado y su invalidación es explícita (`invalidate_players()`): si spawneas o liberas un raider fuera de `RunSystems`, invalídalo.
-- **Pantalla dividida** (`scripts/systems/split_screen.gd`): un `SubViewportContainer` por jugador con una cámara que **espeja** la del jugador (transform, `fov`, `h_offset`, `v_offset`, `cull_mask` — la lista completa está en `CameraPair.sync()`; una vista que se saltaba los offsets no temblaba). Las cámaras fuente se apuntan a `Juice.FEEL_CAMERA_GROUP`.
+- **Pantalla dividida** (`scripts/systems/split_screen.gd`): 2 jugadores arriba y abajo, 3 con el jugador 1 arriba a todo lo ancho y los otros dos abajo, 4 en grilla de 2x2 (`cell_rect`); nunca queda una celda vacía. Un `SubViewportContainer` por jugador con una cámara que **espeja** la del jugador (transform, `fov`, `h_offset`, `v_offset`, `cull_mask` — la lista completa está en `CameraPair.sync()`; una vista que se saltaba los offsets no temblaba). Las cámaras fuente se apuntan a `Juice.FEEL_CAMERA_GROUP`.
 
 ## Rendimiento (iteración 64)
 

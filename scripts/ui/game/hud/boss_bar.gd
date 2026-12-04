@@ -1,6 +1,7 @@
 class_name BossBar
 extends ProgressBar
-## Barra de vida del jefe, arriba al centro, visible solo mientras vive el
+## Barra de vida del jefe, arriba al centro (en co-op, en la franja de la
+## partida: ver set_compact), visible solo mientras vive el
 ## jefe seguido. Un jefe la pide al entrar a la arena (grupo "boss_ui" ->
 ## HUD.track_boss -> track). Se dibuja entera aquí (_draw): marco de tinta
 ## con sombra dura, el relleno con su franja de brillo, el RASTRO del daño
@@ -85,6 +86,25 @@ const RESCALE_SLACK: float = 0.001
 ## Color de una fase ya gastada.
 @export var pip_spent_color: Color = Color(0.14, 0.2, 0.22)
 
+@export_group("Co-op (franja)")
+## En co-op la barra va en la franja de la partida, con el nombre encima del
+## relleno y los rombos dentro, a la derecha. Tamaño (ancho, alto) en píxeles.
+@export var compact_size: Vector2 = Vector2(230.0, 20.0)
+## Grosor del marco de tinta en la franja, en píxeles.
+@export var compact_border_width: int = 2
+## Corrimiento de la sombra dura en la franja, en píxeles.
+@export var compact_shadow_offset: Vector2 = Vector2(0.0, 2.0)
+## Radio de las esquinas en la franja, en píxeles.
+@export var compact_corner_radius: int = 6
+## Tamaño de letra del nombre en la franja, en píxeles.
+@export var compact_name_font_size: int = 14
+## Contorno de tinta del nombre en la franja, en píxeles.
+@export var compact_name_outline_size: int = 5
+## Tamaño de cada rombo de fase en la franja, en píxeles.
+@export var compact_pip_size: float = 5.0
+## Separación entre rombos en la franja, en píxeles.
+@export var compact_pip_gap: float = 7.0
+
 var _tracked_boss: Node3D = null
 var _boss_health: Health = null
 var _value_tween: Tween = null
@@ -104,6 +124,8 @@ var _lives_left: int = 0
 var _lives_total: int = 0
 var _frame_box: StyleBoxFlat = null
 var _fill_box: StyleBoxFlat = null
+## En la franja de co-op (set_compact).
+var _compact: bool = false
 
 @onready var _name_label: Label = %BossNameLabel
 
@@ -112,14 +134,28 @@ func _ready() -> void:
 	# La barra se dibuja en _draw: los estilos propios de ProgressBar van vacíos.
 	add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	add_theme_stylebox_override("fill", StyleBoxEmpty.new())
-	_frame_box = UiTheme.flat(trough_color, corner_radius)
-	_frame_box.set_border_width_all(border_width)
-	_frame_box.border_color = UiTheme.INK
-	_fill_box = UiTheme.flat(fill_color, maxi(corner_radius - border_width, 1))
+	_build_boxes()
 	_color = fill_color
 	_name_label.add_theme_font_override("font", UiTheme.spaced_font(name_letter_spacing))
 	pivot_offset = size * 0.5
 	set_process(false)
+
+
+## Pasa a la forma de la franja de co-op (grupo «Co-op (franja)»). La llama
+## SeamStrip una vez, al tomar la barra.
+func set_compact() -> void:
+	_compact = true
+	border_width = compact_border_width
+	shadow_offset = compact_shadow_offset
+	corner_radius = compact_corner_radius
+	pip_size = compact_pip_size
+	pip_gap = compact_pip_gap
+	custom_minimum_size = compact_size
+	_build_boxes()
+	_name_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_name_label.add_theme_font_size_override("font_size", compact_name_font_size)
+	_name_label.add_theme_constant_override("outline_size", compact_name_outline_size)
+	pivot_offset = compact_size * 0.5
 
 
 func _process(delta: float) -> void:
@@ -163,6 +199,13 @@ func _draw() -> void:
 	_draw_pips(frame)
 
 
+func _build_boxes() -> void:
+	_frame_box = UiTheme.flat(trough_color, corner_radius)
+	_frame_box.set_border_width_all(border_width)
+	_frame_box.border_color = UiTheme.INK
+	_fill_box = UiTheme.flat(fill_color, maxi(corner_radius - border_width, 1))
+
+
 ## Un relleno de `ratio` del ancho interior, con las esquinas de la barra.
 func _draw_fill(inner: Rect2, ratio: float, color: Color) -> void:
 	if ratio <= 0.0:
@@ -176,10 +219,16 @@ func _draw_pips(frame: Rect2) -> void:
 	if _lives_total <= 1:
 		return
 	var step := pip_size + pip_gap
-	var start := frame.get_center().x - step * float(_lives_total - 1) * 0.5
 	var half := pip_size * 0.5
+	var start := frame.get_center().x - step * float(_lives_total - 1) * 0.5
+	var row_y := frame.end.y + pip_drop + half
+	if _compact:
+		# En la franja no hay lugar debajo: los rombos van dentro, a la derecha.
+		start = frame.end.x - float(border_width) - pip_gap - half \
+				- step * float(_lives_total - 1)
+		row_y = frame.get_center().y
 	for index: int in _lives_total:
-		var center := Vector2(start + step * float(index), frame.end.y + pip_drop + half)
+		var center := Vector2(start + step * float(index), row_y)
 		var diamond := PackedVector2Array([center + Vector2(0.0, -half - 3.0),
 				center + Vector2(half + 3.0, 0.0), center + Vector2(0.0, half + 3.0),
 				center + Vector2(-half - 3.0, 0.0)])

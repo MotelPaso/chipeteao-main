@@ -7,8 +7,9 @@ extends Node
 ## Todos muestran UN solo MapDraw, que este nodo crea y refresca: la niebla y
 ## los marcadores se miran una vez por refresco, no una vez por widget.
 ## El rectángulo del minimapa es el del hijo MinimapSlot (anclado arriba a la
-## derecha de la ventana): su tamaño y sus márgenes se repiten en la esquina
-## superior derecha de cada celda.
+## derecha de la ventana): su tamaño y su margen derecho se repiten en la
+## esquina superior derecha de cada celda; en co-op el margen de arriba es
+## coop_top_margin, más la franja de la partida en las vistas de abajo.
 
 ## Precargado y no por class_name: así lo resuelven también las corridas
 ## headless que no construyeron la caché de clases del editor.
@@ -17,10 +18,11 @@ const MINIMAP_SCENE := preload("res://scenes/ui/maps/Minimap.tscn")
 const OVERLAY_SCENE := preload("res://scenes/ui/maps/MapOverlay.tscn")
 
 @export_group("Minimapa")
-## Margen superior del minimapa, en píxeles, en las celdas que NO tocan el
-## borde superior de la ventana (las de arriba usan el de MinimapSlot, que deja
-## libre la columna de bajas y FPS).
-@export var lower_cell_top_margin: float = 14.0
+## Margen superior del minimapa en co-op, en píxeles, medido desde el borde de
+## arriba de su vista; en las vistas de abajo se suma lo que ocupa la franja de
+## la partida. En solitario manda el de MinimapSlot, que deja libre la columna
+## de bajas y FPS.
+@export var coop_top_margin: float = 14.0
 ## Tamaño del minimapa en co-op, como fracción del de MinimapSlot: cada celda
 ## de pantalla dividida es más chica que la ventana.
 @export_range(0.3, 1.0) var coop_size_scale: float = 0.8
@@ -60,7 +62,9 @@ func _process(delta: float) -> void:
 
 
 ## Crea los mapas de cada vista; solo la primera llamada hace algo.
-func build(player_count: int) -> void:
+## `seam_inset` devuelve, para la celda de una vista, los píxeles que la franja
+## de la partida ocupa en su borde de arriba (CoopHud.seam_inset_for).
+func build(player_count: int, seam_inset: Callable = Callable()) -> void:
 	if not _minimaps.is_empty():
 		return
 	_map = MapDraw.new(get_tree())
@@ -68,7 +72,8 @@ func build(player_count: int) -> void:
 	var count := maxi(player_count, 1)
 	for slot in count:
 		var cell := SplitScreenView.cell_rect(slot, count)
-		var minimap := _add_minimap(slot, cell, count > 1)
+		var inset := float(seam_inset.call(cell)) if seam_inset.is_valid() else 0.0
+		var minimap := _add_minimap(slot, cell, count > 1, inset)
 		var overlay := _add_overlay(slot, cell)
 		# Con su mapa de Tab abierto, el minimapa de ese jugador sobra y se
 		# transparenta bajo los paneles. Por `modulate` y no por `visible`,
@@ -129,8 +134,9 @@ func _anchor_to_cell(control: Control, cell: Rect2) -> void:
 
 
 ## El minimapa de `slot`: no llena su celda, cuelga de su esquina superior
-## derecha con el tamaño y los márgenes de MinimapSlot.
-func _add_minimap(slot: int, cell: Rect2, coop: bool) -> Minimap:
+## derecha con el tamaño y el margen derecho de MinimapSlot. `inset` son los
+## píxeles de franja de la partida sobre el borde de arriba de la celda.
+func _add_minimap(slot: int, cell: Rect2, coop: bool, inset: float) -> Minimap:
 	var minimap_size := Vector2(_slot.offset_right - _slot.offset_left,
 			_slot.offset_bottom - _slot.offset_top)
 	if coop:
@@ -144,8 +150,7 @@ func _add_minimap(slot: int, cell: Rect2, coop: bool) -> Minimap:
 	minimap.anchor_bottom = cell.position.y
 	minimap.offset_right = _slot.offset_right
 	minimap.offset_left = _slot.offset_right - minimap_size.x
-	var top := _slot.offset_top if is_zero_approx(cell.position.y) \
-			else lower_cell_top_margin
+	var top := coop_top_margin + inset if coop else _slot.offset_top
 	minimap.offset_top = top
 	minimap.offset_bottom = top + minimap_size.y
 	add_child(minimap)

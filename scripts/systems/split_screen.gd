@@ -6,29 +6,15 @@ extends Control
 ## cada frame la cámara (desactivada) del SpringArm de ese jugador: la escena
 ## del jugador sigue manejando la mirada y la colisión del brazo igual que
 ## en solitario, y esta capa solo presenta. Distribución: 2 jugadores arriba
-## y abajo (conserva lo ancho), 3-4 en grilla de 2x2 (la celda vacía con 3
-## muestra un panel de relleno). Va en la capa de canvas por defecto, así
+## y abajo (conserva lo ancho), 3 con el jugador 1 arriba a todo lo ancho y
+## los otros dos abajo, mitad y mitad, y 4 en grilla de 2x2: nunca queda una
+## celda vacía. Va en la capa de canvas por defecto, así
 ## toda UI en CanvasLayer (HUD 5, cartas, pausa 30) se dibuja encima.
 ## Las cámaras origen también entran a Juice.FEEL_CAMERA_GROUP: así la
 ## sacudida y el empujón de FOV llegan a la pantalla dividida, donde el
 ## viewport raíz no tiene cámara activa.
 ## Entra al grupo "split_screen": la cinemática de un jefe la oculta para
 ## mostrar una sola vista a pantalla completa (mythos_cinematic.gd).
-
-# --- Edita aquí -------------------------------------------------------------
-# SplitScreen no tiene escena (RunSystems la arma con SplitScreen.build()),
-# así que el panel de relleno del cuadrante libre con 3 jugadores se ajusta
-# con estas constantes y no en el Inspector.
-
-## Color de fondo del panel de relleno.
-const FILLER_BG: Color = Color(0.05, 0.055, 0.08)
-## Texto centrado en el panel de relleno.
-const FILLER_TEXT: String = "BONKRAIDERS"
-## Color del texto del panel de relleno.
-const FILLER_TEXT_COLOR: Color = Color(0.25, 0.27, 0.33)
-## Tamaño de la letra del panel de relleno, en píxeles.
-const FILLER_FONT_SIZE: int = 28
-# --- fin de edita aquí ------------------------------------------------------
 
 ## La vista de un jugador: la cámara que dibuja en su SubViewport y la
 ## cámara del jugador que copia cada frame.
@@ -111,8 +97,6 @@ static func build(players: Array) -> SplitScreen:
 		pair.follow = follow
 		pair.source = source
 		split._pairs.append(pair)
-	if count == 3:
-		split.add_child(_filler_panel())
 	return split
 
 
@@ -135,6 +119,11 @@ static func cell_rect(index: int, count: int) -> Rect2:
 	match count:
 		2:
 			return Rect2(0.0, 0.5 * index, 1.0, 0.5)
+		3:
+			# El jugador 1 arriba a todo lo ancho; 2 y 3 abajo, mitad y mitad.
+			if index == 0:
+				return Rect2(0.0, 0.0, 1.0, 0.5)
+			return Rect2(0.5 * (index - 1), 0.5, 0.5, 0.5)
 		1:
 			return Rect2(0.0, 0.0, 1.0, 1.0)
 		_:
@@ -151,19 +140,3 @@ static func _apply_rect(control: Control, rect: Rect2) -> void:
 	control.offset_right = 0.0
 	control.offset_bottom = 0.0
 
-
-## Panel oscuro y quieto sobre el cuadrante libre con 3 jugadores (abajo a
-## la derecha).
-static func _filler_panel() -> Control:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_apply_rect(panel, Rect2(0.5, 0.5, 0.5, 0.5))
-	panel.add_theme_stylebox_override("panel", UiTheme.flat(FILLER_BG, 0))
-	var label := Label.new()
-	label.text = FILLER_TEXT
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", FILLER_TEXT_COLOR)
-	label.add_theme_font_size_override("font_size", FILLER_FONT_SIZE)
-	panel.add_child(label)
-	return panel

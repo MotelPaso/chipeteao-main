@@ -24,6 +24,13 @@ const PCT_UNSET: int = -2
 var _last_pct: int = PCT_UNSET
 
 
+func _ready() -> void:
+	# Letra y contorno del Theme: Lilita One con tinta, para que el cartel se
+	# lea sobre cualquier suelo.
+	font = UiTheme.display_font()
+	outline_modulate = UiTheme.INK
+
+
 ## Muestra el cartel en el estado "caído".
 func open() -> void:
 	visible = true

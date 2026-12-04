@@ -4,10 +4,11 @@ extends CanvasLayer
 ## puntos, la dificultad y la etapa. Lo demás son componentes en HUD.tscn,
 ## cada uno con su aspecto en sus propiedades: racha (%StreakLabel), anuncios
 ## (%AnnounceLabel), jefe (%BossBar, %BossArrow), ficha de dificultad
-## (%DifficultyChip), franjas de equipo (%BuildStrip, %BagStrip), power-ups
-## (%PowerUpRow), compañeros (%MatePanel),
-## botín (%LootToast), FPS (%FpsBadge), clima (%WeatherBadge), sonda de
-## depuración (%PerfProbe) y mapas (%ViewWidgets).
+## (%DifficultyChip), barra de vida (%HpBar, un HpGauge), franjas de equipo
+## (%BuildStrip, %BagStrip), power-ups (%PowerUpRow), botín (%LootToast), FPS
+## (%FpsBadge), clima (%WeatherBadge), sonda de depuración (%PerfProbe), mapas
+## (%ViewWidgets) y co-op (%CoopHud con un PlayerPanel por vista y %SeamStrip,
+## la franja de la partida sobre la costura).
 ##
 ## API por grupo: los demás sistemas llegan aquí con call_group("hud" o
 ## "boss_ui", "<método>", ...), es decir, por el NOMBRE del método. No cambies
@@ -25,30 +26,11 @@ extends CanvasLayer
 ##   set_quake_offset(shift)           WeatherDirector (terremoto)
 ##   set_cinematic(active)             la cinemática de un jefe (mythos_cinematic.gd)
 ##   set_maps_away(away)               BossArenaHost, mientras el equipo está en la arena de un jefe
+##   show_seam_notice(title, subtitle) / hide_seam_notice()
+##                                     StickerNotice en co-op: su aviso va a la franja
+##   hp_color(current, max_hp)         MapPlayers (mapa de Tab), por has_method
 ## El soak (scenes/tests/arena_probe.gd) lee `offset` de este nodo por el grupo "hud".
 
-@export_group("Vida")
-## Color de la barra de vida desde hp_full_ratio hacia arriba.
-@export var hp_full_color: Color = UiTheme.ACCENT_MINT
-## Color de la barra de vida casi en cero; entre ambos se mezclan.
-@export var hp_low_color: Color = UiTheme.ACCENT_RED
-## Fracción de vida (0-1) desde la que la barra usa hp_full_color. La misma
-## rampa colorea las barras de los compañeros (%MatePanel).
-@export var hp_full_ratio: float = 0.6
-## Radio base de la barra de vida (px): el relleno usa este valor - 1 y el fondo + 1.
-@export var hp_corner_radius: int = 8
-## Texto sobre la barra: vida actual y máxima.
-@export var hp_format: String = "%d / %d"
-@export_group("Latido de vida baja")
-## Bajo esta fracción de vida (0-1) la barra late para empujar al jugador hacia
-## los orbes de vida; al curarse por encima, se detiene.
-@export var low_hp_pulse_ratio: float = 0.35
-## Un latido completo (bajar y volver) dura el doble de estos segundos.
-@export var low_hp_pulse_half_period: float = 0.45
-## Opacidad más baja de la barra durante el latido (0-1).
-@export var low_hp_pulse_alpha: float = 0.6
-## Escala más alta de la barra durante el latido.
-@export var low_hp_pulse_scale: Vector2 = Vector2(1.03, 1.08)
 @export_group("Experiencia")
 ## Color de la barra de XP (UiTheme.XP_GREEN, el verde de las gemas de XP).
 @export var xp_color: Color = UiTheme.XP_GREEN
@@ -61,7 +43,8 @@ extends CanvasLayer
 ## Grosor de la línea inferior de la franja de XP, en píxeles.
 @export var xp_line_width: int = 1
 @export_group("Barras")
-## Segundos que tardan las barras de vida y XP en llegar a su nuevo valor.
+## Segundos que tarda la barra de XP en llegar a su nuevo valor (la de vida
+## tiene el suyo en HpGauge).
 @export var bar_tween_time: float = 0.15
 @export_group("Textos")
 ## Reloj de la partida: minutos y segundos.
@@ -88,15 +71,7 @@ extends CanvasLayer
 @export var timer_letter_spacing: int = 1
 
 var _health: Health
-var _hp_fill: StyleBoxFlat
-## Últimos (actual, máximo) que dibujó _refresh_hp. NAN nunca es igual a nada,
-## así que la primera llamada siempre dibuja.
-var _hp_drawn_current: float = NAN
-var _hp_drawn_max: float = NAN
-var _hp_value_tween: Tween = null
 var _xp_value_tween: Tween = null
-var _hp_pulse_tween: Tween = null
-var _hp_pulsing: bool = false
 var _last_kills: int = 0
 ## Último segundo entero pintado en el reloj: el texto cambia una vez por
 ## segundo, y darle formato cada cuadro rehace el layout de la fuente espaciada.
@@ -106,8 +81,7 @@ var _batch: Array[Dictionary] = []
 var _batching: bool = false
 var _batch_kind: String = ""
 
-@onready var _hp_bar: ProgressBar = %HpBar
-@onready var _hp_label: Label = %HpLabel
+@onready var _hp_bar: HpGauge = %HpBar
 @onready var _xp_bar: ProgressBar = %XpBar
 @onready var _level_label: Label = %LevelLabel
 @onready var _timer_label: Label = %TimerLabel
@@ -123,7 +97,7 @@ var _batch_kind: String = ""
 @onready var _build_strip: LoadoutStrip = %BuildStrip
 @onready var _bag_strip: LoadoutStrip = %BagStrip
 @onready var _powerup_row: PowerUpRow = %PowerUpRow
-@onready var _mate_panel: MatePanel = %MatePanel
+@onready var _coop_hud: CoopHud = %CoopHud
 @onready var _loot_toast: LootToast = %LootToast
 @onready var _view_widgets: ViewWidgets = %ViewWidgets
 
@@ -132,7 +106,6 @@ func _ready() -> void:
 	add_to_group("boss_ui")
 	add_to_group("hud")
 	_apply_styles()
-	_mate_panel.hp_color = hp_color
 	RunState.xp_changed.connect(_on_xp_changed)
 	RunState.leveled_up.connect(_on_leveled_up)
 	RunState.kills_changed.connect(_on_kills_changed)
@@ -194,6 +167,10 @@ func announce_major(message: String) -> void:
 ## Tarjeta de botín en cola; `player_index` solo se muestra en co-op.
 func show_loot(title: String, description: String, color: Color,
 		player_index: int = 0) -> void:
+	# En co-op la tarjeta sale en la vista de quien recibió el botín.
+	if _coop_hud.is_active() and _coop_hud.show_loot(title, description, color,
+			player_index):
+		return
 	_loot_toast.show_loot(title, description, color, player_index)
 
 
@@ -244,40 +221,48 @@ func set_maps_away(away: bool) -> void:
 	_view_widgets.set_away(away)
 
 
-## Color de una barra de vida según la vida: hp_low_color en 0, mezclado hasta
-## hp_full_color en hp_full_ratio y por encima. Lo usan esta barra y las de
-## los compañeros.
+## Aviso de una StickerNotice en co-op: va a la franja de la partida en vez
+## de tapar la vista de un jugador.
+func show_seam_notice(title: String, subtitle: String) -> void:
+	_coop_hud.show_notice(title, subtitle)
+
+
+func hide_seam_notice() -> void:
+	_coop_hud.hide_notice()
+
+
+## Color de una barra de vida según la vida (la rampa de HpGauge, en
+## HUD.tscn > HpBar). El mapa de Tab pinta con él las barras de cada jugador.
 func hp_color(current: float, max_hp: float) -> Color:
-	var ratio := clampf(current / max_hp, 0.0, 1.0) if max_hp > 0.0 else 0.0
-	return hp_low_color.lerp(hp_full_color, clampf(ratio / hp_full_ratio, 0.0, 1.0))
+	return _hp_bar.color_for(current, max_hp)
 
 
 # --- grupo de jugadores ------------------------------------------------------
 
-## Une la barra de vida, los puntos, las franjas y los power-ups al jugador 1
-## y, en co-op, agrega una fila por cada otro jugador. Después crea los mapas
-## de cada vista.
+## En solitario une la barra de vida, los puntos, las franjas y los power-ups
+## al jugador 1; en co-op CoopHud arma un bloque por vista y la franja de la
+## partida. Después crea los mapas de cada vista.
 func _bind_party() -> void:
 	var players: Array[Node] = get_tree().get_nodes_in_group("player")
 	players.sort_custom(func(a: Node, b: Node) -> bool:
 		return int(a.get("player_index")) < int(b.get("player_index")))
 	for node: Node in players:
 		var health := Health.find_in(node)
-		if health == null:
+		if health == null or _health != null or int(node.get("player_index")) != 0:
 			continue
-		if _health == null and int(node.get("player_index")) == 0:
+		_health = health
+		# La viñeta y la sacudida de Juice cubren toda la ventana: solo el
+		# daño al jugador 1, igual en solitario y en co-op.
+		_health.damaged.connect(_on_health_damaged)
+		if not Coop.is_coop():
 			_bind_main_player(node, health)
-		elif Coop.is_coop():
-			_mate_panel.add_mate(int(node.get("player_index")), health, node)
-	_view_widgets.build(players.size())
+	if Coop.is_coop():
+		_coop_hud.build(players)
+	_view_widgets.build(players.size(), _coop_hud.seam_inset_for)
 
 
 func _bind_main_player(node: Node, health: Health) -> void:
-	_health = health
-	_health.damaged.connect(_on_health_damaged)
-	_health.hp_changed.connect(_refresh_hp)
-	_health.died.connect(_on_health_died)
-	_refresh_hp(_health.current_hp, _health.max_hp)
+	_hp_bar.bind(health)
 	# Señal del jugador, conectada por nombre (player.gd la declara).
 	if node.has_signal("points_changed"):
 		node.connect("points_changed", _on_points_changed)
@@ -289,76 +274,8 @@ func _bind_main_player(node: Node, health: Health) -> void:
 
 # --- vida ---------------------------------------------------------------------
 
-func _on_health_damaged(_amount: float, current: float) -> void:
-	_refresh_hp(current, _health.max_hp)
+func _on_health_damaged(_amount: float, _current: float) -> void:
 	Juice.player_hurt()
-
-
-func _on_health_died() -> void:
-	_refresh_hp(0.0, _health.max_hp)
-
-
-func _refresh_hp(current: float, max_hp: float) -> void:
-	# Repetir los números ya dibujados, con la barra quieta en ellos (misma
-	# escala, valor exacto y sin animación en curso), no hace nada: el texto,
-	# el color y el latido dependen solo de estos dos números. El robo de vida
-	# manda justo eso en cada golpe con la vida llena. Si falta cualquier
-	# condición corre el camino normal, así una animación cortada se reinicia.
-	if current == _hp_drawn_current and max_hp == _hp_drawn_max \
-			and _hp_bar.max_value == max_hp and _hp_bar.value == current \
-			and (_hp_value_tween == null or not _hp_value_tween.is_valid()):
-		return
-	_hp_drawn_current = current
-	_hp_drawn_max = max_hp
-	# Salta directo cuando cambia la escala (partida nueva o más vida máxima)
-	# para no animar entre dos escalas distintas; si no, se suaviza.
-	if not is_equal_approx(_hp_bar.max_value, max_hp):
-		_hp_bar.max_value = max_hp
-		_hp_bar.value = current
-	else:
-		_hp_value_tween = _tween_bar_value(_hp_bar, current, _hp_value_tween)
-	# ceili, para que un último pedazo de vida se lea "1" y no un "0" adelantado.
-	_hp_label.text = hp_format % [ceili(current), roundi(max_hp)]
-	UiTheme.recolor_fill(_hp_fill, hp_color(current, max_hp))
-	var ratio := clampf(current / max_hp, 0.0, 1.0) if max_hp > 0.0 else 0.0
-	_update_low_hp_pulse(current > 0.0 and ratio < low_hp_pulse_ratio)
-
-
-## Suavizado común hacia el nuevo valor de una barra; mata el anterior primero
-## para que los golpes seguidos converjan en vez de apilarse.
-func _tween_bar_value(bar: ProgressBar, target: float, previous: Tween) -> Tween:
-	if previous != null and previous.is_valid():
-		previous.kill()
-	var tween := create_tween()
-	tween.tween_property(bar, "value", target, bar_tween_time) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	return tween
-
-
-## Inicia o detiene el latido de vida baja; idempotente por estado, así el
-## daño seguido no reinicia el ciclo a mitad. Con vida cero (muerte) también se
-## detiene: ese momento es de la pantalla de fin.
-func _update_low_hp_pulse(should_pulse: bool) -> void:
-	if should_pulse == _hp_pulsing:
-		return
-	_hp_pulsing = should_pulse
-	if _hp_pulse_tween != null and _hp_pulse_tween.is_valid():
-		_hp_pulse_tween.kill()
-		_hp_pulse_tween = null
-	_hp_bar.pivot_offset = _hp_bar.size * 0.5
-	if not should_pulse:
-		_hp_bar.modulate.a = 1.0
-		_hp_bar.scale = Vector2.ONE
-		return
-	_hp_pulse_tween = create_tween().set_loops()
-	_hp_pulse_tween.tween_property(_hp_bar, "modulate:a", low_hp_pulse_alpha,
-			low_hp_pulse_half_period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_hp_pulse_tween.parallel().tween_property(_hp_bar, "scale", low_hp_pulse_scale,
-			low_hp_pulse_half_period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_hp_pulse_tween.chain().tween_property(_hp_bar, "modulate:a", 1.0,
-			low_hp_pulse_half_period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_hp_pulse_tween.parallel().tween_property(_hp_bar, "scale", Vector2.ONE,
-			low_hp_pulse_half_period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 # --- XP, nivel, bajas, puntos y dificultad ------------------------------------
@@ -369,7 +286,11 @@ func _on_xp_changed(current_xp: int, xp_to_next: int) -> void:
 		_xp_bar.max_value = xp_to_next
 		_xp_bar.value = current_xp
 	else:
-		_xp_value_tween = _tween_bar_value(_xp_bar, float(current_xp), _xp_value_tween)
+		if _xp_value_tween != null and _xp_value_tween.is_valid():
+			_xp_value_tween.kill()
+		_xp_value_tween = create_tween()
+		_xp_value_tween.tween_property(_xp_bar, "value", float(current_xp), bar_tween_time) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _on_leveled_up(new_level: int) -> void:
@@ -401,11 +322,11 @@ func _on_difficulty_changed(bonus: float) -> void:
 
 # --- estilos ------------------------------------------------------------------
 
-## Estilos de UiTheme: barras en capas (fondo, relleno, línea de brillo y
-## borde de avance) y pastillas para nivel, reloj, etapa, bajas y puntos. El color
-## del texto de cada pastilla es el de su nodo en HUD.tscn.
+## Estilos de UiTheme: la franja de XP en capas (fondo, relleno, línea de
+## brillo y borde de avance) y pastillas para nivel, reloj, etapa, bajas y
+## puntos. El color del texto de cada pastilla es el de su nodo en HUD.tscn.
+## La barra de vida se estiliza sola (HpGauge).
 func _apply_styles() -> void:
-	_hp_fill = UiTheme.style_bar(_hp_bar, hp_full_color, hp_corner_radius)
 	# La franja de XP sigue de borde a borde y cuadrada, pero gana la línea de
 	# brillo y un borde de avance claro para leer el progreso de un vistazo.
 	var xp_trough := UiTheme.flat(xp_trough_color, xp_corner_radius)
@@ -417,4 +338,3 @@ func _apply_styles() -> void:
 			_stage_label]:
 		UiTheme.style_badge(label, label.get_theme_color(&"font_color"))
 	_timer_label.add_theme_font_override("font", UiTheme.spaced_font(timer_letter_spacing))
-	_hp_label.add_theme_font_override("font", UiTheme.display_font())

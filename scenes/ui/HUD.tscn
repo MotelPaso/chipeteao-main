@@ -8,13 +8,15 @@
 [ext_resource type="Script" uid="uid://cqaevs3kv0x6p" path="res://scripts/ui/game/hud/announce_banner.gd" id="6_announce"]
 [ext_resource type="Script" uid="uid://ffegaivy5dg0" path="res://scripts/ui/game/hud/perf_probe.gd" id="7_probe"]
 [ext_resource type="Script" uid="uid://dnqu1vc26stbn" path="res://scripts/ui/game/hud/loadout_strip.gd" id="8_strip"]
-[ext_resource type="Script" uid="uid://bqjscrj8cpxsp" path="res://scripts/ui/game/hud/mate_panel.gd" id="9_mates"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/hp_gauge.gd" id="9_gauge"]
 [ext_resource type="Script" uid="uid://b5025415oihxr" path="res://scripts/ui/game/hud/fps_badge.gd" id="10_fps"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/LootToast.tscn" id="11_loot"]
 [ext_resource type="Script" uid="uid://ry5jc7hbci8u" path="res://scripts/ui/game/hud/powerup_row.gd" id="12_powerups"]
 [ext_resource type="Script" uid="uid://dbqt1k5sw738v" path="res://scripts/ui/game/hud/view_widgets.gd" id="13_views"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/DifficultyChip.tscn" id="14_difficulty"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/event_burst.gd" id="15_eventburst"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/coop_hud.gd" id="16_coop"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/seam_strip.gd" id="17_seam"]
 
 [node name="HUD" type="CanvasLayer" unique_id=214834967]
 layer = 5
@@ -208,7 +210,7 @@ grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("15_eventburst")
 
-[node name="HpBar" type="ProgressBar" parent="." unique_id=1742065830]
+[node name="HpBar" type="ProgressBar" parent="." unique_id=1742065830 node_paths=PackedStringArray("value_label")]
 unique_name_in_owner = true
 anchors_preset = 7
 anchor_left = 0.5
@@ -224,6 +226,8 @@ grow_vertical = 0
 mouse_filter = 2
 value = 100.0
 show_percentage = false
+script = ExtResource("9_gauge")
+value_label = NodePath("HpLabel")
 
 [node name="HpLabel" type="Label" parent="HpBar" unique_id=457115631]
 unique_name_in_owner = true
@@ -309,15 +313,6 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("8_strip")
 
-[node name="MatePanel" type="VBoxContainer" parent="." unique_id=394820517]
-unique_name_in_owner = true
-offset_left = 16.0
-offset_top = 96.0
-offset_right = 16.0
-offset_bottom = 96.0
-theme_override_constants/separation = 6
-script = ExtResource("9_mates")
-
 [node name="FpsBadge" type="Label" parent="." unique_id=467810910]
 unique_name_in_owner = true
 visible = false
@@ -353,6 +348,97 @@ mouse_filter = 1
 theme_override_constants/separation = 6
 alignment = 1
 script = ExtResource("12_powerups")
+
+[node name="CoopHud" type="Control" parent="." node_paths=PackedStringArray("seam_strip", "solo_parts")]
+unique_name_in_owner = true
+editor_description = "Co-op: un bloque por jugador (scenes/ui/hud/PlayerPanel.tscn) dentro de su vista, y las líneas de las costuras verticales. En solitario queda vacío."
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("16_coop")
+seam_strip = NodePath("../SeamStrip")
+solo_parts = [NodePath("../HpBar"), NodePath("../PointsLabel"), NodePath("../LoadoutDock"), NodePath("../PowerUpRow"), NodePath("../LootToast")]
+
+[node name="SeamStrip" type="Panel" parent="." node_paths=PackedStringArray("level_label", "run_info", "weather_badge", "kills_label", "xp_bar", "boss_bar", "streak", "announce", "event_burst")]
+unique_name_in_owner = true
+visible = false
+editor_description = "Franja de la partida en co-op, sobre la costura horizontal entre las vistas. Su alto es offset_top/offset_bottom (mitad arriba y mitad abajo de la costura)."
+anchors_preset = -1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -16.0
+offset_bottom = 16.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("17_seam")
+level_label = NodePath("../LevelLabel")
+run_info = NodePath("../RunInfo")
+weather_badge = NodePath("../RunInfo/TimerLabel/WeatherBadge")
+kills_label = NodePath("../KillsLabel")
+xp_bar = NodePath("../XpBar")
+boss_bar = NodePath("../BossBar")
+streak = NodePath("../StreakLabel")
+announce = NodePath("../AnnounceLabel")
+event_burst = NodePath("../EventBurst")
+
+[node name="Row" type="HBoxContainer" parent="SeamStrip"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_right = -12.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Left" type="HBoxContainer" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Center" type="Control" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Notice" type="Label" parent="SeamStrip/Row/Center"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Right" type="HBoxContainer" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="StreakSlot" type="Control" parent="SeamStrip/Row/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+mouse_filter = 2
 
 [node name="ViewWidgets" type="Node" parent="." unique_id=386425940 node_paths=PackedStringArray("build_strip", "bag_strip")]
 unique_name_in_owner = true

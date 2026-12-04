@@ -1,6 +1,7 @@
 class_name LoadoutStrip
 extends Container
-## Franja de equipo del jugador 1. HUD.tscn tiene dos, apiladas en LoadoutDock
+## Franja de equipo de un jugador. En co-op cada bloque (PlayerPanel.tscn)
+## tiene una de armas y tomos. En solitario HUD.tscn tiene dos, apiladas en LoadoutDock
 ## (abajo a la izquierda, crece hacia arriba y nunca llega a la barra de vida):
 ##   - BuildStrip, la fila de abajo: armas con su nivel, tomos con sus pilas y
 ##     con una línea de tinta entre grupo y grupo;

@@ -564,7 +564,7 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 
 | Qué quieres cambiar | Dónde | Qué propiedad |
 | --- | --- | --- |
-| Posición o tamaño de cualquier elemento del HUD | `scenes/ui/HUD.tscn` > el nodo (RunInfo, KillsLabel, LoadoutDock, FpsBadge, PowerUpRow, MatePanel…) | Layout (anclas y márgenes) |
+| Posición o tamaño de cualquier elemento del HUD (en solitario) | `scenes/ui/HUD.tscn` > el nodo (RunInfo, KillsLabel, LoadoutDock, FpsBadge, PowerUpRow…) | Layout (anclas y márgenes) |
 | Fila de arriba a la izquierda (reloj, etapa y dificultad) | HUD.tscn > RunInfo | Layout; Theme Overrides > Constants > `separation` (espacio entre fichas) |
 | Ficha de dificultad (texto, colores, golpe al subir) | `scenes/ui/hud/DifficultyChip.tscn` > raíz (icono y tamaño de letra: sus hijos Icon y Label) | `text_format`, `tip_format`, `body_color`, `border_color`, `text_color`, `pop_scale`, `pop_time` |
 | Dónde va el equipo (armas, tomos y objetos) | HUD.tscn > LoadoutDock (abajo a la izquierda; crece hacia arriba) | Layout |
@@ -573,9 +573,9 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Golpe de una ficha al ganarla o subirla | HUD.tscn > LoadoutDock/BuildStrip y BagStrip | `gain_pop_scale`, `gain_pop_time` |
 | Tamaño de las fichas chicas de objetos | `scenes/ui/hud/LoadoutTile.tscn` > raíz (grupo «Casilla chica») | `compact_size`, `compact_glyph_font_size`, `compact_corner_font_size` |
 | Icono de un tomo o un objeto en su ficha | el mismo de la Colección: `scripts/ui/stat_icons.gd` (`ICON_FILES`) y `scripts/ui/item_icons.gd` (`KIND_FILES`); para un dibujo propio, un PNG en `assets/icons/<tomes o items>/<id>.png` | la fila del stat o del `kind` |
-| Tamaño y margen del minimapa | HUD.tscn > ViewWidgets/MinimapSlot (solo cuentan su tamaño y sus márgenes, medidos desde la esquina superior derecha de cada celda; no muevas sus anclas); en co-op y en las celdas de abajo, ViewWidgets | Layout > márgenes; `coop_size_scale`, `lower_cell_top_margin` |
+| Tamaño y margen del minimapa | HUD.tscn > ViewWidgets/MinimapSlot (solo cuentan su tamaño y sus márgenes, medidos desde la esquina superior derecha de cada celda; no muevas sus anclas); en co-op, ViewWidgets (el margen de arriba se mide desde el borde de cada vista, y en las de abajo se le suma la franja de la partida) | Layout > márgenes; `coop_size_scale`, `coop_top_margin` |
 | Color o tamaño de Nivel, Reloj, Etapa, Bajas y Puntos | HUD.tscn > LevelLabel, RunInfo/TimerLabel, RunInfo/StageLabel, KillsLabel, PointsLabel | Theme Overrides > Colors / Font Sizes |
-| Colores de la barra de vida y el latido de vida baja | HUD.tscn > HUD | `hp_full_color`, `hp_low_color`, grupo «Latido de vida baja» |
+| Colores de la barra de vida y el latido de vida baja (solitario y co-op) | `scripts/ui/game/hud/hp_gauge.gd` (lo usan HUD.tscn > HpBar y PlayerPanel.tscn > HpBar) | `hp_full_color`, `hp_low_color`, `hp_full_ratio`, grupo «Latido de vida baja», `tween_time`; el radio de las esquinas, `corner_radius`, en cada escena |
 | Color y forma de la barra de XP | HUD.tscn > HUD | `xp_color`, `xp_trough_color`, `xp_line_color`, `xp_corner_radius`, `xp_line_width` |
 | Textos de bajas, puntos, etapa y reloj | HUD.tscn > HUD (grupo «Textos») | `kills_format`, `points_format`, `stage_format`, `stage_lap_format`, `timer_format` |
 | Palabras, colores y umbrales de las rachas («¡TRITURANDO!») | HUD.tscn > StreakLabel | `tier_kills`, `tier_words`, `tier_colors`, `window_seconds` |
@@ -588,8 +588,17 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Colores de las fichas de armas, evoluciones y tomos | HUD.tscn > LoadoutDock/BuildStrip | `weapon_color`, `evolved_weapon_color`, `tome_color` |
 | Contorno, sombra y glifo de cada ficha (su color es el de su tipo o rareza) | `scenes/ui/hud/LoadoutTile.tscn` > raíz | `border_width`, `corner_radius`, `shadow_offset`, `show_placeholder_art`, `glyph_font_size` |
 | Tarjeta de botín | `scenes/ui/hud/LootToast.tscn` > raíz | `hold_time`, `fade_time`, `background_color` |
-| Filas de compañeros en co-op | `scenes/ui/hud/MateRow.tscn` > raíz | `knocked_out_format`, `knocked_out_tint`, `points_format` |
-| Panel de relleno del cuarto vacío con 3 jugadores (fondo, texto, color, tamaño) | `scripts/systems/split_screen.gd` (bloque «Edita aquí») | `FILLER_BG`, `FILLER_TEXT`, `FILLER_TEXT_COLOR`, `FILLER_FONT_SIZE` |
+| Co-op: dónde va el bloque de cada jugador dentro de su vista (etiqueta, vida, puntos, armas y tomos, objetos, power-ups) | `scenes/ui/hud/PlayerPanel.tscn` > Block | Layout: `offset_left` y `offset_top` (margen desde la esquina de arriba a la izquierda de la vista) |
+| Co-op: textos del bloque (etiqueta J1-J4, «K.O.», puntos, «Objetos %d») | `PlayerPanel.tscn` > raíz (grupo «Textos») | `tag_format`, `knocked_out_format`, `points_format`, `items_format` |
+| Co-op: tamaño y color de la etiqueta, la vida, los puntos y el contador de objetos | `PlayerPanel.tscn` > Block/TopRow/Tag, HpBar (y su HpLabel), Points, Block/GearRow/Items | Theme Overrides > Colors / Font Sizes; el ancho de la vida es `custom_minimum_size` de HpBar. El color de fondo de la etiqueta es el del jugador en el mapa (`PLAYER_COLORS` de `map_draw.gd`) |
+| Co-op: aviso «CAÍDO» en la vista del jugador caído (textos, colores, contorno, sombra, entrada) | `PlayerPanel.tscn` > raíz (grupos «Aviso de caído» y «Animación»); tamaño de letra en DownBanner/Column/DownTitle y DownHint; lugar en DownBanner (Layout) | `down_title`, `down_hint`, `down_color`, `down_text_color`, `down_border_width`, `down_shadow_offset`, `down_padding`, `down_pop_from`, `down_enter_time`, `down_exit_time` |
+| Co-op: tarjeta de botín de cada jugador (en su vista) | `PlayerPanel.tscn` > LootToast | Layout (`offset_*`); tiempos y colores en `scenes/ui/hud/LootToast.tscn` |
+| Co-op: entrada del bloque de cada jugador al empezar | `PlayerPanel.tscn` > raíz («Animación») y HUD.tscn > CoopHud | `enter_time`, `enter_rise`; `enter_stagger` (segundos entre un jugador y el siguiente) |
+| Co-op: línea de tinta entre dos vistas lado a lado | HUD.tscn > CoopHud | `divider_width`, `divider_color` |
+| Co-op: franja de la partida sobre la costura (alto, color, letra, línea de XP) | HUD.tscn > SeamStrip | alto: `offset_top`/`offset_bottom` (mitad arriba, mitad abajo de la costura); `band_color`, `label_font_size`, `xp_height`, `enter_time`; márgenes y espacio entre partes en SeamStrip/Row (Layout, `separation`) |
+| Co-op: tarjeta de aviso en la franja (presagio de un jefe, portal de regreso) | HUD.tscn > SeamStrip | `notice_format`, `notice_color`, `notice_text_color`, `notice_fade_time` |
+| Co-op: ancho de la casilla de la racha en la franja | HUD.tscn > SeamStrip/Row/Right/StreakSlot | `custom_minimum_size` |
+| Co-op: cómo se ven en la franja el cartel, la lista de eventos, la racha, el clima y la barra del jefe | HUD.tscn > AnnounceLabel, EventBurst, StreakLabel, WeatherBadge, BossBar (grupo «Co-op (franja)» de cada uno) | `compact_*` (tamaño de letra, contorno, golpe); en la barra del jefe `compact_size`, `compact_border_width`, `compact_name_font_size`, `compact_pip_size`…; en el clima `compact_separator` |
 | Color de los chips de clima bajo el reloj (uno por clima activo, apilados) | HUD.tscn > RunInfo/TimerLabel/WeatherBadge | `group_colors`, `text_format`, `stack_gap` (el nombre sale de `display_name` en `weather_catalog.gd`) |
 | Insignia de FPS | HUD.tscn > FpsBadge | `text_format`, `background_color`, `refresh_seconds` |
 | Minimapa: que gire con la cámara o deje el norte arriba; colores y grosor del aro, sombra | `scenes/ui/maps/Minimap.tscn` > raíz | `rotate_with_view`, `ring_color`, `band_color`, `outline_width`, `inner_outline_width`, `shadow_color`, `shadow_offset`, `north_inset` (la chapa «N» es el nodo North) |

@@ -4,10 +4,14 @@ extends Node
 ## (3 armas, 3 tomos, BAG_ITEMS objetos, power-ups, dificultad,
 ## etapa con vuelta, puntos altos y una tarjeta de botín) y revisa:
 ##   - que nada salga de la pantalla;
-##   - que ningún elemento toque a otro: información de partida, bajas,
-##     compañeros, muelle de equipo, power-ups, tarjeta de botín, nivel, vida,
-##     puntos, XP y minimapas;
-##   - que la bolsa respete su tope y muestre la casilla "+N".
+##   - en solitario, que ningún elemento toque a otro: información de partida,
+##     bajas, muelle de equipo, power-ups, tarjeta de botín, nivel, vida,
+##     puntos, XP y minimapa; y que la bolsa respete su tope ("+N");
+##   - en co-op, con la barra del jefe, un cartel, una tarjeta de aviso y un
+##     jugador caído a la vista: que el bloque, la tarjeta de botín, el aviso
+##     de caído y el minimapa de cada jugador queden dentro de SU vista, que
+##     la franja de la partida no toque a ninguno y que lo de la franja quepa
+##     en ella sin pisarse.
 ## También mide el costo por frame del HUD lleno.
 ##
 ## No es parte de tools/verificar.sh. Se corre a mano:
@@ -23,7 +27,9 @@ extends Node
 const HUD_SCENE: PackedScene = preload("res://scenes/ui/HUD.tscn")
 ## Ventanas a probar. El proyecto estira un lienzo de 1280x720, así que
 ## 1920x1080 es el mismo layout a 1.5x.
-const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080)]
+## 1470x956 es más alto que 16:9: el lienzo crece a 1280x832.
+const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080),
+	Vector2i(1470, 956)]
 ## Objetos de la bolsa del caso extremo: más que las filas de ItemCatalog, así
 ## que se repiten filas con ids inventados.
 const BAG_ITEMS: int = 24
@@ -38,11 +44,16 @@ const PERF_FRAMES: int = 120
 ## Tolerancia (píxeles) al comparar rectángulos.
 const SLACK: float = 0.75
 const SHOT_DIR_ENV := "BONK_SHOT_DIR"
-## Elementos del HUD que no deben tocarse entre sí, por nombre de nodo.
-const PARTS: Array[String] = ["RunInfo", "KillsLabel", "MatePanel", "LoadoutDock",
+## Elementos del HUD de solitario que no deben tocarse entre sí, por nombre de nodo.
+const PARTS: Array[String] = ["RunInfo", "KillsLabel", "LoadoutDock",
 	"PowerUpRow", "LootToast", "LevelLabel", "HpBar", "PointsLabel", "XpBar"]
-## Elementos que pueden estar vacíos: la columna de compañeros en solitario.
-const EMPTY_OK: Array[String] = ["MatePanel"]
+## Lo que va en una sola línea dentro de la franja de co-op y no debe pisarse.
+const STRIP_ROW: Array[String] = ["LevelLabel", "RunInfo", "BossBar", "StreakSlot",
+	"KillsLabel"]
+## Lo que va al centro de la franja (se muestra de a uno).
+const STRIP_CENTER: Array[String] = ["AnnounceLabel", "Notice"]
+## Nombre del jefe del caso extremo: largo, para que se note si no cabe.
+const BOSS_NAME := "Mythos renacido"
 
 
 ## Jugador de mentira: lo justo para que el HUD lo una (ranura, billetera y un
@@ -93,15 +104,18 @@ func _probe_case(window: Vector2i, players: int) -> void:
 	await _frames(SETTLE_FRAMES)
 	var screen := get_viewport().get_visible_rect()
 	var where := "%dx%d players=%d" % [window.x, window.y, players]
-	_check(where, screen)
+	if players == 1:
+		_check(where, screen)
+	else:
+		_check_coop(where, screen, players)
 	var frame_ms := await _measure()
 	await _shoot("hud_%dx%d_p%d" % [window.x, window.y, players])
 	if not _failed:
-		var dock := _rect("LoadoutDock")
-		print("HudStressProbe: size %dx%d players=%d ok canvas=%dx%d dock=%dx%d bag_tiles=%d frame_ms=%.3f" % [
+		var block := _rect("LoadoutDock") if players == 1 \
+				else _coop().panel_for(0).get_node("%Block").get_global_rect() as Rect2
+		print("HudStressProbe: size %dx%d players=%d ok canvas=%dx%d block=%dx%d frame_ms=%.3f" % [
 				window.x, window.y, players, int(screen.size.x), int(screen.size.y),
-				int(dock.size.x), int(dock.size.y), _node("BagStrip").get_child_count(),
-				frame_ms])
+				int(block.size.x), int(block.size.y), frame_ms])
 	_hud.queue_free()
 	_hud = null
 	for raider: FakeRaider in _raiders:
@@ -129,6 +143,8 @@ func _fill() -> void:
 	build.show_entries(_build_entries(build))
 	bag.show_entries(_bag_entries())
 	(_node("PowerUpRow") as PowerUpRow).show_entries(_powerup_entries())
+	if _coop().is_active():
+		_fill_coop()
 	RunState.difficulty_changed.emit(1.15)
 	get_tree().call_group("hud", "show_stage_tag", 11, 11)
 	_raiders[0].points_changed.emit(123456)
@@ -137,6 +153,22 @@ func _fill() -> void:
 			raider.points_changed.emit(123456)
 	get_tree().call_group("hud", "show_loot", "Vial de sangre",
 			"Un objeto con una descripción larga para la tarjeta.", Color.WHITE, 0)
+
+
+## Co-op: el equipo extremo en cada bloque, la barra del jefe, un cartel largo,
+## una tarjeta de aviso y el jugador 2 caído.
+func _fill_coop() -> void:
+	for raider: FakeRaider in _raiders:
+		var panel := _coop().panel_for(raider.player_index)
+		panel.build_strip().show_entries(_build_entries(panel.build_strip()))
+		panel.powerup_row().show_entries(_powerup_entries())
+	var boss := _node("BossBar") as BossBar
+	boss.visible = true
+	(_node("BossNameLabel") as Label).text = BOSS_NAME
+	get_tree().call_group("hud", "show_seam_notice", "Portal de regreso", "se cierra en 20 s")
+	get_tree().call_group("hud", "announce", "Una presencia monstruosa se acerca...")
+	var downed := Health.find_in(_raiders[1])
+	downed.take_damage(downed.max_hp * 10.0)
 
 
 func _build_entries(strip: LoadoutStrip) -> Array[Dictionary]:
@@ -206,8 +238,7 @@ func _check(where: String, screen: Rect2) -> void:
 	for i in names.size():
 		var rect := rects[names[i]]
 		if not rect.has_area():
-			if not EMPTY_OK.has(names[i]):
-				_fail(where, "%s is not on screen" % names[i])
+			_fail(where, "%s is not on screen" % names[i])
 		elif not bounds.encloses(rect):
 			_fail(where, "%s leaves the screen: %s" % [names[i], rect])
 		for j in range(i + 1, names.size()):
@@ -222,6 +253,68 @@ func _check(where: String, screen: Rect2) -> void:
 		_fail(where, "DifficultyChip hidden with difficulty set")
 
 
+func _check_coop(where: String, screen: Rect2, players: int) -> void:
+	var strip := _rect("SeamStrip")
+	if not strip.has_area():
+		_fail(where, "SeamStrip is not on screen")
+		return
+	var bounds := screen.grow(SLACK)
+	var solid: Dictionary[String, Rect2] = {"SeamStrip": strip}
+	var minimaps := _node("ViewWidgets").find_children("*", "Minimap", false, false)
+	for i in players:
+		var cell_anchor := SplitScreen.cell_rect(i, players)
+		var cell := Rect2(screen.position + cell_anchor.position * screen.size,
+				cell_anchor.size * screen.size).grow(SLACK)
+		var panel := _coop().panel_for(i)
+		var parts: Dictionary[String, Rect2] = {
+			"Block%d" % (i + 1): (panel.get_node("%Block") as Control).get_global_rect(),
+			"Minimap%d" % (i + 1): (minimaps[i] as Control).get_global_rect(),
+		}
+		for node_name: String in ["LootToast", "DownBanner"]:
+			var control := panel.get_node("%" + node_name) as Control
+			if control.is_visible_in_tree():
+				parts["%s%d" % [node_name, i + 1]] = control.get_global_rect()
+		for part: String in parts:
+			if not cell.encloses(parts[part]):
+				_fail(where, "%s %s leaves its view %s" % [part, parts[part], cell])
+			solid[part] = parts[part]
+	if not (_coop().panel_for(1).get_node("%DownBanner") as Control).visible:
+		_fail(where, "DownBanner hidden for a downed raider")
+	var names := solid.keys()
+	for i in names.size():
+		if not bounds.encloses(solid[names[i]]):
+			_fail(where, "%s leaves the screen: %s" % [names[i], solid[names[i]]])
+		for j in range(i + 1, names.size()):
+			if _touch(solid[names[i]], solid[names[j]]):
+				_fail(where, "%s %s overlaps %s %s" % [names[i], solid[names[i]],
+						names[j], solid[names[j]]])
+	_check_strip(where, strip)
+
+
+## Lo de la franja cabe en su alto y no se pisa; el centro va entre ambos lados.
+func _check_strip(where: String, strip: Rect2) -> void:
+	var row: Array[Rect2] = []
+	for node_name: String in STRIP_ROW:
+		var rect := _rect(node_name)
+		if not rect.has_area():
+			_fail(where, "%s is not in the strip" % node_name)
+			continue
+		if rect.position.y < strip.position.y - SLACK or rect.end.y > strip.end.y + SLACK:
+			_fail(where, "%s %s is taller than the strip %s" % [node_name, rect, strip])
+		for other: Rect2 in row:
+			if _touch(rect, other):
+				_fail(where, "%s %s overlaps another strip part %s" % [node_name, rect, other])
+		row.append(rect)
+	var center := (_node("Center") as Control).get_global_rect()
+	for other: Rect2 in row:
+		if _touch(center, other):
+			_fail(where, "strip center %s overlaps %s" % [center, other])
+	for node_name: String in STRIP_CENTER:
+		var rect := _rect(node_name)
+		if rect.has_area() and not center.grow(SLACK).encloses(rect):
+			_fail(where, "%s %s leaves the strip center %s" % [node_name, rect, center])
+
+
 func _touch(a: Rect2, b: Rect2) -> bool:
 	return a.has_area() and b.has_area() and a.grow(-SLACK).intersects(b)
 
@@ -234,6 +327,10 @@ func _measure() -> float:
 
 
 # --- utilidades ---------------------------------------------------------------
+
+func _coop() -> CoopHud:
+	return _node("CoopHud") as CoopHud
+
 
 func _node(node_name: String) -> Node:
 	return _hud.get_node("%" + node_name) if _hud.has_node("%" + node_name) \

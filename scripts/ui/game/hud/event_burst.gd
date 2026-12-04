@@ -17,6 +17,13 @@ extends PanelContainer
 @export var horde_color: Color = UiTheme.ACCENT_RED
 ## Color de las filas sin tipo.
 @export var other_color: Color = Color(1.0, 1.0, 1.0)
+@export_group("Co-op (franja)")
+## Tamaño de letra de cada evento en la franja de la partida, en píxeles.
+@export var compact_font_size: int = 16
+## Contorno en la franja, en píxeles.
+@export var compact_outline_size: int = 5
+## Píxeles entre un evento y el siguiente en la franja (van en una fila).
+@export var compact_gap: int = 18
 @export_group("Tiempos")
 ## Segundos entre la entrada de una fila y la siguiente.
 @export var row_stagger: float = 0.3
@@ -30,7 +37,9 @@ extends PanelContainer
 @export var fade_out_time: float = 0.6
 
 var _tween: Tween
-var _rows: VBoxContainer
+var _rows: BoxContainer
+## En la franja de co-op (set_compact): los eventos van en una fila.
+var _compact: bool = false
 
 
 func _ready() -> void:
@@ -43,6 +52,19 @@ func _ready() -> void:
 	add_child(_rows)
 
 
+## Pasa a la forma de la franja de co-op: los eventos en una fila centrada.
+## La llama SeamStrip, que ya lo puso en su lugar.
+func set_compact() -> void:
+	_compact = true
+	_rows.queue_free()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", compact_gap)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows = row
+	add_child(_rows)
+
+
 ## Muestra una fila por evento; cada fila es {"text", "kind"}.
 func show_events(rows: Array[Dictionary]) -> void:
 	if _tween != null and _tween.is_valid():
@@ -51,14 +73,16 @@ func show_events(rows: Array[Dictionary]) -> void:
 		child.queue_free()
 	var labels: Array[Label] = []
 	for row: Dictionary in rows:
-		var label := _make_label(row_bullet + String(row["text"]), row_font_size,
+		var label := _make_label(row_bullet + String(row["text"]),
+				compact_font_size if _compact else row_font_size,
 				_kind_color(String(row.get("kind", ""))))
 		label.modulate.a = 0.0
 		_rows.add_child(label)
 		labels.append(label)
 	visible = true
 	modulate.a = 1.0
-	reset_size()
+	if not _compact:
+		reset_size()
 	_tween = create_tween()
 	for label: Label in labels:
 		_tween.tween_interval(row_stagger)
@@ -73,12 +97,13 @@ func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_override("font", UiTheme.display_font(1))
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.9))
-	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_constant_override("outline_size", compact_outline_size if _compact else 8)
 	return label
 
 
