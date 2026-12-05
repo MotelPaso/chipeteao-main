@@ -10,6 +10,8 @@ extends Control
 ## los otros dos abajo, mitad y mitad, y 4 en grilla de 2x2: nunca queda una
 ## celda vacía. Va en la capa de canvas por defecto, así
 ## toda UI en CanvasLayer (HUD 5, cartas, pausa 30) se dibuja encima.
+## Cada vista se dibuja a los píxeles reales de su celda, con tope de 1080p
+## (_fit_views), y con el antialiasing del proyecto.
 ## Las cámaras origen también entran a Juice.FEEL_CAMERA_GROUP: así la
 ## sacudida y el empujón de FOV llegan a la pantalla dividida, donde el
 ## viewport raíz no tiene cámara activa. view_anchors() le dice a Juice en qué
@@ -43,7 +45,15 @@ class CameraPair:
 		follow.cull_mask = source.cull_mask
 
 
+## Edita aquí (SplitScreen se arma en código, sin escena): tope de píxeles
+## reales por unidad del lienzo de diseño para cada vista. 1.5 es lo que mide
+## una vista en una pantalla 1080p: en 4K o Retina no se dibuja más grande que
+## eso (se estira con filtro lineal) y así 4 vistas no hunden los FPS.
+const MAX_PIXELS_PER_UNIT: float = 1.5
+
 var _pairs: Array[CameraPair] = []
+## Escala de la ventana y tamaño del lienzo con que se ajustaron las vistas.
+var _fit_key: Vector4 = Vector4.ZERO
 
 
 ## Arma toda la distribución para `players` (Array de cuerpos Player, en
@@ -71,7 +81,10 @@ static func build(players: Array) -> SplitScreen:
 		var rect := cell_rect(i, count)
 		var container := SubViewportContainer.new()
 		container.name = "View%d" % (i + 1)
-		container.stretch = true
+		# Sin stretch: la vista mide los píxeles reales de su celda (_fit_views),
+		# no el lienzo de diseño, que en 1080p la dejaba 1.5 veces más chica.
+		container.stretch = false
+		container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_apply_rect(container, rect)
 		split.add_child(container)
@@ -79,6 +92,12 @@ static func build(players: Array) -> SplitScreen:
 		# Comparte el World3D del viewport padre (raíz) por defecto; solo la
 		# cámara es local a esta vista.
 		viewport.handle_input_locally = false
+		# Una SubViewport no hereda el antialiasing ni el atlas de sombras del
+		# proyecto: sin esto el co-op se ve dentado frente a jugar solo.
+		viewport.msaa_3d = ProjectSettings.get_setting(
+				"rendering/anti_aliasing/quality/msaa_3d") as Viewport.MSAA
+		viewport.positional_shadow_atlas_size = ProjectSettings.get_setting(
+				"rendering/lights_and_shadows/positional_shadow/atlas_size")
 		# La escala 3D de la calidad gráfica vive en cada viewport, y la del
 		# raíz no llega a una SubViewport: entra al grupo que recorre Settings
 		# cuando cambia la calidad, y toma la actual ahora.
@@ -104,7 +123,18 @@ static func build(players: Array) -> SplitScreen:
 	return split
 
 
+func _ready() -> void:
+	visibility_changed.connect(_sync_root_3d)
+	_sync_root_3d()
+	_fit_views()
+
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
+
+
 func _process(_delta: float) -> void:
+	_fit_views()
 	# Después de la física y antes de dibujar: sin latencia extra frente a
 	# una cámara hija.
 	for pair: CameraPair in _pairs:
@@ -113,6 +143,38 @@ func _process(_delta: float) -> void:
 		if not pair.is_live():
 			continue
 		pair.sync()
+
+
+## Con las vistas en pantalla el viewport raíz no dibuja 3D: la cámara del
+## jugador 1 sigue activa ahí (la cinemática de un jefe vuelve a ella) y
+## pintaría el mundo otra vez a resolución nativa, tapado por las vistas.
+## Cuando la cinemática oculta la división, el raíz vuelve a dibujar.
+func _sync_root_3d() -> void:
+	get_viewport().disable_3d = is_visible_in_tree()
+
+
+## Da a cada vista los píxeles reales de su celda (con tope
+## MAX_PIXELS_PER_UNIT) y achica el contenedor a la celda. size_2d_override
+## deja las coordenadas de la vista en unidades del lienzo, como antes (la
+## flecha del jefe proyecta con ellas). Solo trabaja si cambió la ventana, la
+## pantalla o el lienzo; la escala 3D de la calidad se aplica encima.
+func _fit_views() -> void:
+	var ratio := get_viewport().get_final_transform().get_scale()
+	var key := Vector4(ratio.x, ratio.y, size.x, size.y)
+	if key == _fit_key or size == Vector2.ZERO:
+		return
+	_fit_key = key
+	var pixel_scale := minf(minf(ratio.x, ratio.y), MAX_PIXELS_PER_UNIT)
+	for pair: CameraPair in _pairs:
+		if not is_instance_valid(pair.view):
+			continue
+		var viewport := pair.view.get_child(0) as SubViewport
+		var cell := Vector2(pair.view.anchor_right - pair.view.anchor_left,
+				pair.view.anchor_bottom - pair.view.anchor_top) * size
+		var pixels := Vector2i((cell * pixel_scale).round()).max(Vector2i.ONE)
+		viewport.size = pixels
+		viewport.size_2d_override = Vector2i(cell.round())
+		pair.view.scale = cell / Vector2(pixels)
 
 
 ## Rect de anclas (en espacio 0-1) de la vista que dibuja la cámara de

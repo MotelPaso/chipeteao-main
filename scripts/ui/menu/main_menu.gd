@@ -45,7 +45,6 @@ static var _last_tile: StringName = &"HuntButton"
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_hunt.pressed.connect(_open.bind(_hunt, ScenePaths.CHARACTER_SELECT))
 	_quests.pressed.connect(_open.bind(_quests, ScenePaths.QUEST_LOG))
 	_collection.pressed.connect(_open.bind(_collection, ScenePaths.COLLECTION))
@@ -57,7 +56,7 @@ func _ready() -> void:
 	_quit_button.pressed.connect(_on_quit_pressed)
 	# En el navegador no hay ventana que cerrar.
 	_quit_button.visible = not OS.has_feature("web")
-	_hints_slot.add_child(InputHints.build([["ui_accept", choose_hint]]))
+	MenuNav.setup_screen(null, Callable(), _hints_slot, [["ui_accept", choose_hint]])
 	_version_label.text = version_format % String(
 			ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	_refresh_stats()
@@ -129,20 +128,16 @@ func _link_focus() -> void:
 	var below: Control = _settings_button
 	for i in tiles.size():
 		var tile := tiles[i]
-		_wire(tile, SIDE_LEFT, tiles[maxi(i - 1, 0)])
-		_wire(tile, SIDE_RIGHT, tiles[mini(i + 1, tiles.size() - 1)])
-		_wire(tile, SIDE_TOP, tile)
-		_wire(tile, SIDE_BOTTOM, below)
+		MenuFocus.wire(tile, SIDE_LEFT, tiles[maxi(i - 1, 0)])
+		MenuFocus.wire(tile, SIDE_RIGHT, tiles[mini(i + 1, tiles.size() - 1)])
+		MenuFocus.wire(tile, SIDE_TOP, tile)
+		MenuFocus.wire(tile, SIDE_BOTTOM, below)
 	var last_right: Control = _quit_button if _quit_button.visible else _settings_button
-	_wire(_settings_button, SIDE_LEFT, _settings_button)
-	_wire(_settings_button, SIDE_RIGHT, last_right)
-	_wire(_settings_button, SIDE_TOP, _hunt)
-	_wire(_settings_button, SIDE_BOTTOM, _settings_button)
-	_wire(_quit_button, SIDE_LEFT, _settings_button)
-	_wire(_quit_button, SIDE_RIGHT, _quit_button)
-	_wire(_quit_button, SIDE_TOP, _armory)
-	_wire(_quit_button, SIDE_BOTTOM, _quit_button)
-
-
-static func _wire(from: Control, side: Side, to: Control) -> void:
-	from.set_focus_neighbor(side, from.get_path_to(to))
+	MenuFocus.wire(_settings_button, SIDE_LEFT, _settings_button)
+	MenuFocus.wire(_settings_button, SIDE_RIGHT, last_right)
+	MenuFocus.wire(_settings_button, SIDE_TOP, _hunt)
+	MenuFocus.wire(_settings_button, SIDE_BOTTOM, _settings_button)
+	MenuFocus.wire(_quit_button, SIDE_LEFT, _settings_button)
+	MenuFocus.wire(_quit_button, SIDE_RIGHT, _quit_button)
+	MenuFocus.wire(_quit_button, SIDE_TOP, _armory)
+	MenuFocus.wire(_quit_button, SIDE_BOTTOM, _quit_button)

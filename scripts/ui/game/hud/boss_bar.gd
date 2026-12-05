@@ -123,6 +123,10 @@ func _ready() -> void:
 	_name_label.add_theme_font_override("font", UiTheme.spaced_font(name_letter_spacing))
 	pivot_offset = size * 0.5
 	_pips.changed.connect(_on_pips_changed)
+	# El llenado y los cambios de vida máxima se redibujan al cambiar; _process
+	# solo redibuja lo que se mueve solo (rastro, sacudida, latido).
+	value_changed.connect(queue_redraw.unbind(1))
+	changed.connect(queue_redraw)
 	set_process(false)
 
 
@@ -143,14 +147,20 @@ func set_compact() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	# Con la sacudida aún encendida se redibuja también el frame en que llega a
+	# cero, así la barra vuelve a su lugar.
+	var moving := _shake_left > 0.0
 	_shake_left = maxf(_shake_left - delta, 0.0)
+	var ghost_before := _ghost
 	if _ghost > value:
 		_ghost_wait -= delta
 		if _ghost_wait <= 0.0:
 			_ghost = maxf(_ghost - ghost_speed * max_value * delta, value)
 	else:
 		_ghost = value
-	queue_redraw()
+	var ratio := value / maxf(max_value, 0.001)
+	if moving or _ghost != ghost_before or (ratio > 0.0 and ratio < low_fraction):
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -183,6 +193,7 @@ func _draw() -> void:
 
 
 func _build_boxes() -> void:
+	queue_redraw()
 	_frame_box = UiTheme.flat(trough_color, corner_radius)
 	_frame_box.set_border_width_all(border_width)
 	_frame_box.border_color = UiTheme.INK
@@ -313,6 +324,7 @@ func _on_bar_visible_changed(shown: bool) -> void:
 
 ## Nombre y color que el jefe quiera para su barra ahora (ver la cabecera).
 func _read_look(boss: Node3D) -> void:
+	queue_redraw()
 	_color = fill_color
 	if boss.has_method(&"bar_color"):
 		_color = boss.call(&"bar_color")

@@ -67,10 +67,9 @@ var _entrance_tween: Tween = null
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	UiTheme.style_button(_back_button)
-	_back_button.pressed.connect(_on_back_pressed)
-	_hints_slot.add_child(InputHints.build([["ui_cancel", back_hint]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
+			[["ui_cancel", back_hint]])
 	# Un control que recorre las cartas debe ver siempre la enfocada.
 	_scroll.follow_focus = true
 	_entries = CollectionEntries.entries(category)
@@ -96,9 +95,7 @@ func _ready() -> void:
 
 ## Esc / B vuelve al submenú, igual que en el resto de los menús.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
-		get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_back_pressed)
 
 
 func _on_back_pressed() -> void:
@@ -208,7 +205,8 @@ func _resume_card() -> CollectionCard:
 ## el primer frame.
 func _play_entrance() -> void:
 	for i in _cards.size():
-		_cards[i].play_entrance(_card_delay(i))
+		_cards[i].play_entrance(MenuNav.stagger_delay(i, card_stagger,
+				card_stagger_cap, card_stagger_shrink))
 	if _entrance_tween != null and _entrance_tween.is_valid():
 		_entrance_tween.kill()
 	_entrance_tween = create_tween().set_parallel()
@@ -217,14 +215,3 @@ func _play_entrance() -> void:
 		section.modulate.a = 0.0
 		_entrance_tween.tween_property(section, "modulate:a", 1.0, entrance_fade_time) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-## Espera de la carta número `index` (desde 0): cada paso es más corto que el
-## anterior (card_stagger_shrink) y se detiene en card_stagger_cap.
-func _card_delay(index: int) -> float:
-	var delay := 0.0
-	var step := card_stagger
-	for i in mini(index, card_stagger_cap):
-		delay += step
-		step *= card_stagger_shrink
-	return delay

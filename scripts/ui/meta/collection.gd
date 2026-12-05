@@ -56,11 +56,9 @@ var _entrance_tween: Tween = null
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	UiTheme.style_button(_back_button)
-	_back_button.pressed.connect(_on_back_pressed)
-	_hints_slot.add_child(InputHints.build([
-			["ui_accept", choose_hint], ["ui_cancel", back_hint]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
+			[["ui_accept", choose_hint], ["ui_cancel", back_hint]])
 	var found := 0
 	var total := 0
 	for tile_name: StringName in TILE_CATEGORIES:
@@ -93,9 +91,7 @@ func _ready() -> void:
 
 ## Esc / B sale, igual que en el resto de los menús.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
-		get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_back_pressed)
 
 
 func _open(tile: MenuTile, category: String) -> void:
@@ -137,18 +133,14 @@ func _link_focus() -> void:
 		var tile := _tiles[i]
 		var column := i % columns
 		var last_in_row := column == columns - 1 or i + 1 >= _tiles.size()
-		_wire(tile, SIDE_LEFT, _tiles[i - 1] if column > 0 else tile)
-		_wire(tile, SIDE_RIGHT, tile if last_in_row else _tiles[i + 1])
-		_wire(tile, SIDE_TOP, _tiles[i - columns] if i >= columns else tile)
-		_wire(tile, SIDE_BOTTOM,
+		MenuFocus.wire(tile, SIDE_LEFT, _tiles[i - 1] if column > 0 else tile)
+		MenuFocus.wire(tile, SIDE_RIGHT, tile if last_in_row else _tiles[i + 1])
+		MenuFocus.wire(tile, SIDE_TOP, _tiles[i - columns] if i >= columns else tile)
+		MenuFocus.wire(tile, SIDE_BOTTOM,
 				_tiles[i + columns] if i + columns < _tiles.size() else _back_button)
-		tile.focus_entered.connect(_wire.bind(_back_button, SIDE_TOP, tile))
-	_wire(_back_button, SIDE_LEFT, _back_button)
-	_wire(_back_button, SIDE_RIGHT, _back_button)
-	_wire(_back_button, SIDE_BOTTOM, _back_button)
+		tile.focus_entered.connect(MenuFocus.wire.bind(_back_button, SIDE_TOP, tile))
+	MenuFocus.wire(_back_button, SIDE_LEFT, _back_button)
+	MenuFocus.wire(_back_button, SIDE_RIGHT, _back_button)
+	MenuFocus.wire(_back_button, SIDE_BOTTOM, _back_button)
 	if not _tiles.is_empty():
-		_wire(_back_button, SIDE_TOP, _tiles[-1])
-
-
-static func _wire(from: Control, side: Side, to: Control) -> void:
-	from.set_focus_neighbor(side, from.get_path_to(to))
+		MenuFocus.wire(_back_button, SIDE_TOP, _tiles[-1])

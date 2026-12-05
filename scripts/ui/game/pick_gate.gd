@@ -6,7 +6,8 @@ extends Node
 ##
 ## - Eligen con ui_pick (E, Enter, Triángulo/Y), nunca con ui_accept: Espacio
 ##   y Cruz también saltan, y una pantalla que aparece en medio de un salto
-##   no debe elegirse sola. ui_pick aprieta el botón con foco.
+##   no debe elegirse sola. ui_pick aprieta el botón con foco igual que un
+##   clic: al bajar se aplasta (button_down) y al soltar elige.
 ## - Al aparecer (open()) no acepta ninguna pulsación durante
 ##   input_grace_seconds, y después solo una pulsación NUEVA: una tecla que ya
 ##   venía apretada no elige ni al soltarse.
@@ -40,12 +41,15 @@ var hint: CanvasItem = null
 ## el hit-stop no lo frenan).
 var _opened_usec: int = 0
 var _hint_tween: Tween = null
+## Botón aplastado con ui_pick que espera la soltada para elegir.
+var _held: BaseButton = null
 
 
 ## La llama la pantalla cada vez que aparece (también entre elecciones
 ## encadenadas): reinicia la espera.
 func open() -> void:
 	_opened_usec = Time.get_ticks_usec()
+	_release_held(false)
 	if hint == null:
 		return
 	if _hint_tween != null and _hint_tween.is_valid():
@@ -77,15 +81,36 @@ func _input(event: InputEvent) -> void:
 	# Se traga siempre (apretar y soltar): un botón con foco nunca recibe
 	# ui_accept, y Enter (que está en las dos) se atiende solo aquí.
 	get_viewport().set_input_as_handled()
-	if is_ready() and event.is_action_pressed(PICK_ACTION, false):
-		_press_focused()
+	if event.is_action_pressed(PICK_ACTION, false):
+		if is_ready():
+			_hold_focused()
+	elif event.is_action_released(PICK_ACTION):
+		_release_held(true)
 
 
-## Aprieta el botón con foco, si es de esta pantalla.
-func _press_focused() -> void:
+## Aplasta el botón con foco, si es de esta pantalla y se puede apretar.
+func _hold_focused() -> void:
+	_release_held(false)
 	var button := get_viewport().gui_get_focus_owner() as BaseButton
-	if button == null or button.disabled or not button.is_visible_in_tree():
+	if not _can_press(button):
 		return
-	if not get_parent().is_ancestor_of(button):
+	_held = button
+	button.button_down.emit()
+
+
+## Suelta el botón aplastado. Con `pick`, elige si sigue con foco y se puede
+## apretar (como un clic que se suelta sobre el botón).
+func _release_held(pick: bool) -> void:
+	if not is_instance_valid(_held):
+		_held = null
 		return
-	button.pressed.emit()
+	var button := _held
+	_held = null
+	button.button_up.emit()
+	if pick and _can_press(button) and button.has_focus():
+		button.pressed.emit()
+
+
+func _can_press(button: BaseButton) -> bool:
+	return button != null and not button.disabled and button.is_visible_in_tree() \
+			and get_parent().is_ancestor_of(button)

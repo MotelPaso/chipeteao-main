@@ -170,24 +170,18 @@ func _link_focus() -> void:
 	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
 			_sensitivity_slider, _fullscreen_check, _fps_check, _ground_check,
 			_quality_buttons[0], _back_button]
-	for i in column.size():
-		var here := column[i]
-		var above := column[(i - 1 + column.size()) % column.size()]
-		var below := column[(i + 1) % column.size()]
-		here.focus_neighbor_top = here.get_path_to(above)
-		here.focus_neighbor_bottom = here.get_path_to(below)
-		here.focus_previous = here.get_path_to(above)
-		here.focus_next = here.get_path_to(below)
-		here.focus_neighbor_left = here.get_path_to(here)
-		here.focus_neighbor_right = here.get_path_to(here)
+	MenuFocus.link_loop(column, true)
+	for here in column:
+		MenuFocus.wire(here, SIDE_LEFT, here)
+		MenuFocus.wire(here, SIDE_RIGHT, here)
 	# La fila de calidad: todos sus botones comparten las filas de arriba y de
 	# abajo, e izquierda/derecha recorren la fila sin salirse de ella.
 	for i in _quality_buttons.size():
 		var button := _quality_buttons[i]
-		button.focus_neighbor_top = button.get_path_to(_ground_check)
-		button.focus_neighbor_bottom = button.get_path_to(_back_button)
-		button.focus_neighbor_left = button.get_path_to(_quality_buttons[maxi(i - 1, 0)])
-		button.focus_neighbor_right = button.get_path_to(
+		MenuFocus.wire(button, SIDE_TOP, _ground_check)
+		MenuFocus.wire(button, SIDE_BOTTOM, _back_button)
+		MenuFocus.wire(button, SIDE_LEFT, _quality_buttons[maxi(i - 1, 0)])
+		MenuFocus.wire(button, SIDE_RIGHT,
 				_quality_buttons[mini(i + 1, _quality_buttons.size() - 1)])
 	_aim_at_chosen_quality()
 
@@ -199,8 +193,8 @@ func _aim_at_chosen_quality() -> void:
 	for button in _quality_buttons:
 		if button.button_pressed:
 			chosen = button
-	_ground_check.focus_neighbor_bottom = _ground_check.get_path_to(chosen)
-	_back_button.focus_neighbor_top = _back_button.get_path_to(chosen)
+	MenuFocus.wire(_ground_check, SIDE_BOTTOM, chosen)
+	MenuFocus.wire(_back_button, SIDE_TOP, chosen)
 
 
 func _refresh_sensitivity_label(value: float) -> void:

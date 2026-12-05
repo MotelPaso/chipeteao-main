@@ -21,9 +21,6 @@ const KIND_FILES: Dictionary[String, String] = {
 	"portal_recharge": "kind_portal_recharge.svg",
 }
 
-## Texturas ya cargadas, por nombre de archivo.
-static var _cache: Dictionary[String, Texture2D] = {}
-
 
 ## El icono de esa fila de ItemCatalog o de Tome.TOME_LIBRARY.
 static func texture(row: Dictionary) -> Texture2D:
@@ -33,19 +30,9 @@ static func texture(row: Dictionary) -> Texture2D:
 		return load(icon_path) as Texture2D
 	var kind := String(row.get("kind", ""))
 	if KIND_FILES.has(kind):
-		var own := _load(KIND_FILES[kind])
+		var own := StatIcons.load_cached(ICON_DIR + KIND_FILES[kind])
 		if own != null:
 			return own
 	var stats := StatIcons.main_stats(row.get("effects", []), 1)
 	return StatIcons.texture(stats[0] if not stats.is_empty() else "")
 
-
-static func _load(file_name: String) -> Texture2D:
-	if _cache.has(file_name):
-		return _cache[file_name]
-	var path := ICON_DIR + file_name
-	var icon: Texture2D = null
-	if ResourceLoader.exists(path, "Texture2D"):
-		icon = load(path) as Texture2D
-	_cache[file_name] = icon
-	return icon

@@ -119,8 +119,9 @@ func _tick_personal(delta: float) -> void:
 ## desplazada).
 func _sync_cameras(cameras: Array[Camera3D]) -> void:
 	for i in range(_cameras.size() - 1, -1, -1):
-		var tracked := _cameras[i]
-		if cameras.has(tracked) and is_instance_valid(tracked):
+		var tracked: Object = _cameras[i]
+		# Validez primero: preguntarle algo a una cámara liberada es un error.
+		if is_instance_valid(tracked) and cameras.has(tracked):
 			continue
 		_rest_camera(tracked)
 		_cameras.remove_at(i)
@@ -132,13 +133,15 @@ func _sync_cameras(cameras: Array[Camera3D]) -> void:
 
 
 func _release_cameras() -> void:
-	for camera: Camera3D in _cameras:
+	for camera: Variant in _cameras:
 		_rest_camera(camera)
 	_cameras.clear()
 	_rest.clear()
 
 
-func _rest_camera(camera: Camera3D) -> void:
+## Sin tipo: puede llegar una cámara ya liberada (fin de partida a mitad de
+## sacudida), y un parámetro tipado no la acepta.
+func _rest_camera(camera: Variant) -> void:
 	if camera == null:
 		return
 	if not is_instance_valid(camera):
@@ -149,8 +152,9 @@ func _rest_camera(camera: Camera3D) -> void:
 			if not is_instance_id_valid(key):
 				_rest.erase(key)
 		return
-	var key := camera.get_instance_id()
+	var view := camera as Camera3D
+	var key := view.get_instance_id()
 	var rest: Vector2 = _rest.get(key, Vector2.ZERO)
-	camera.h_offset = rest.x
-	camera.v_offset = rest.y
+	view.h_offset = rest.x
+	view.v_offset = rest.y
 	_rest.erase(key)

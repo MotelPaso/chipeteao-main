@@ -70,16 +70,14 @@ var _count_tween: Tween = null
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var badge := _badge_label.get_theme_color(&"font_color")
 	UiTheme.style_badge(_badge_label, badge, UiTheme.PANEL_BG,
 			badge.darkened(UiTheme.BADGE_EDGE_DARKEN))
 	_badge_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
-	_back_button.pressed.connect(_on_back_pressed)
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
-	_back_button.get_parent().add_child(InputHints.build([
-			["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _back_button.get_parent(),
+			[["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]])
 	if _scroll != null:
 		# Un control que recorre los botones de las filas debe ver el enfocado.
 		_scroll.follow_focus = true
@@ -103,9 +101,7 @@ func _exit_tree() -> void:
 ## Esc sale, igual que en el resto del juego (la pausa, los ajustes y la
 ## ruleta también lo respetan).
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
-		get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_back_pressed)
 
 
 ## Desplazamiento con control o flechas. El foco solo recorre BOTONES y la
@@ -258,10 +254,7 @@ func _link_row_focus() -> Array[Button]:
 	var loop: Array[Control] = []
 	loop.append_array(buttons)
 	loop.append(_back_button)
-	for i in loop.size():
-		var here := loop[i]
-		here.focus_neighbor_top = here.get_path_to(loop[(i - 1 + loop.size()) % loop.size()])
-		here.focus_neighbor_bottom = here.get_path_to(loop[(i + 1) % loop.size()])
+	MenuFocus.link_loop(loop)
 	return buttons
 
 
