@@ -428,10 +428,10 @@ La lógica vive en ayudantes de `scripts/systems/spawner/` (`SpawnScaling`, `Spa
 | Orbe de vida (imán, curación, duración) | `scenes/systems/HealthOrb.tscn` > HealthOrb | `magnet_radius`, `heal_fraction`, `lifetime` |
 | Cuándo se juntan las gemas de XP (cuántas, a qué distancia, cuántas parejas por momento) | `scenes/world/RunSystems.tscn` > XpGemMerger (grupo «Fusión») | `merge_threshold`, `merge_distance`, `max_merges_per_check`, `check_seconds` |
 | Tamaño del cristal cuando una gema junta XP | `scripts/systems/pickups/xp_gem.gd` (grupo «Tamaño») | `base_size_scale`, `full_size_value`, `full_size_scale` |
-| Sacudida de cámara | `scenes/systems/Juice.tscn` > Juice (grupo «Sacudida de cámara») | `kill_shake_*`, `hurt_shake_*`, `boss_death_shake_*`, `crit_shake_*` |
+| Sacudida de cámara (la de un golpe recibido, en co-op, mueve solo la vista del raider golpeado; las demás, todas las vistas) | `scenes/systems/Juice.tscn` > Juice (grupo «Sacudida de cámara») | `kill_shake_*`, `hurt_shake_*`, `boss_death_shake_*`, `crit_shake_*` |
 | Cámara lenta al crítico o al matar un jefe | Juice.tscn > Juice («Hit-stop») | `crit_stop_scale`, `crit_stop_duration` (0 = sin pausa al crítico), `boss_death_stop_*` |
 | Destello blanco al golpear | Juice.tscn > Juice («Destello de golpe») | `flash_duration`, `flash_color` |
-| Viñeta al recibir daño (color, fuerza, cuánto dura) | Juice.tscn > Juice («Viñeta de daño») | `vignette_color`, `vignette_strength`, `vignette_hold_time`, `vignette_fade_time` |
+| Viñeta al recibir daño (color, fuerza, cuánto dura; en co-op queda dentro de la vista del raider golpeado) | Juice.tscn > Juice («Viñeta de daño»); la forma, en `SHADER_CODE` de `scripts/systems/autoloads/juice/damage_vignette.gd` | `vignette_color`, `vignette_strength`, `vignette_hold_time`, `vignette_fade_time` |
 | Anillo al subir de nivel (color, duración, tamaño, altura) | Juice.tscn > Juice («Anillo de subida de nivel») | `level_pulse_color`, `level_pulse_duration`, `level_ring_alpha`, `level_ring_inner_radius`, `level_ring_outer_radius`, `level_ring_height`, `level_ring_start_scale`, `level_ring_end_scale` |
 | Volumen, tope por segundo o variación de un sonido | `scripts/systems/catalogs/sound_library.gd` > su fila en `ROWS` (`Sfx.SOUND_LIBRARY`) | `volume_db`, `rate_limit`, `jitter`, `loop` |
 | Voces simultáneas de sonido | `scenes/systems/Sfx.tscn` > Sfx | `pool_size`, `default_pitch_jitter` |
@@ -584,7 +584,7 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Barra de vida del jefe: marco, sombra y brillo | `boss_bar.gd` («Forma») | `corner_radius`, `border_width`, `shadow_offset`, `shine_height`, `shine_lighten` |
 | Barra de vida del jefe: rastro del daño, llenado, sacudida y latido con poca vida | `boss_bar.gd` («Animación») | `tween_time`, `ghost_delay`, `ghost_speed`, `fill_in_time`, `shake_pixels`, `shake_time`, `low_fraction`, `low_pulse_speed` |
 | Tamaño y lugar de la barra del jefe y de su nombre | `scenes/ui/HUD.tscn` > BossBar y BossBar/BossNameLabel | sus `offset_*`; en el nombre, `font_size` y `outline_size`; `name_letter_spacing` en `boss_bar.gd` |
-| Rombos de fase bajo la barra de un jefe que cuenta sus fases (la señal `lives_changed` y los métodos `lives_left()` y `lives_total()`; hoy ninguno: Mythos las esconde a propósito) | `boss_bar.gd` («Fases») | `pip_size`, `pip_gap`, `pip_drop`, `pip_spent_color` |
+| Rombos de fase bajo la barra de un jefe que cuenta sus fases (la señal `lives_changed` y los métodos `lives_left()` y `lives_total()`; hoy ninguno: Mythos las esconde a propósito) | `scenes/ui/HUD.tscn` > BossBar/PhasePips («Fases»; script `scripts/ui/game/hud/boss_bar/phase_pips.gd`) | `pip_size`, `pip_gap`, `pip_drop`, `pip_spent_color` |
 | Colores de las fichas de armas, evoluciones y tomos | HUD.tscn > LoadoutDock/BuildStrip | `weapon_color`, `evolved_weapon_color`, `tome_color` |
 | Contorno, sombra y glifo de cada ficha (su color es el de su tipo o rareza) | `scenes/ui/hud/LoadoutTile.tscn` > raíz | `border_width`, `corner_radius`, `shadow_offset`, `show_placeholder_art`, `glyph_font_size` |
 | Tarjeta de botín | `scenes/ui/hud/LootToast.tscn` > raíz | `hold_time`, `fade_time`, `background_color` |
@@ -598,7 +598,7 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Co-op: franja de la partida sobre la costura (alto, color, letra, línea de XP) | HUD.tscn > SeamStrip | alto: `offset_top`/`offset_bottom` (mitad arriba, mitad abajo de la costura); `band_color`, `label_font_size`, `xp_height`, `enter_time`; márgenes y espacio entre partes en SeamStrip/Row (Layout, `separation`) |
 | Co-op: tarjeta de aviso en la franja (presagio de un jefe, portal de regreso) | HUD.tscn > SeamStrip | `notice_format`, `notice_color`, `notice_text_color`, `notice_fade_time` |
 | Co-op: ancho de la casilla de la racha en la franja | HUD.tscn > SeamStrip/Row/Right/StreakSlot | `custom_minimum_size` |
-| Co-op: cómo se ven en la franja el cartel, la lista de eventos, la racha, el clima y la barra del jefe | HUD.tscn > AnnounceLabel, EventBurst, StreakLabel, WeatherBadge, BossBar (grupo «Co-op (franja)» de cada uno) | `compact_*` (tamaño de letra, contorno, golpe); en la barra del jefe `compact_size`, `compact_border_width`, `compact_name_font_size`, `compact_pip_size`…; en el clima `compact_separator` |
+| Co-op: cómo se ven en la franja el cartel, la lista de eventos, la racha, el clima y la barra del jefe | HUD.tscn > AnnounceLabel, EventBurst, StreakLabel, WeatherBadge, BossBar (grupo «Co-op (franja)» de cada uno) | `compact_*` (tamaño de letra, contorno, golpe); en la barra del jefe `compact_size`, `compact_border_width`, `compact_name_font_size`… (los rombos, `compact_pip_size` y `compact_pip_gap`, en BossBar/PhasePips); en el clima `compact_separator` |
 | Color de los chips de clima bajo el reloj (uno por clima activo, apilados) | HUD.tscn > RunInfo/TimerLabel/WeatherBadge | `group_colors`, `text_format`, `stack_gap` (el nombre sale de `display_name` en `weather_catalog.gd`) |
 | Insignia de FPS | HUD.tscn > FpsBadge | `text_format`, `background_color`, `refresh_seconds` |
 | Minimapa: que gire con la cámara o deje el norte arriba; colores y grosor del aro, sombra | `scenes/ui/maps/Minimap.tscn` > raíz | `rotate_with_view`, `ring_color`, `band_color`, `outline_width`, `inner_outline_width`, `shadow_color`, `shadow_offset`, `north_inset` (la chapa «N» es el nodo North) |
@@ -699,6 +699,8 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Qué quieres cambiar | Dónde | Qué propiedad |
 | --- | --- | --- |
 | Animación del reparto y de la carta elegida | `scenes/ui/UpgradeCardUI.tscn` > Motion | `reveal_delay`, `deal_time`, `deal_stagger`, `pick_scale` |
+| Tiempo en que las cartas (de nivel y de altar) y la pantalla de fin ignoran botones al aparecer, y la indicación de botón atenuada mientras tanto | `scenes/ui/UpgradeCardUI.tscn` > PickGate y `scenes/ui/RunEndScreen.tscn` > PickGate (o el valor por defecto en `scripts/ui/game/pick_gate.gd`) | `input_grace_seconds` (0.4), `hint_waiting_alpha`, `hint_ready_fade_time` |
+| Teclas y botones que eligen carta y en la pantalla de fin (hoy E, Enter y Triángulo/Y; Espacio y Cruz no, porque saltan) | Proyecto > Configuración del proyecto > Mapa de entrada (`project.godot`) | acción `ui_pick`; la indicación de botón sigue su primer evento de teclado y de mando |
 | Texto del título «Nivel N — elige» | `UpgradeCardUI.tscn` > raíz; aspecto en Center/VBox/LevelLabel | `level_title_template`; Theme Overrides |
 | Letra, tamaño y color de los textos de una carta | `scenes/ui/upgrade_card_ui/UpgradeCard.tscn` > CardBox/RarityLabel, TitleLabel, DescLabel, WeapLabel | Theme Overrides |
 | Brillo de las legendarias, cinta de rareza, crecer al pasar el cursor | `UpgradeCard.tscn` > raíz | `shine_color`, `ribbon_text_color`, `hover_grow` |

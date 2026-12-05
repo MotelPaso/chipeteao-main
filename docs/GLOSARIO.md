@@ -461,6 +461,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | `Explored %d%%` | `Explorado %d%%` |
 | `N` (north, la chapa del minimapa) | `N` |
 | `Close` (indicación del botón que cierra el mapa de Tab) | Cerrar |
+| `Pick` (indicación del botón que elige bajo las cartas de mejora y en la pantalla de fin; su ícono es el de la acción `ui_pick`: E en teclado, Triángulo/Y en el control) | Elegir |
 | `Attack speed` en las celdas chicas del mapa de Tab (co-op) | Vel. de ataque |
 | `J%d K.O.` | `J%d K.O.` |
 | `%d/%d` (vida) | `%d/%d` |

@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/game/run_end_screen.gd" id="1_runend"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
+[ext_resource type="Script" path="res://scripts/ui/game/pick_gate.gd" id="2_pickgate"]
 
 [sub_resource type="FontVariation" id="FontVariation_title"]
 base_font = ExtResource("font_display")
@@ -136,3 +137,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 46)
 theme_override_font_sizes/font_size = 20
 text = "Salir"
+
+[node name="PickGate" type="Node" parent="."]
+script = ExtResource("2_pickgate")

@@ -12,7 +12,8 @@ extends Control
 ## toda UI en CanvasLayer (HUD 5, cartas, pausa 30) se dibuja encima.
 ## Las cámaras origen también entran a Juice.FEEL_CAMERA_GROUP: así la
 ## sacudida y el empujón de FOV llegan a la pantalla dividida, donde el
-## viewport raíz no tiene cámara activa.
+## viewport raíz no tiene cámara activa. view_anchors() le dice a Juice en qué
+## celda se ve cada cámara (la viñeta de daño de un raider va solo ahí).
 ## Entra al grupo "split_screen": la cinemática de un jefe la oculta para
 ## mostrar una sola vista a pantalla completa (mythos_cinematic.gd).
 
@@ -22,6 +23,8 @@ class CameraPair:
 	extends RefCounted
 	var follow: Camera3D = null
 	var source: Camera3D = null
+	## El contenedor de la vista en pantalla (su celda).
+	var view: Control = null
 
 	func is_live() -> bool:
 		return is_instance_valid(follow) and is_instance_valid(source)
@@ -96,6 +99,7 @@ static func build(players: Array) -> SplitScreen:
 		var pair := CameraPair.new()
 		pair.follow = follow
 		pair.source = source
+		pair.view = container
 		split._pairs.append(pair)
 	return split
 
@@ -109,6 +113,19 @@ func _process(_delta: float) -> void:
 		if not pair.is_live():
 			continue
 		pair.sync()
+
+
+## Rect de anclas (en espacio 0-1) de la vista que dibuja la cámara de
+## jugador `source`, o un Rect2 vacío si ninguna la copia. Juice lo usa para
+## dejar la viñeta de daño de un raider dentro de su vista.
+func view_anchors(source: Camera3D) -> Rect2:
+	for pair: CameraPair in _pairs:
+		if pair.source != source or not is_instance_valid(pair.view):
+			continue
+		var view := pair.view
+		return Rect2(view.anchor_left, view.anchor_top,
+				view.anchor_right - view.anchor_left, view.anchor_bottom - view.anchor_top)
+	return Rect2()
 
 
 ## Rect de anclas (en espacio 0-1) de la celda `index` de `count`. Pública:

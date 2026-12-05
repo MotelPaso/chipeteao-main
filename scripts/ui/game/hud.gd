@@ -248,14 +248,18 @@ func _bind_party() -> void:
 		return int(a.get("player_index")) < int(b.get("player_index")))
 	for node: Node in players:
 		var health := Health.find_in(node)
-		if health == null or _health != null or int(node.get("player_index")) != 0:
+		if health == null:
 			continue
+		if Coop.is_coop():
+			# En co-op cada golpe sacude y tiñe solo la vista de su raider.
+			health.damaged.connect(_on_health_damaged.bind(node))
+			continue
+		if _health != null or int(node.get("player_index")) != 0:
+			continue
+		# En solitario la viñeta y la sacudida cubren toda la ventana.
 		_health = health
-		# La viñeta y la sacudida de Juice cubren toda la ventana: solo el
-		# daño al jugador 1, igual en solitario y en co-op.
-		_health.damaged.connect(_on_health_damaged)
-		if not Coop.is_coop():
-			_bind_main_player(node, health)
+		_health.damaged.connect(_on_health_damaged.bind(node))
+		_bind_main_player(node, health)
 	if Coop.is_coop():
 		_coop_hud.build(players)
 	_view_widgets.build(players.size(), _coop_hud.seam_inset_for)
@@ -274,8 +278,8 @@ func _bind_main_player(node: Node, health: Health) -> void:
 
 # --- vida ---------------------------------------------------------------------
 
-func _on_health_damaged(_amount: float, _current: float) -> void:
-	Juice.player_hurt()
+func _on_health_damaged(_amount: float, _current: float, player: Node) -> void:
+	Juice.player_hurt(player)
 
 
 # --- XP, nivel, bajas, puntos y dificultad ------------------------------------

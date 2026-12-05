@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://c20282trxwai5" path="res://scripts/ui/game/boss_arrow.gd" id="2_bossarrow"]
 [ext_resource type="Script" uid="uid://bj5xrekbsuexf" path="res://scripts/ui/game/hud/weather_badge.gd" id="3_weather"]
 [ext_resource type="Script" uid="uid://q8kpxd2afqro" path="res://scripts/ui/game/hud/boss_bar.gd" id="4_bossbar"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/boss_bar/phase_pips.gd" id="4_phasepips"]
 [ext_resource type="Script" uid="uid://xnpcg702rmmq" path="res://scripts/ui/game/hud/streak_popup.gd" id="5_streak"]
 [ext_resource type="Script" uid="uid://cqaevs3kv0x6p" path="res://scripts/ui/game/hud/announce_banner.gd" id="6_announce"]
 [ext_resource type="Script" uid="uid://ffegaivy5dg0" path="res://scripts/ui/game/hud/perf_probe.gd" id="7_probe"]
@@ -156,6 +157,9 @@ theme_override_font_sizes/font_size = 27
 text = "Rey Pútrido"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="PhasePips" type="Node" parent="BossBar"]
+script = ExtResource("4_phasepips")
 
 [node name="StreakLabel" type="Label" parent="." unique_id=1883266101]
 unique_name_in_owner = true

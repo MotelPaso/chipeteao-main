@@ -9,20 +9,10 @@ extends Node
 ## Se carga desde scenes/systems/Juice.tscn: sus ajustes se editan en el
 ## Inspector de esa escena (o aquí, en los valores por defecto).
 
-## Shader de la viñeta de daño. Su color se cambia en vignette_color (grupo
-## «Viñeta de daño»), que _build_vignette pasa al uniform `tint`; el vec3 de
-## abajo solo es su respaldo.
-const VIGNETTE_SHADER: String = """
-shader_type canvas_item;
-
-uniform float intensity : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 tint = vec3(0.82, 0.06, 0.05);
-
-void fragment() {
-	float edge = smoothstep(0.3, 0.75, length(UV - vec2(0.5)));
-	COLOR = vec4(tint, edge * intensity);
-}
-"""
+## Ayudantes de Juice, precargados (un autoload no depende de la caché de
+## clases): la sacudida por trauma y los paneles de la viñeta de daño.
+const CameraShake := preload("res://scripts/systems/autoloads/juice/camera_shake.gd")
+const DamageVignette := preload("res://scripts/systems/autoloads/juice/damage_vignette.gd")
 
 @export_group("Sacudida de cámara")
 ## Desplazamiento máximo de la cámara, en metros, con trauma completo.
@@ -149,14 +139,7 @@ class FovKick:
 
 
 # --- Estado de la sacudida ---
-var _trauma: float = 0.0
-var _trauma_decay: float = 0.0
-var _shake_time: float = 0.0
-## Cámaras desplazadas ahora, con el desplazamiento h/v en que reposaba cada una.
-var _shake_cameras: Array[Camera3D] = []
-var _shake_rest: Dictionary[int, Vector2] = {}
-var _noise_x: FastNoiseLite = FastNoiseLite.new()
-var _noise_y: FastNoiseLite = FastNoiseLite.new()
+var _shake := CameraShake.new()
 ## Caché por frame de proceso de _feel_cameras() (la sacudida pregunta en
 ## cada tick).
 var _feel_cameras_cache: Array[Camera3D] = []
@@ -172,8 +155,7 @@ var _flashes: Dictionary[int, FlashState] = {}
 var _expired_flash_keys: Array[int] = []
 
 # --- Estado de la viñeta ---
-var _vignette_material: ShaderMaterial
-var _vignette_tween: Tween
+var _vignette: DamageVignette = null
 
 # --- Estado del empujón de FOV (una entrada por cámara empujada) ---
 var _fov_kicks: Dictionary[int, FovKick] = {}
@@ -200,10 +182,6 @@ func _ready() -> void:
 	# Las restauraciones (time_scale, sacudida, viñeta) deben seguir corriendo
 	# mientras la UI de cartas o la pantalla final pausan el árbol.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_noise_x.seed = 1337
-	_noise_y.seed = 7331
-	_noise_x.frequency = 3.0
-	_noise_y.frequency = 3.0
 	# Sin sombreado: el destello se ve solo con su albedo (flash_color), sin
 	# luces ni emisión.
 	_flash_material = StandardMaterial3D.new()
@@ -232,85 +210,18 @@ func _process(delta: float) -> void:
 
 # --- Sacudida de cámara -----------------------------------------------------
 
-## Suma `strength` de trauma, que se disipa del todo en unos `duration`
-## segundos. trauma_cap < 1 limita cuánto puede acumular ESTE tipo de
-## sacudida (fuentes repetitivas); sacudidas mayores sin techo igual pasan.
+## Suma `strength` de trauma a TODAS las vistas, que se disipa del todo en
+## unos `duration` segundos. trauma_cap < 1 limita cuánto puede acumular ESTE
+## tipo de sacudida (fuentes repetitivas); sacudidas mayores sin techo igual
+## pasan.
 func shake(strength: float, duration: float = 0.3, trauma_cap: float = 1.0) -> void:
-	if strength <= 0.0 or duration <= 0.0:
-		return
-	if _trauma >= trauma_cap:
-		return
-	# La disipación se lleva como "tiempo que falta para vaciarse", no como
-	# una tasa máxima pegajosa: si no, una sacudida rápida (la muerte de un
-	# jefe) recortaría todas las siguientes a su tasa.
-	var time_left := _trauma / _trauma_decay if _trauma_decay > 0.0 else 0.0
-	_trauma = minf(_trauma + strength, clampf(trauma_cap, 0.0, 1.0))
-	_trauma_decay = _trauma / maxf(time_left, duration)
+	_shake.add(strength, duration, trauma_cap)
 
 
 func _tick_shake(delta: float) -> void:
-	if _trauma <= 0.0:
+	if _shake.is_idle():
 		return
-	_shake_time += delta * shake_noise_speed
-	_sync_shake_cameras(_feel_cameras())
-	# h/v_offset sobreviven al nodo CameraRig del Player (un SpringArm3D que
-	# reescribe el transform del hijo cada frame) y nunca rotan el rig.
-	var amount := pow(_trauma, 1.5) * shake_max_offset
-	var offset_h := _noise_x.get_noise_1d(_shake_time) * amount
-	var offset_v := _noise_y.get_noise_1d(_shake_time) * amount
-	for camera: Camera3D in _shake_cameras:
-		if not is_instance_valid(camera):
-			continue
-		var rest: Vector2 = _shake_rest.get(camera.get_instance_id(), Vector2.ZERO)
-		camera.h_offset = rest.x + offset_h
-		camera.v_offset = rest.y + offset_v
-	_trauma = maxf(_trauma - _trauma_decay * delta, 0.0)
-	if _trauma == 0.0:
-		_trauma_decay = 0.0
-		_release_shake_cameras()
-
-
-## Empieza a mover las cámaras que se acaban de sumar y devuelve las que
-## salieron (una vista que se cierra a mitad de sacudida no debe quedar
-## desplazada).
-func _sync_shake_cameras(cameras: Array[Camera3D]) -> void:
-	for i in range(_shake_cameras.size() - 1, -1, -1):
-		var tracked := _shake_cameras[i]
-		if cameras.has(tracked) and is_instance_valid(tracked):
-			continue
-		_rest_camera(tracked)
-		_shake_cameras.remove_at(i)
-	for camera: Camera3D in cameras:
-		if _shake_cameras.has(camera):
-			continue
-		_shake_cameras.append(camera)
-		_shake_rest[camera.get_instance_id()] = Vector2(camera.h_offset, camera.v_offset)
-
-
-func _release_shake_cameras() -> void:
-	for camera: Camera3D in _shake_cameras:
-		_rest_camera(camera)
-	_shake_cameras.clear()
-	_shake_rest.clear()
-
-
-func _rest_camera(camera: Camera3D) -> void:
-	if camera == null:
-		return
-	if not is_instance_valid(camera):
-		# Una cámara liberada a mitad de sacudida se lleva su id (preguntarle
-		# algo a un objeto liberado es un error), así que su entrada se busca
-		# resolviendo los ids. El registro TIENE que irse: esto es un autoload,
-		# y cada cambio de etapa o salida de co-op retira una cámara por vista.
-		for key: int in _shake_rest.keys():
-			if not is_instance_id_valid(key):
-				_shake_rest.erase(key)
-		return
-	var key := camera.get_instance_id()
-	var rest: Vector2 = _shake_rest.get(key, Vector2.ZERO)
-	camera.h_offset = rest.x
-	camera.v_offset = rest.y
-	_shake_rest.erase(key)
+	_shake.tick(delta, _feel_cameras(), shake_max_offset, shake_noise_speed)
 
 
 # --- Hit-stop -----------------------------------------------------------------
@@ -439,9 +350,15 @@ func crit_punch() -> void:
 	hit_stop(crit_stop_scale, crit_stop_duration)
 
 
-func player_hurt() -> void:
-	shake(hurt_shake_strength, hurt_shake_duration, hurt_shake_cap)
-	_pulse_vignette()
+## Golpe recibido por un raider. En co-op pasa el raider golpeado: la
+## sacudida y la viñeta quedan dentro de SU vista. En solitario (o sin
+## raider) cubren toda la ventana.
+func player_hurt(player: Node = null) -> void:
+	var camera := _hurt_camera(player)
+	_shake.add(hurt_shake_strength, hurt_shake_duration, hurt_shake_cap, camera)
+	if _vignette != null:
+		_vignette.pulse(_view_anchors(camera), vignette_strength, vignette_hold_time,
+				vignette_fade_time)
 	Sfx.play(&"player_hurt")
 
 
@@ -529,36 +446,32 @@ func _kill_fov_tween(kick: FovKick) -> void:
 # --- Viñeta de daño -------------------------------------------------------------
 
 func _build_vignette() -> void:
-	var layer := CanvasLayer.new()
-	# Sobre la escena 3D y bajo el HUD (el orden está en UiLayers).
-	layer.layer = UiLayers.JUICE_VIGNETTE
-	add_child(layer)
-	var shader := Shader.new()
-	shader.code = VIGNETTE_SHADER
-	_vignette_material = ShaderMaterial.new()
-	_vignette_material.shader = shader
-	# Como vec3 y sin conversión de color: el shader recibe los mismos números
-	# que muestra el Inspector.
-	_vignette_material.set_shader_parameter("tint",
-			Vector3(vignette_color.r, vignette_color.g, vignette_color.b))
-	_vignette_material.set_shader_parameter("intensity", 0.0)
-	var rect := ColorRect.new()
-	rect.material = _vignette_material
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(rect)
+	_vignette = DamageVignette.new()
+	_vignette.name = "DamageVignette"
+	_vignette.setup(vignette_color)
+	add_child(_vignette)
 
 
-func _pulse_vignette() -> void:
-	if _vignette_material == null:
-		return
-	if _vignette_tween != null and _vignette_tween.is_valid():
-		_vignette_tween.kill()
-	_vignette_material.set_shader_parameter("intensity", vignette_strength)
-	_vignette_tween = create_tween()
-	_vignette_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_vignette_tween.tween_property(_vignette_material, "shader_parameter/intensity",
-			0.0, vignette_fade_time).set_delay(vignette_hold_time)
+## La cámara propia del raider golpeado, solo en co-op: en solitario el golpe
+## sacude la vista entera, como cualquier otra sacudida.
+func _hurt_camera(player: Node) -> Camera3D:
+	if player == null or not Coop.is_coop() or not player.has_method(&"view_camera"):
+		return null
+	return player.call(&"view_camera") as Camera3D
+
+
+## Zona de la ventana (en anclas) donde se ve `camera`: la celda de su vista
+## en la pantalla dividida, o la ventana entera si no hay división a la vista
+## (solitario, o una cinemática de jefe que la oculta).
+func _view_anchors(camera: Camera3D) -> Rect2:
+	if camera == null:
+		return DamageVignette.FULL_WINDOW
+	# Por nombre: SplitScreen.view_anchors (split_screen.gd).
+	var split := get_tree().get_first_node_in_group(&"split_screen") as Control
+	if split == null or not split.is_visible_in_tree() or not split.has_method(&"view_anchors"):
+		return DamageVignette.FULL_WINDOW
+	var anchors: Rect2 = split.call(&"view_anchors", camera)
+	return anchors if anchors.has_area() else DamageVignette.FULL_WINDOW
 
 
 # --- Pulso de subida de nivel ---------------------------------------------------

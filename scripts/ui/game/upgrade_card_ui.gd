@@ -17,7 +17,8 @@ extends CanvasLayer
 ## tiempo, así que ni la pausa ni el hit-stop lo frenan. Cada reparto enfoca la
 ## primera carta y enlaza las vecinas izquierda/derecha: con el árbol pausado y
 ## Esc bloqueado, un selector que no se puede contestar con control o teclado
-## congela la partida.
+## congela la partida. Se elige con ui_pick, no con ui_accept, y cada reparto
+## ignora la entrada un momento (hijo PickGate).
 
 ## Tipos de pedido en la cola (ver _open_request).
 const KIND_BONUS := "bonus"
@@ -46,6 +47,8 @@ const KIND_CHOICE := "choice"
 ## Tiempos y escalas del reparto y de la elección (nodo Motion de esta escena).
 @onready var _motion: UpgradePickMotion = $Motion
 @onready var _level_label: Label = %LevelLabel
+## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
+@onready var _pick_gate: PickGate = $PickGate
 @onready var _cards: Array[UpgradeCard] = [%Card1 as UpgradeCard, %Card2 as UpgradeCard,
 		%Card3 as UpgradeCard]
 
@@ -80,7 +83,9 @@ func _ready() -> void:
 	RunState.leveled_up.connect(_on_leveled_up)
 	_level_label.add_theme_font_override("font", UiTheme.spaced_font(title_letter_spacing))
 	# Indicación de botón bajo las cartas; sigue al último dispositivo usado.
-	_level_label.get_parent().add_child(InputHints.build([["ui_accept", accept_hint_text]]))
+	var hints := InputHints.build([[PickGate.PICK_ACTION, accept_hint_text]])
+	_level_label.get_parent().add_child(hints)
+	_pick_gate.hint = hints
 	for i in _cards.size():
 		_cards[i].pressed.connect(_on_card_pressed.bind(i))
 
@@ -236,11 +241,12 @@ func _reveal() -> void:
 ## encadenadas) y enfoca la primera carta.
 func _deal(quick: bool) -> void:
 	_motion.deal(_dim, _level_label, _cards, quick)
+	_pick_gate.open()
 	_focus_first_card()
 
 
 ## Acceso con teclado y control: sin un foco explícito nada aquí responde a
-## ui_left/ui_right/ui_accept, y con el árbol pausado y Esc bloqueado por el
+## ui_left/ui_right ni a ui_pick (PickGate aprieta la carta con foco), y con el árbol pausado y Esc bloqueado por el
 ## contrato "ui_blocking", quien juega solo con control queda atascado. El foco
 ## se vuelve a tomar en cada reparto (una elección encadenada cambia la oferta
 ## bajo el cursor).
