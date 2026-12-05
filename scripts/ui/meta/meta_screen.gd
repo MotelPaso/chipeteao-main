@@ -89,7 +89,10 @@ func _ready() -> void:
 	# filas ya vienen con ella y no se escalonan además.
 	if not MenuNav.arrive(_content, _slides_in()):
 		play_entrance()
-	_back_button.grab_focus()
+	# El foco empieza en el primer botón de fila (Reclamar, Comprar): es lo
+	# que se viene a hacer aquí. Sin botones de fila, en Volver.
+	var row_buttons := _row_buttons()
+	(row_buttons[0] if not row_buttons.is_empty() else _back_button).grab_focus()
 
 
 func _exit_tree() -> void:

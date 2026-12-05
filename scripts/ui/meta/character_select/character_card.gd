@@ -32,14 +32,17 @@ enum Face { UNLOCKED, LOCKED, CONFIRM }
 const POSE_TWEEN_KEY := &"ui_pose_tween"
 
 @export_group("Bordes")
-## Borde de la carta sin elegir (la elegida usa el tinte del raider).
+## Borde de la carta sin elegir.
 @export var idle_border_color: Color = UiTheme.BORDER_DIM
+## Borde de la carta elegida: el crema del estado seleccionado de UiTheme
+## (el amarillo queda solo para el anillo de foco).
+@export var selected_border_color: Color = UiTheme.SELECTED_BORDER
 ## Borde de la carta bloqueada.
 @export var locked_border_color: Color = UiTheme.BORDER_LOCKED
 ## Borde de la cara de confirmación.
 @export var confirm_border_color: Color = UiTheme.SHARD_BLUE
 ## Grosor del borde (píxeles) de la carta elegida y de la confirmación.
-@export var selected_border_width: int = 3
+@export var selected_border_width: int = 4
 ## Grosor del borde (píxeles) de las demás cartas.
 @export var idle_border_width: int = 2
 
@@ -123,8 +126,9 @@ func _ready() -> void:
 
 
 ## Pinta la carta con la fila `row` del catálogo en la cara `face`. `selected`
-## le da el borde del tinte; `owner_slots` son los slots de co-op (desde 0)
-## que la eligieron, y se escriben en la esquina del retrato.
+## le da el borde de elegida (selected_border_color); `owner_slots` son los
+## slots de co-op (desde 0) que la eligieron, y se escriben en la esquina del
+## retrato.
 func show_character(row: Dictionary, face: Face, selected: bool,
 		owner_slots: Array[int] = []) -> void:
 	character_id = String(row.id)
@@ -199,6 +203,10 @@ func play_entrance(delay: float) -> void:
 			.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "scale", Vector2.ONE, entrance_time).set_delay(delay) \
 			.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+	# Si la carta ya tiene el foco, el anillo llega encendido: la entrada mata
+	# el tween de pose que lo estaba encendiendo.
+	tween.tween_property(_focus_ring, "modulate:a", 1.0 if is_lit() else 0.0,
+			entrance_time).set_delay(delay)
 	set_meta(POSE_TWEEN_KEY, tween)
 
 
@@ -259,7 +267,7 @@ func _fill_unlocked(row: Dictionary, tint: Color, owner_slots: Array[int]) -> vo
 		owners.append(UiTheme.PLAYER_TAG % (slot + 1))
 	_owners.text = owners_separator.join(owners)
 	_owners.visible = not owners.is_empty()
-	_style(tint if _selected else idle_border_color,
+	_style(selected_border_color if _selected else idle_border_color,
 			selected_border_width if _selected else idle_border_width, _selected)
 
 

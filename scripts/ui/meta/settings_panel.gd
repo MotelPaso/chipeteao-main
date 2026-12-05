@@ -261,8 +261,8 @@ func _apply_ranges() -> void:
 
 
 ## Sistema de diseño UiTheme: panel compartido, sliders con canal lleno y
-## agarrador redondo turquesa, interruptores de píldora y botón Volver
-## turquesa. El título, las etiquetas y los encabezados de sección (SONIDO /
+## agarrador redondo, interruptores de píldora, botones de calidad con estado
+## seleccionado y botón Volver. El título, las etiquetas y los encabezados de sección (SONIDO /
 ## CONTROLES / PANTALLA) tienen su aspecto en la escena.
 func _apply_styles() -> void:
 	_apply_ranges()
@@ -288,12 +288,13 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber", grabber)
 		slider.add_theme_icon_override("grabber_highlight", grabber_hi)
 		slider.add_theme_icon_override("grabber_disabled", grabber)
+		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
+		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
+		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Calidad: el preset elegido usa el estado seleccionado de UiTheme (tinta y
+	# borde crema), distinto del anillo amarillo del foco.
 	for button: Button in _quality_buttons:
-		UiTheme.style_button(button, UiTheme.ACCENT)
-		var chosen := button.get_theme_stylebox("pressed").duplicate() as StyleBoxFlat
-		chosen.border_color = UiTheme.ACCENT
-		button.add_theme_stylebox_override("hover_pressed", chosen)
-		button.add_theme_color_override("font_hover_pressed_color", UiTheme.TEXT_BRIGHT)
+		UiTheme.style_choice(button)
 	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
