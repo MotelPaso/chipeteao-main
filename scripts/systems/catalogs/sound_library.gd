@@ -260,4 +260,60 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"dawn_riser": {
 		"stream": preload("res://assets/audio/sfx/dawn_riser.wav"), "volume_db": -4.0,
 	},
+	&"corona_charge": {
+		"stream": preload("res://assets/audio/sfx/corona_charge.wav"), "volume_db": -5.0,
+		"rate_limit": 2,
+	},
+	&"corona_ring": {
+		"stream": preload("res://assets/audio/sfx/corona_ring.wav"), "volume_db": -7.0,
+		"rate_limit": 3, "jitter": true,
+	},
+	&"curtain_lay": {
+		"stream": preload("res://assets/audio/sfx/curtain_lay.wav"), "volume_db": -6.0,
+		"rate_limit": 2,
+	},
+	&"curtain_go": {
+		"stream": preload("res://assets/audio/sfx/curtain_go.wav"), "volume_db": -5.0,
+		"rate_limit": 2,
+	},
+	&"spiral_pulse": {
+		"stream": preload("res://assets/audio/sfx/spiral_pulse.wav"), "volume_db": -11.0,
+		"rate_limit": 3, "jitter": true,
+	},
+	&"dart_volley": {
+		"stream": preload("res://assets/audio/sfx/dart_volley.wav"), "volume_db": -9.0,
+		"rate_limit": 3, "jitter": true,
+	},
+	&"sunbeam_charge": {
+		"stream": preload("res://assets/audio/sfx/sunbeam_charge.wav"), "volume_db": -5.0,
+		"rate_limit": 2,
+	},
+	&"sunbeam_fire": {
+		"stream": preload("res://assets/audio/sfx/sunbeam_fire.wav"), "volume_db": -6.0,
+		"rate_limit": 2,
+	},
+	&"judgement_warn": {
+		"stream": preload("res://assets/audio/sfx/judgement_warn.wav"), "volume_db": -6.0,
+		"rate_limit": 2,
+	},
+	&"judgement_burst": {
+		"stream": preload("res://assets/audio/sfx/judgement_burst.wav"), "volume_db": -2.0,
+		"rate_limit": 2,
+	},
+	&"sun_feather": {
+		"stream": preload("res://assets/audio/sfx/sun_feather.wav"), "volume_db": -7.0,
+		"rate_limit": 8,
+	},
+	&"sun_seal": {
+		"stream": preload("res://assets/audio/sfx/sun_seal.wav"), "volume_db": -5.0,
+	},
+	&"solar_strike": {
+		"stream": preload("res://assets/audio/sfx/solar_strike.wav"), "volume_db": -2.0,
+	},
+	&"rite_charge": {
+		"stream": preload("res://assets/audio/sfx/rite_charge.wav"), "volume_db": -4.0,
+	},
+	&"rite_break": {
+		"stream": preload("res://assets/audio/sfx/rite_break.wav"), "volume_db": -3.0,
+	},
 }

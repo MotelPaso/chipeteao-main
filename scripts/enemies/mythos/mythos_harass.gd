@@ -30,7 +30,7 @@ extends MythosMove
 ## Tope de ese adelanto, en metros, para un raider a velocidad base.
 @export var max_lead: float = 4.5
 ## Sonido de cada abanico (fila de Sfx.SOUND_LIBRARY).
-@export var launch_sfx: StringName = &"fire_feathers"
+@export var launch_sfx: StringName = &"dart_volley"
 
 var _left: float = 0.0
 

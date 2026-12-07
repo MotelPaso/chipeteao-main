@@ -37,8 +37,8 @@ enum Step { WARN, REST }
 ## Aviso en el HUD al empezar.
 @export var announce_text: String = "¡Juicio solar! Sal de las casillas encendidas"
 ## Sonido de cada aviso y de cada estallido (filas de Sfx.SOUND_LIBRARY).
-@export var warn_sfx: StringName = &"zone_ignite"
-@export var burst_sfx: StringName = &"dive_impact"
+@export var warn_sfx: StringName = &"judgement_warn"
+@export var burst_sfx: StringName = &"judgement_burst"
 
 var _step: Step = Step.WARN
 var _timer: float = 0.0

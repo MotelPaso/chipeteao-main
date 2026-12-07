@@ -41,9 +41,9 @@ enum Step { APPROACH, LAY, REST }
 ## Segundos quieto después de la última cortina.
 @export var recover: float = 0.5
 ## Sonido al empezar a tender cada cortina (fila de Sfx.SOUND_LIBRARY).
-@export var lay_sfx: StringName = &"strafe_pass"
+@export var lay_sfx: StringName = &"curtain_lay"
 ## Sonido cuando la cortina arranca (fila de Sfx.SOUND_LIBRARY).
-@export var go_sfx: StringName = &"fire_wave"
+@export var go_sfx: StringName = &"curtain_go"
 
 var _step: Step = Step.APPROACH
 var _target: Node3D = null

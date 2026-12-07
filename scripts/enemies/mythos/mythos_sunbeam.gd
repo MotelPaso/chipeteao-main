@@ -51,9 +51,9 @@ const WORLD_MASK: int = 1
 ## Cuánto se enciende la bola de luz de su pecho mientras dispara (0-1; alto encandila).
 @export_range(0.0, 1.0) var nova_charge: float = 0.4
 ## Sonido del aviso (fila de Sfx.SOUND_LIBRARY).
-@export var charge_sfx: StringName = &"breath_inhale"
+@export var charge_sfx: StringName = &"sunbeam_charge"
 ## Sonido al disparar y al volver (fila de Sfx.SOUND_LIBRARY).
-@export var fire_sfx: StringName = &"phoenix_breath"
+@export var fire_sfx: StringName = &"sunbeam_fire"
 
 var _step: Step = Step.WARN
 var _timer: float = 0.0

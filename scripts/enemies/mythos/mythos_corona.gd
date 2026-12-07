@@ -44,9 +44,9 @@ enum Step { CHARGE, RINGS, REST }
 ## Segundos quieto después del último anillo.
 @export var recover: float = 0.7
 ## Sonido de la carga (fila de Sfx.SOUND_LIBRARY).
-@export var charge_sfx: StringName = &"dawn_riser"
+@export var charge_sfx: StringName = &"corona_charge"
 ## Sonido de cada anillo (fila de Sfx.SOUND_LIBRARY).
-@export var ring_sfx: StringName = &"ring_blast"
+@export var ring_sfx: StringName = &"corona_ring"
 
 var _step: Step = Step.CHARGE
 var _timer: float = 0.0

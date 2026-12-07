@@ -40,7 +40,7 @@ extends MythosMove
 ## Segundos quieto después del último orbe.
 @export var recover: float = 0.8
 ## Sonido de la espiral, cada tanto (fila de Sfx.SOUND_LIBRARY).
-@export var launch_sfx: StringName = &"fire_feathers"
+@export var launch_sfx: StringName = &"spiral_pulse"
 ## Cada cuántos pasos suena.
 @export var sfx_every: int = 6
 
