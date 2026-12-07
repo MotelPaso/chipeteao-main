@@ -17,9 +17,11 @@ const STONE_PATH := "res://assets/materials/temple_stone.tres"
 const JUNGLE_PATH := "res://assets/materials/temple_jungle.tres"
 
 ## Papeles de una cara (LowPolyMesh.role): lo de siempre, oro que se pone al
-## rojo y canal por donde corre la lava.
+## rojo, acequia (un canal ancho: agua en la arena verde, lava en el infierno)
+## y canal fino por donde corre la lava (juntas, surcos).
 const ROLE_PLAIN: float = 1.0
 const ROLE_GOLD: float = 0.5
+const ROLE_CANAL: float = 0.15
 const ROLE_CHANNEL: float = 0.0
 
 

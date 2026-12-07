@@ -3,7 +3,8 @@ extends Node3D
 ## Las LIANAS de la selva del Templo del sol: tallos finos que cuelgan en
 ## arcos entre las copas de los árboles que rodean la plaza (si son varios por
 ## arco, se enroscan entre sí) y lianas sueltas que caen de las copas y de los
-## arcos con un manojo de hojas en la punta. Las anclas (`anchors`) son puntos
+## arcos con un manojo de hojas en la punta; algunas llevan una sarta de
+## flores chicas (rosadas: no brillan en el infierno). Las anclas (`anchors`) son puntos
 ## de las copas en el espacio de este nodo; sin anclas el nodo arma su propio
 ## anillo, así se ve aunque esté solo. Todo sale de `shape_seed`: la misma
 ## semilla da las mismas lianas.
@@ -81,12 +82,24 @@ const CURL_REACH: float = 1.4
 ## Hojas nuevas, más claras.
 @export var leaf_bright_color: Color = Color(0.4, 0.62, 0.2)
 
+@export_group("Flores")
+## Probabilidad (0-1) de que una liana lleve una sarta de flores.
+@export_range(0.0, 1.0) var bloom_chance: float = 0.45
+## Flores de cada sarta, como máximo.
+@export_range(1, 12) var blooms_per_string: int = 5
+## Radio de cada flor, en metros.
+@export var bloom_size: float = 0.18
+## Color de las flores (un rosado: con rojo > verde > azul y muy vivo, brillaría en el infierno).
+@export var bloom_color: Color = Color(0.86, 0.36, 0.62)
+
 var _rng := RandomNumberGenerator.new()
 var _terrain: Terrain = null
 var _view: MeshInstance3D = null
 var _faces: int = 0
 ## La línea de cada liana de arco, para colgar de ellas las sueltas.
 var _arc_paths: Array[PackedVector3Array] = []
+## La línea de cada liana suelta, para las flores.
+var _hang_paths: Array[PackedVector3Array] = []
 
 
 func _ready() -> void:
@@ -103,11 +116,13 @@ func rebuild() -> void:
 	_rng.seed = shape_seed
 	_terrain = JungleParts.terrain_of(self)
 	_arc_paths.clear()
+	_hang_paths.clear()
 	var points := anchors if not anchors.is_empty() else _ring_anchors()
 	var mesh := LowPolyMesh.new(shape_seed)
 	for pair: Vector2i in _pairs(points):
 		_build_arc(mesh, points[pair.x], points[pair.y])
 	_build_hanging(mesh, points)
+	_build_blooms(mesh)
 	_faces = mesh.face_count()
 	if mesh.is_empty():
 		return
@@ -222,6 +237,23 @@ func _build_hanging(mesh: LowPolyMesh, points: PackedVector3Array) -> void:
 			radii.append(thick * lerpf(1.0, 0.7, t))
 		JungleParts.tube(mesh, _rng, path, radii, SIDES, liana_color, moss_color, moss_chance)
 		_tuft(mesh, path[path.size() - 1])
+		_hang_paths.append(path)
+
+
+## Sartas de flores chicas a lo largo de algunas lianas. Usan su propio RNG:
+## agregarlas no cambia la forma de las lianas.
+func _build_blooms(mesh: LowPolyMesh) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape_seed + 1
+	for path: PackedVector3Array in _arc_paths + _hang_paths:
+		if rng.randf() >= bloom_chance:
+			continue
+		var start := rng.randi_range(1, maxi(path.size() - 3, 1))
+		for step in range(start, mini(start + blooms_per_string, path.size())):
+			var spot := path[step] + Vector3(rng.randf_range(-0.15, 0.15), -0.12,
+					rng.randf_range(-0.15, 0.15))
+			var tone := bloom_color.lightened(rng.randf() * 0.2)
+			mesh.blob(spot, Vector3(bloom_size, bloom_size * 0.7, bloom_size), tone, 4, 2, 0.2)
 
 
 ## El manojo de hojas de la punta de una liana suelta: un bulto chico y unas

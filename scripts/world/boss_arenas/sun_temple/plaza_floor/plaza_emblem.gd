@@ -4,8 +4,10 @@ extends RefCounted
 ## un anillo rojo fuego, uno de piedra clara, los rayos (oro y rojo
 ## alternados, de base ancha y en punta, cada uno en dos piedras) con piedra
 ## clara entre ellos y un anillo de afuera de piedras de oro y rojo
-## alternadas. Lo crea PlazaFloor con .new(); el radio, la cantidad de rayos y
-## los colores son exports de él, que esta clase lee del piso que recibe.
+## alternadas. Afuera del sol, hasta el bordillo de la acequia redonda, una
+## guarda de dientes de oro que apuntan hacia afuera, con piedra clara entre
+## ellos. Lo crea PlazaFloor con .new(); el radio, la cantidad de rayos y los
+## colores son exports de él, que esta clase lee del piso que recibe.
 
 ## Radios del mosaico en fracción de emblem_radius: el botón, el disco de oro,
 ## el anillo rojo, el anillo claro, la cintura de los rayos y el comienzo del
@@ -15,6 +17,10 @@ const RINGS: Array[float] = [0.05, 0.21, 0.33, 0.41, 0.66, 0.87]
 const RAY_BASE: float = 0.4
 ## Ancho de un rayo en su cintura, en fracción de su base.
 const RAY_WAIST: float = 0.45
+## Dientes de oro de la guarda de afuera del sol.
+const COLLAR_TEETH: int = 36
+## Guarda más angosta que esto, en metros, no se dibuja.
+const COLLAR_MIN_WIDTH: float = 0.25
 
 var _floor: PlazaFloor
 var _mesh: LowPolyMesh
@@ -29,7 +35,9 @@ func _init(plaza: PlazaFloor, mesh: LowPolyMesh, rng: RandomNumberGenerator) -> 
 	_rng = rng
 
 
-func build() -> void:
+## Arma el sol y, si `collar_to` (metros) deja lugar, la guarda de dientes
+## entre el borde del sol y ese radio.
+func build(collar_to: float = -1.0) -> void:
 	var f := _floor
 	var size := f.emblem_radius
 	_hub(size * RINGS[0])
@@ -39,6 +47,8 @@ func build() -> void:
 	_ring(Vector2(size * RINGS[2], size * RINGS[3]), 16, f.pale_color, f.pale_color.darkened(0.08))
 	_rays(size * RINGS[3], size * RINGS[4], size * RINGS[5])
 	_ring(Vector2(size * RINGS[5], size), 24, f.gold_color, f.ember_color)
+	if collar_to - size >= COLLAR_MIN_WIDTH:
+		_collar(size, collar_to)
 
 
 ## El botón del medio: un octógono de oro.
@@ -87,3 +97,20 @@ func _rays(start: float, waist: float, tip: float) -> void:
 				Vector2(middle, tip), Vector2(theta, tip)], pale, 0.0)
 		f.polar_stone(_mesh, [Vector2(middle, waist), Vector2(next - narrow, waist),
 				Vector2(next, tip), Vector2(middle, tip)], pale, 0.0)
+
+
+## La guarda: dientes de oro con la base en `from` y la punta en `to`, y
+## dientes de piedra clara al revés entre ellos.
+func _collar(from: float, to: float) -> void:
+	var f := _floor
+	var sector := TAU / float(COLLAR_TEETH)
+	for index in COLLAR_TEETH:
+		var theta := sector * float(index)
+		var gold := (f.gold_color if index % 2 == 0 else f.gold_color.darkened(0.08)).lerp(
+				f.joint_color, _rng.randf_range(0.0, 0.08))
+		var pale := f.pale_color.lerp(f.joint_color, _rng.randf_range(0.0, 0.12))
+		# Un triángulo: su última esquina va dos veces.
+		f.polar_stone(_mesh, [Vector2(theta, from), Vector2(theta + sector, from),
+				Vector2(theta + sector * 0.5, to), Vector2(theta + sector * 0.5, to)], gold, 0.0)
+		f.polar_stone(_mesh, [Vector2(theta + sector * 0.5, to), Vector2(theta + sector, from),
+				Vector2(theta + sector * 1.5, to), Vector2(theta + sector * 1.5, to)], pale, 0.0)

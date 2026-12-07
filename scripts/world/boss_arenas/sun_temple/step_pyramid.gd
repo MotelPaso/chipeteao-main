@@ -1,18 +1,23 @@
 class_name StepPyramid
 extends StaticBody3D
 ## La pirámide escalonada del Templo del sol en ruinas: cuerpos de piedra que
-## se achican hacia arriba, con la escalera en la cara que mira a la plaza
-## (+Z) entre dos balaustradas inclinadas, un friso de soles y plumas bajo la
-## cornisa de cada cuerpo, sillares que faltan, grietas, musgo y lianas.
-## Arriba, sobre un pedestal, el ídolo del fénix (PhoenixIdol): en su cabeza
-## se posa Mythos en la cinemática (idol_top()).
+## se achican hacia arriba, con contrafuertes en las esquinas y la escalera en
+## la cara que mira a la plaza (+Z) entre dos balaustradas inclinadas que
+## terminan al pie en cabezas de serpiente emplumada. Por el medio de la
+## escalera baja una acequia entre dos bordillos, desde una pila al pie del
+## pedestal hasta una pila cuadrada al pie (agua en la arena verde, lava en el
+## infierno). Friso de soles y plumas bajo la cornisa de cada cuerpo, sillares
+## que faltan, grietas, musgo, lianas y piedras caídas. Arriba, sobre un
+## pedestal, el ídolo del fénix (PhoenixIdol) con un sol de oro detrás: en su
+## cabeza se posa Mythos en la cinemática (idol_top()).
 ##
 ## El origen es el centro de la base, a ras de suelo. Todo se arma en _ready
 ## desde `shape_seed` (la misma semilla da la misma pirámide) en dos mallas:
 ## la piedra, que arde con el infierno de Mythos, y el brillo de los ojos del
 ## ídolo. Frena una caja por cuerpo (capa 1); la escalera, el ídolo y los
-## adornos no chocan. La escalera la arma PyramidStair y el desgaste,
-## PyramidWeathering (los dos en step_pyramid/, junto a este script).
+## adornos no chocan. Los cuerpos los arma pyramid_tier.gd, la escalera
+## PyramidStair (con lava_stair.gd y serpent_head.gd) y el desgaste
+## PyramidWeathering, todos en step_pyramid/, junto a este script.
 
 ## Las cuatro caras de un cuerpo: el frente (+Z, con la escalera), los dos costados y atrás.
 const FACES: Array[Vector3] = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]
@@ -36,6 +41,7 @@ const CORNER_MARGIN: float = 0.9
 const RELIEF_DEPTH: float = 0.2
 ## Probabilidad de que un sillar que falta aparezca caído abajo (0-1).
 const DROP_CHANCE: float = 0.6
+const PyramidTier := preload("res://scripts/world/boss_arenas/sun_temple/step_pyramid/pyramid_tier.gd")
 
 @export_group("Forma")
 ## Semilla de la forma: la misma semilla da la misma pirámide.
@@ -62,6 +68,23 @@ const DROP_CHANCE: float = 0.6
 @export var balustrade_width: float = 1.1
 ## Cuánto sube la balaustrada sobre los peldaños, en metros.
 @export var balustrade_height: float = 0.7
+## Largo de cada cabeza de serpiente al pie de las balaustradas, de la nuca al hocico, en metros.
+@export_range(1.5, 4.0, 0.1) var serpent_head_length: float = 3.0
+
+@export_group("Escalera de lava")
+## Ancho de la acequia que baja por el medio de la escalera, en metros.
+@export_range(0.4, 3.0, 0.05) var canal_width: float = 1.0
+## Ancho de cada bordillo de piedra junto a la acequia, en metros.
+@export_range(0.15, 1.0, 0.05) var curb_width: float = 0.35
+## Cuánto sube el bordillo sobre las puntas de los peldaños, en metros.
+@export_range(0.05, 1.0, 0.05) var curb_height: float = 0.3
+## Lado de la pila cuadrada al pie de la escalera, con el borde, en metros
+## (más grande se acerca a la plaza: con la pirámide en z -78 no pasar de 3).
+@export_range(1.5, 3.0, 0.1) var basin_size: float = 3.0
+## Alto del borde de la pila sobre el suelo, en metros.
+@export_range(0.15, 1.0, 0.05) var basin_rim_height: float = 0.35
+## Metros que la pila se mete bajo los primeros peldaños (los recorta).
+@export_range(0.0, 2.0, 0.05) var basin_setback: float = 0.9
 
 @export_group("Sillares y frisos")
 ## Alto buscado de cada hilada de sillares, en metros.
@@ -81,17 +104,25 @@ const DROP_CHANCE: float = 0.6
 
 @export_group("Desgaste")
 ## Probabilidad de que falte un sillar (0-1): queda el hueco oscuro y el bloque cae abajo.
-@export_range(0.0, 1.0) var missing_block_chance: float = 0.06
+@export_range(0.0, 1.0) var missing_block_chance: float = 0.08
 ## Probabilidad de que un sillar o una piedra de peldaño tenga musgo (0-1).
-@export_range(0.0, 1.0) var mossy_block_chance: float = 0.14
+@export_range(0.0, 1.0) var mossy_block_chance: float = 0.18
 ## Grietas en las caras.
-@export_range(0, 60) var cracks: int = 14
+@export_range(0, 60) var cracks: int = 24
 ## Lianas que cuelgan de las cornisas.
-@export_range(0, 80) var vines: int = 28
+@export_range(0, 80) var vines: int = 40
 ## Manchas de musgo en las terrazas y en la plataforma de arriba.
-@export_range(0, 120) var moss_patches: int = 36
+@export_range(0, 120) var moss_patches: int = 52
 ## Bloques caídos alrededor de la base (además de los que caen de los huecos).
-@export_range(0, 40) var fallen_blocks: int = 10
+@export_range(0, 40) var fallen_blocks: int = 18
+## Losas del friso caídas al pie de la base, con su sol tallado mirando al cielo.
+@export_range(0, 12) var fallen_reliefs: int = 4
+## Manchas de musgo sobre las cornisas.
+@export_range(0, 80) var cornice_moss: int = 26
+## Lado de la base de cada contrafuerte de las esquinas, en metros.
+@export_range(1.0, 3.0, 0.1) var buttress_size: float = 2.0
+## Probabilidad de que un contrafuerte esté derrumbado (0-1).
+@export_range(0.0, 1.0) var broken_buttress_chance: float = 0.25
 
 @export_group("Santuario e ídolo")
 ## Alto del pedestal del ídolo, en metros.
@@ -102,6 +133,8 @@ const DROP_CHANCE: float = 0.6
 @export var idol_height: float = 8.0
 ## Envergadura del ídolo, de punta a punta de las alas, en metros.
 @export var wing_span: float = 9.0
+## Radio del disco de oro del sol que se alza detrás del ídolo, sin los rayos, en metros.
+@export_range(1.0, 5.0, 0.1) var sunburst_radius: float = 3.2
 
 @export_group("Colores")
 ## Piedra de los sillares.
@@ -141,14 +174,17 @@ func _ready() -> void:
 		_terrain.ensure_built()
 	var stone := LowPolyMesh.new(shape_seed)
 	var glow := LowPolyMesh.new(shape_seed + 1)
+	var builder := PyramidTier.new(self, stone, _rng)
 	for tier in tiers():
 		_add_tier_shape(tier)
-		_build_tier(stone, tier)
+		builder.build(tier)
 	PyramidStair.new(self, stone, _rng).build()
 	PyramidWeathering.new(self, stone, _rng).build()
 	var foot := _build_shrine(stone)
-	PhoenixIdol.new(stone, glow, foot, idol_height, wing_span, idol_color, gold_color,
-			ember_color, eye_color).build()
+	var idol := PhoenixIdol.new(stone, glow, foot, idol_height, wing_span, idol_color, gold_color,
+			ember_color, eye_color)
+	idol.build()
+	idol.build_sunburst(sunburst_radius, platform_y(), stone_color)
 	_triangles = stone.face_count() + glow.face_count()
 	ShrineKit.hang(self, stone, glow)
 	TempleKit.dress_stone(self)
@@ -205,6 +241,28 @@ func nose_z(y: float) -> float:
 	return tier_half(0) + tier_inset + stair_lead - y / stair_slope()
 
 
+## Alto de cada peldaño, en metros: el más cercano a `step_rise` que reparte
+## justo el alto de la plataforma.
+func stair_rise() -> float:
+	return platform_y() / float(maxi(roundi(platform_y() / step_rise), 1))
+
+
+## Medio ancho de la acequia con sus bordillos, en metros.
+func curb_reach() -> float:
+	return canal_width * 0.5 + curb_width
+
+
+## Z local del fondo de la pila del pie: ahí se cortan los primeros peldaños.
+func basin_back() -> float:
+	return nose_z(0.0) - basin_setback
+
+
+## Punto de mundo del centro de la pila del pie, a ras de suelo.
+func basin_point() -> Vector3:
+	var local := Vector3(0.0, 0.0, basin_back() + basin_size * 0.5)
+	return global_transform * local if is_inside_tree() else transform * local
+
+
 ## Medio ancho de la franja del frente que se deja libre para la escalera:
 ## termina dentro de las balaustradas.
 func stair_clear() -> float:
@@ -245,132 +303,6 @@ func _add_tier_shape(tier: int) -> void:
 	holder.shape = shape
 	holder.position = Vector3(0.0, (low + high) * 0.5, 0.0)
 	add_child(holder)
-
-
-## Un cuerpo: su núcleo oscuro con la terraza arriba y, en cada cara, la
-## cornisa, los sillares y el friso, más los pilares de las esquinas del friso.
-func _build_tier(mesh: LowPolyMesh, tier: int) -> void:
-	var half := tier_half(tier)
-	var bottom := -sink_depth if tier == 0 else tier_height * float(tier)
-	var top := tier_height * float(tier + 1)
-	TempleCarving.frustum(mesh, Vector3(0.0, bottom, 0.0), top - bottom, Vector2(half, half),
-			Vector2(half, half), joint_color, terrace_color)
-	for normal: Vector3 in FACES:
-		_build_cornice(mesh, tier, normal)
-		_build_masonry(mesh, tier, normal)
-		_build_frieze(mesh, tier, normal)
-	_build_frieze_corners(mesh, tier)
-
-
-## La cornisa de una cara: una banda que sobresale arriba del cuerpo, con un
-## pretil bajo sobre la terraza. Las del frente y de atrás tapan las esquinas;
-## las de los costados llegan justo hasta ellas.
-func _build_cornice(mesh: LowPolyMesh, tier: int, normal: Vector3) -> void:
-	var half := tier_half(tier)
-	var along := Vector3.UP.cross(normal)
-	var reach := half + cornice_depth if absf(normal.z) > 0.5 else half - CORNICE_EMBED
-	var depth := cornice_depth + CORNICE_EMBED
-	var tall := cornice_height + CORNICE_LIP
-	var y := tier_height * float(tier + 1) + CORNICE_LIP - tall * 0.5
-	for span: Vector2 in face_spans(normal, reach):
-		var center := normal * (half + cornice_depth - depth * 0.5) \
-				+ along * (span.x + span.y) * 0.5 + Vector3.UP * y
-		mesh.block(Transform3D(Basis(along, Vector3.UP, normal), center),
-				Vector3(span.y - span.x, tall, depth), carving_color)
-
-
-## Las hiladas de sillares de una cara, del piso del cuerpo hasta el friso,
-## con las juntas corridas de una hilada a la otra.
-func _build_masonry(mesh: LowPolyMesh, tier: int, normal: Vector3) -> void:
-	var low := -GROUND_COURSE_SINK if tier == 0 else tier_height * float(tier)
-	var high := tier_height * float(tier + 1) - cornice_height - frieze_height
-	if high - low < 0.3:
-		return
-	var courses := maxi(roundi((high - low) / course_height), 1)
-	var course := (high - low) / float(courses)
-	var half := tier_half(tier)
-	var reach := half + BLOCK_PROUD_MAX if absf(normal.z) > 0.5 else half - BLOCK_EMBED
-	for span: Vector2 in face_spans(normal, reach):
-		for row in courses:
-			var cursor := span.x
-			var length := _rng.randf_range(block_length_min, block_length_max)
-			if row % 2 == 1:
-				length *= 0.5
-			while span.y - cursor > 0.05:
-				# Un resto más corto que medio sillar se suma al último.
-				if span.y - cursor - length < block_length_min * 0.5:
-					length = span.y - cursor
-				_lay_block(mesh, tier, normal, cursor + length * 0.5,
-						low + course * (float(row) + 0.5), Vector2(length, course))
-				cursor += length
-				length = _rng.randf_range(block_length_min, block_length_max)
-
-
-## Un sillar de la cara de normal `normal`, centrado a `offset` metros del
-## centro de la cara y a la altura `y`. Si falta, queda el hueco y a veces el
-## bloque aparece caído abajo.
-func _lay_block(mesh: LowPolyMesh, tier: int, normal: Vector3, offset: float, y: float,
-		face_size: Vector2) -> void:
-	var proud := _rng.randf_range(BLOCK_PROUD_MIN, BLOCK_PROUD_MAX)
-	var depth := proud + BLOCK_EMBED
-	var along := Vector3.UP.cross(normal)
-	var center := normal * (tier_half(tier) + proud - depth * 0.5) + along * offset \
-			+ Vector3.UP * y
-	var block_size := Vector3(face_size.x - BLOCK_JOINT, face_size.y - BLOCK_JOINT, depth)
-	if _rng.randf() < missing_block_chance:
-		if _rng.randf() < DROP_CHANCE:
-			_drop_block(mesh, tier, normal, center, block_size)
-		return
-	var color := stone_color.lerp(joint_color, _rng.randf_range(0.0, 0.2))
-	if _rng.randf() < mossy_block_chance:
-		color = color.lerp(moss_color, _rng.randf_range(0.25, 0.55))
-	mesh.block(Transform3D(Basis(along, Vector3.UP, normal), center), block_size, color)
-
-
-## El pedazo del sillar que se cayó de su hueco: tirado en la terraza de abajo
-## (o en el suelo, junto a la base), girado y medio hundido.
-func _drop_block(mesh: LowPolyMesh, tier: int, normal: Vector3, hole: Vector3,
-		block_size: Vector3) -> void:
-	var room := tier_inset if tier > 0 else 3.0
-	var out := tier_half(tier) + _rng.randf_range(0.5, maxf(room - 0.6, 0.7))
-	var at := hole - normal * hole.dot(normal) + normal * out
-	at.y = (tier_height * float(tier) if tier > 0 else ground_y(at)) + block_size.y * 0.3
-	var turn := Basis(Vector3.UP, _rng.randf() * TAU) \
-			* Basis(Vector3.RIGHT, _rng.randf_range(-0.3, 0.3))
-	mesh.block(Transform3D(turn, at), Vector3(minf(block_size.x * 0.5, 1.4), block_size.y,
-			block_size.z), stone_color.darkened(_rng.randf_range(0.08, 0.2)))
-
-
-## Los relieves del friso de una cara: soles y abanicos de plumas alternados,
-## parados sobre el núcleo oscuro entre los sillares y la cornisa. En el frente,
-## a cada lado de la escalera, se cuentan desde ella (quedan en espejo).
-func _build_frieze(mesh: LowPolyMesh, tier: int, normal: Vector3) -> void:
-	var half := tier_half(tier)
-	var along := Vector3.UP.cross(normal)
-	var y := tier_height * float(tier + 1) - cornice_height - frieze_height * 0.5
-	for span: Vector2 in face_spans(normal, half - CORNER_MARGIN):
-		var count := int((span.y - span.x) / frieze_spacing)
-		var first := (span.x + span.y) * 0.5 - float(count - 1) * frieze_spacing * 0.5
-		for index in count:
-			var center := normal * (half - 0.02) + along * (first + frieze_spacing * float(index)) \
-					+ Vector3.UP * y
-			var kind := index if span.x >= 0.0 else count - 1 - index
-			if (kind + tier) % 2 == 0:
-				TempleCarving.sun_disc(mesh, center, normal, Vector3.UP, frieze_height * 0.34,
-						RELIEF_DEPTH, carving_color, gold_color, ember_color)
-			else:
-				TempleCarving.feather_fan(mesh, center, normal, Vector3.UP, frieze_height * 0.8,
-						RELIEF_DEPTH, carving_color, ember_color)
-
-
-## Un pilar en cada esquina del cuerpo, a la altura del friso: enmarca la franja.
-func _build_frieze_corners(mesh: LowPolyMesh, tier: int) -> void:
-	var size := BLOCK_EMBED + BLOCK_PROUD_MAX + 0.15
-	var reach := tier_half(tier) + BLOCK_PROUD_MAX - size * 0.5
-	var y := tier_height * float(tier + 1) - cornice_height - frieze_height * 0.5
-	for corner: Vector2 in TempleCarving.CORNERS:
-		mesh.block(Transform3D(Basis.IDENTITY, Vector3(corner.x * reach, y, corner.y * reach)),
-				Vector3(size, frieze_height + 0.02, size), stone_color)
 
 
 ## El pedestal escalonado del ídolo en el centro de la plataforma. Devuelve el

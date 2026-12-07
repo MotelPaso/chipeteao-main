@@ -4,7 +4,9 @@ extends RefCounted
 ## piedra parada sobre una percha tallada, con las alas a medio abrir, la
 ## cresta echada hacia atrás y la cola larga cayendo por detrás del pedestal.
 ## El pico, las garras, el sol del pecho y las puntas de las plumas van
-## incrustados en oro y rojo fuego; los ojos brillan. Mira hacia +Z.
+## incrustados en oro y rojo fuego; los ojos brillan. Mira hacia +Z. Detrás,
+## sobre una estela que sale de la plataforma, se alza un sol de oro con
+## rayos (build_sunburst): lejos de la cola y de las alas, y abierto abajo.
 ##
 ## Lo crea StepPyramid con .new(); el alto, la envergadura y los colores son
 ## exports de ella. Las posiciones de abajo dibujan el ave para un ídolo de
@@ -22,6 +24,15 @@ const WING_SWEEP: float = 0.2
 ## Largo de cada pluma grande del ala (de la de arriba a la de abajo), en
 ## fracciones de lo que va de la muñeca a la punta del ala.
 const PRIMARY_LENGTHS: Array[float] = [0.8, 0.95, 1.0, 0.92, 0.78]
+## Centro del sol de detrás, en las medidas del diseño: detrás de la punta de
+## la cola, que cae hasta Z -3,5.
+const SUNBURST_CENTER := Vector3(0.0, 5.4, -4.0)
+## Lados del disco del sol y rayos (los que apuntan hacia abajo no se arman:
+## ahí va la estela).
+const SUNBURST_SIDES: int = 12
+const SUNBURST_RAYS: int = 12
+## El sol mira un poco hacia abajo, a la plaza: lo mismo que el sol del pecho.
+const SUNBURST_FACING := Vector3(0.0, -0.12, 0.99)
 
 var _stone: LowPolyMesh
 var _glow: LowPolyMesh
@@ -175,3 +186,37 @@ func _build_tail() -> void:
 		TempleCarving.feather(_stone, joint - bend * 0.12 * _scale, bend, Vector3.UP,
 				1.6 * _scale, 0.4 * _scale, thickness * 1.1, _body,
 				_gold if index % 2 == 0 else _ember)
+
+
+## El sol de detrás del ídolo: un disco de oro de `radius` metros sobre un
+## aro de piedra, con un botón rojo fuego y rayos largos y cortos alternados,
+## parado sobre una estela de `stele` que nace en la plataforma (a `base_y`).
+## Todo lo de oro pide el papel de oro: se pone al rojo en el infierno.
+func build_sunburst(radius: float, base_y: float, stele: Color) -> void:
+	var center := _at(SUNBURST_CENTER)
+	var normal := SUNBURST_FACING.normalized()
+	var up := Vector3.UP.slide(normal).normalized()
+	var side := up.cross(normal).normalized()
+	var stele_top := center.y - radius * 0.6
+	var stele_size := Vector3(radius * 0.7, stele_top - base_y + 0.2, 0.7)
+	_stone.block(Transform3D(Basis.IDENTITY, Vector3(center.x, base_y - 0.2 + stele_size.y * 0.5,
+			center.z - 0.45)), stele_size, stele)
+	TempleCarving.prism(_stone, TempleCarving.face_ring(center - normal * 0.2, side, up,
+			radius * 1.1, SUNBURST_SIDES), normal, 0.35, stele)
+	_stone.role = TempleKit.ROLE_GOLD
+	TempleCarving.prism(_stone, TempleCarving.face_ring(center + normal * 0.05, side, up, radius,
+			SUNBURST_SIDES, PI / float(SUNBURST_SIDES)), normal, 0.2, _gold)
+	TempleCarving.prism(_stone, TempleCarving.face_ring(center + normal * 0.2, side, up,
+			radius * 0.45, 8), normal, 0.15, _ember)
+	for index in SUNBURST_RAYS:
+		var angle := TAU * float(index) / float(SUNBURST_RAYS)
+		if sin(angle) < -0.55:
+			continue
+		var out := side * cos(angle) + up * sin(angle)
+		var across := up * cos(angle) - side * sin(angle)
+		var base := center + normal * 0.1 + out * radius * 0.95
+		var reach := 1.55 if index % 2 == 0 else 1.3
+		TempleCarving.prism(_stone, PackedVector3Array([base + across * radius * 0.13,
+				base - across * radius * 0.13, center + normal * 0.1 + out * radius * reach]),
+				normal, 0.16, _gold if index % 2 == 0 else _ember)
+	_stone.role = TempleKit.ROLE_PLAIN

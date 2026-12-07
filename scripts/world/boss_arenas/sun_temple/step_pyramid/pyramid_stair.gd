@@ -1,20 +1,30 @@
 class_name PyramidStair
 extends RefCounted
 ## Arma la escalera de una StepPyramid: los peldaños desde el suelo hasta la
-## plataforma de arriba (dos piedras por peldaño, alguna gastada o con musgo),
-## las dos balaustradas inclinadas con su franja rojo fuego y los postes del
-## pie (con un sol tallado al frente) y de arriba. Lo crea StepPyramid con
-## .new(); los valores que se ajustan son exports de ella, que esta clase lee
-## de la pirámide que recibe. Nada de esto choca.
+## plataforma de arriba (a cada lado de la acequia, una o dos piedras por
+## peldaño, alguna gastada o con musgo), las dos balaustradas inclinadas con
+## su franja rojo fuego, una cabeza de serpiente emplumada al pie de cada una
+## y un poste arriba. La acequia, sus bordillos y sus pilas los arma
+## lava_stair.gd. Lo crea StepPyramid con .new(); los valores que se ajustan
+## son exports de ella, que esta clase lee de la pirámide que recibe. Nada de
+## esto choca.
 
 ## Metros que el primer peldaño baja bajo el suelo.
 const FIRST_STEP_SINK: float = 0.4
 ## Probabilidad de que una piedra de peldaño esté gastada y hundida (0-1).
 const WORN_CHANCE: float = 0.07
-## Poste del pie de cada balaustrada: ancho extra sobre la balaustrada, alto y fondo, en metros.
-const FOOT_POST := Vector3(0.4, 2.0, 1.5)
-## Metros que el poste del pie baja bajo el suelo.
-const FOOT_POST_SINK: float = 0.6
+## Probabilidad de que la piedra de un lado de un peldaño sean dos (0-1).
+const SPLIT_CHANCE: float = 0.5
+## Probabilidad de que una huella tenga una franja de musgo en su rincón (0-1).
+const STEP_MOSS_CHANCE: float = 0.25
+## Largo mínimo y máximo de esa franja, en metros.
+const STEP_MOSS_LENGTH := Vector2(0.6, 1.6)
+## Escamas de oro a lo largo de la franja de cada balaustrada (el cuerpo de la serpiente).
+const SCALES: int = 12
+## Largo y ancho de cada escama, en metros.
+const SCALE_SIZE := Vector2(0.8, 0.36)
+const LavaStair := preload("res://scripts/world/boss_arenas/sun_temple/step_pyramid/lava_stair.gd")
+const SerpentHead := preload("res://scripts/world/boss_arenas/sun_temple/step_pyramid/serpent_head.gd")
 
 var _pyramid: StepPyramid
 var _mesh: LowPolyMesh
@@ -34,34 +44,65 @@ func build() -> void:
 	for side: float in [-1.0, 1.0]:
 		_build_balustrade(side)
 		_build_posts(side)
+	LavaStair.new(_pyramid, _mesh).build()
 
 
-## Los peldaños: cada uno es una losa de un peldaño de alto que va de su punta
-## hasta la cara del cuerpo que tiene detrás, así no queda hueco debajo.
+## Los peldaños: a cada lado de la acequia, una losa de un peldaño de alto que
+## va de su punta hasta la cara del cuerpo que tiene detrás (así no queda hueco
+## debajo). Los primeros se cortan donde empieza la pila del pie.
 func _build_steps() -> void:
 	var p := _pyramid
-	var top := p.platform_y()
-	var steps := maxi(roundi(top / p.step_rise), 1)
-	var rise := top / float(steps)
-	var half_width := p.stair_width * 0.5
+	var rise := p.stair_rise()
+	var steps := roundi(p.platform_y() / rise)
+	var inner := p.curb_reach()
+	var outer := p.stair_width * 0.5
+	var basin_half := p.basin_size * 0.5
 	for step in steps:
 		var low := -FIRST_STEP_SINK if step == 0 else rise * float(step)
 		var high := rise * float(step + 1)
 		var front := p.nose_z(rise * float(step))
 		var tier := clampi(int(rise * (float(step) + 0.5) / p.tier_height), 0, p.tiers() - 1)
 		var back := p.tier_half(tier)
-		var split := _rng.randf_range(-half_width, half_width) * 0.3
-		for piece: Vector2 in [Vector2(-half_width, split), Vector2(split, half_width)]:
-			var sunk := 0.0
-			var color := p.terrace_color.lerp(p.stone_color, _rng.randf_range(0.0, 0.4))
-			if _rng.randf() < WORN_CHANCE:
-				sunk = rise * 0.3
-				color = color.darkened(0.12)
-			elif _rng.randf() < p.mossy_block_chance * 0.6:
-				color = color.lerp(p.moss_color, 0.35)
-			var size := Vector3(piece.y - piece.x, high - sunk - low, front - back)
-			var center := Vector3((piece.x + piece.y) * 0.5, low + size.y * 0.5, (front + back) * 0.5)
-			_mesh.block(Transform3D(Basis.IDENTITY, center), size, color)
+		for side: float in [-1.0, 1.0]:
+			if front > p.basin_back() and basin_half > inner and basin_half < outer:
+				_lay_tread(side, Vector2(inner, basin_half), low, high, p.basin_back(), back, false)
+				_lay_tread(side, Vector2(basin_half, outer), low, high, front, back, true)
+			elif _rng.randf() < SPLIT_CHANCE:
+				var split := lerpf(inner, outer, _rng.randf_range(0.35, 0.65))
+				_lay_tread(side, Vector2(inner, split), low, high, front, back, false, false)
+				_lay_tread(side, Vector2(split, outer), low, high, front, back, false, false)
+			else:
+				_lay_tread(side, Vector2(inner, outer), low, high, front, back, false)
+
+
+## La piedra de un peldaño del lado `side`, de `across.x` a `across.y` metros
+## del eje. Solo se ven su contrahuella y su huella: el bordillo, la
+## balaustrada y el peldaño de arriba tapan lo demás. Con `whole` (o gastada y
+## hundida) se dibuja la losa entera. Una piedra con vecina en el mismo peldaño
+## no se gasta (`can_wear` en false): dejaría ver el hueco de la vecina.
+func _lay_tread(side: float, across: Vector2, low: float, high: float, front: float,
+		back: float, whole: bool, can_wear: bool = true) -> void:
+	var p := _pyramid
+	var color := p.terrace_color.lerp(p.stone_color, _rng.randf_range(0.0, 0.4))
+	if can_wear and _rng.randf() < WORN_CHANCE:
+		high -= (high - maxf(low, 0.0)) * 0.3
+		color = color.darkened(0.12)
+		whole = true
+	elif _rng.randf() < p.mossy_block_chance * 0.6:
+		color = color.lerp(p.moss_color, 0.35)
+	var x0 := side * across.x
+	var x1 := side * across.y
+	if not whole and _rng.randf() < STEP_MOSS_CHANCE:
+		_add_step_moss(Vector2(x0, x1), high)
+	if whole:
+		_mesh.block(Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, (low + high) * 0.5,
+				(front + back) * 0.5)), Vector3(absf(x1 - x0), high - low, front - back), color)
+		return
+	var inside := Vector3((x0 + x1) * 0.5, (low + high) * 0.5, (front + back) * 0.5)
+	_mesh.plate(Vector3(x0, low, front), Vector3(x1, low, front), Vector3(x1, high, front),
+			Vector3(x0, high, front), color, inside)
+	_mesh.plate(Vector3(x0, high, front), Vector3(x1, high, front), Vector3(x1, high, back),
+			Vector3(x0, high, back), color, inside)
 
 
 ## Una balaustrada: una losa inclinada que acompaña a los peldaños y sube
@@ -94,22 +135,50 @@ func _build_balustrade(side: float) -> void:
 			corners[6] + Vector3.DOWN * 0.12, corners[6] + Vector3.DOWN * 0.34,
 			corners[5] + Vector3.DOWN * 0.34])
 	TempleCarving.prism(_mesh, stripe, Vector3(side, 0.0, 0.0), 0.06, p.ember_color)
+	_build_scales(side, corners[5] + Vector3.DOWN * 0.23, corners[6] + Vector3.DOWN * 0.23)
 
 
-## Los postes de una balaustrada: uno grande al pie, con un sol tallado al
-## frente y una tapa, y otro más bajo al borde de la plataforma.
+## Escamas de oro en rombo sobre la franja de la balaustrada del lado `side`,
+## de `foot` a `top`: el cuerpo de la serpiente cuya cabeza está al pie. La
+## primera queda pasada la cresta de la cabeza.
+func _build_scales(side: float, foot: Vector3, top: Vector3) -> void:
+	var p := _pyramid
+	var normal := Vector3(side, 0.0, 0.0)
+	var along := (top - foot).normalized()
+	var across := normal.cross(along).normalized()
+	_mesh.role = TempleKit.ROLE_GOLD
+	for index in SCALES:
+		var at := foot.lerp(top, lerpf(0.12, 0.96, float(index) / float(SCALES - 1))) \
+				+ normal * 0.04
+		TempleCarving.prism(_mesh, PackedVector3Array([at + along * SCALE_SIZE.x * 0.5,
+				at + across * SCALE_SIZE.y * 0.5, at - along * SCALE_SIZE.x * 0.5,
+				at - across * SCALE_SIZE.y * 0.5]), normal, 0.08, p.gold_color)
+	_mesh.role = TempleKit.ROLE_PLAIN
+
+
+## Una franja de musgo en el rincón de la huella a la altura `high`, contra la
+## contrahuella del peldaño de arriba, entre `span.x` y `span.y` (en X).
+func _add_step_moss(span: Vector2, high: float) -> void:
+	var p := _pyramid
+	var riser := p.nose_z(high)
+	var depth := minf(p.tier_inset * p.stair_rise() / p.tier_height * 0.7, 0.3)
+	var length := minf(_rng.randf_range(STEP_MOSS_LENGTH.x, STEP_MOSS_LENGTH.y),
+			absf(span.y - span.x))
+	var start := _rng.randf_range(minf(span.x, span.y), maxf(span.x, span.y) - length)
+	var y := high + 0.015
+	_mesh.plate(Vector3(start, y, riser), Vector3(start + length, y, riser),
+			Vector3(start + length, y, riser + depth), Vector3(start, y, riser + depth),
+			p.moss_color.lerp(p.moss_color.darkened(0.2), _rng.randf()), Vector3(start, y - 1.0, riser))
+
+
+## Lo que remata una balaustrada: al pie, la cabeza de serpiente emplumada
+## en que termina (la nuca, a la altura del fondo de la pila); arriba, un
+## poste al borde de la plataforma.
 func _build_posts(side: float) -> void:
 	var p := _pyramid
 	var x := side * (p.stair_width + p.balustrade_width) * 0.5
-	var foot_z := p.nose_z(0.0) - 0.15
-	var size := Vector3(p.balustrade_width + FOOT_POST.x, FOOT_POST.y, FOOT_POST.z)
-	var post_top := size.y - FOOT_POST_SINK
-	_mesh.block(Transform3D(Basis.IDENTITY, Vector3(x, post_top - size.y * 0.5, foot_z)), size,
-			p.stone_color)
-	_mesh.block(Transform3D(Basis.IDENTITY, Vector3(x, post_top + 0.06, foot_z)),
-			Vector3(size.x + 0.2, 0.24, size.z + 0.2), p.carving_color)
-	TempleCarving.sun_disc(_mesh, Vector3(x, post_top * 0.5, foot_z + size.z * 0.5 - 0.02),
-			Vector3.BACK, Vector3.UP, 0.38, 0.12, p.carving_color, p.gold_color, p.ember_color)
+	SerpentHead.new(_mesh, Vector3(x, 0.0, p.basin_back()), p.serpent_head_length,
+			p.carving_color, p.joint_color, p.gold_color, p.ember_color).build()
 	var top := p.platform_y()
 	_mesh.block(Transform3D(Basis.IDENTITY, Vector3(x, top + 0.45, p.nose_z(top) - 0.55)),
 			Vector3(p.balustrade_width + 0.3, 1.1, 1.2), p.stone_color)

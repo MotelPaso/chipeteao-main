@@ -185,8 +185,13 @@ func _causeway() -> void:
 
 
 ## Una fila de losas entre `rows.x` y `rows.y` (en Z), a lo ancho de lo
-## empedrado. Donde falta una losa crece una mata.
+## empedrado. Donde falta una losa crece una mata; en los últimos
+## causeway_fade metros faltan cada vez más, hasta la mitad.
 func _flag_row(rows: Vector2, paved: float) -> void:
+	var r := _ruins
+	var fade := clampf((rows.x - (r.causeway_end - r.causeway_fade)) / maxf(r.causeway_fade, 0.1),
+			0.0, 1.0)
+	var missing := r.missing_flag_chance + (0.5 - r.missing_flag_chance) * fade
 	var x := -paved
 	while paved - x > 0.2:
 		var width := _rng.randf_range(1.2, 2.2)
@@ -194,7 +199,7 @@ func _flag_row(rows: Vector2, paved: float) -> void:
 			width = paved - x
 		var cell := Rect2(x, rows.x, width, rows.y - rows.x).grow(-FLAG_JOINT * 0.5)
 		x += width
-		if _rng.randf() < _ruins.missing_flag_chance:
+		if _rng.randf() < missing:
 			var hole := Vector3(cell.get_center().x, 0.0, cell.get_center().y)
 			hole.y = _ruins.ground_y(hole)
 			_tuft(hole)

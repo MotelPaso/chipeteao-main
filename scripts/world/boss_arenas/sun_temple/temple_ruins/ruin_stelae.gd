@@ -4,7 +4,8 @@ extends RefCounted
 ## con un sol que mira a la plaza (algunas partidas, con el pedazo de arriba
 ## tirado al lado) y pedestales con lo que queda de un fénix de piedra, las
 ## garras de oro y las patas quebradas, con una pluma caída al lado. Van sobre
-## el escalón de adentro del muro o, si caen en un derrumbe, en el suelo.
+## el escalón de adentro del muro o, si caen en un derrumbe, sobre lo que
+## quedó de él.
 ## Lo crea TempleRuins con .new(); cuántas, su alto y sus colores son exports
 ## de él, que esta clase lee de las ruinas que recibe.
 
@@ -25,7 +26,7 @@ const CRACK_CHANCE: float = 0.6
 var _ruins: TempleRuins
 var _rng: RandomNumberGenerator
 var _tops: Array[Vector3] = []
-var _breaches: Array[Vector2] = []
+var _breaches: Array[Vector3] = []
 
 
 ## `ruins` da la cantidad, las medidas y los colores; `rng` es el generador de
@@ -37,8 +38,9 @@ func _init(ruins: TempleRuins, rng: RandomNumberGenerator) -> void:
 
 ## Planta las estelas, repartidas parejo alrededor del cerco. `tops` son los
 ## trozos del escalón de adentro (desde, hasta, alto) y `breaches`, los
-## derrumbes (desde, hasta), con los ángulos en radianes.
-func build(tops: Array[Vector3], breaches: Array[Vector2]) -> void:
+## derrumbes (desde, hasta, alto de lo que quedó en pie), con los ángulos en
+## radianes.
+func build(tops: Array[Vector3], breaches: Array[Vector3]) -> void:
 	_tops = tops
 	_breaches = breaches
 	var count := _ruins.stela_count
@@ -54,14 +56,13 @@ func build(tops: Array[Vector3], breaches: Array[Vector2]) -> void:
 
 
 ## Dónde apoya algo en el ángulo `theta`: (radio, alto, 1) sobre el escalón de
-## adentro o en el suelo de un derrumbe; (0, 0, 0) si ahí no hay muro (una
-## abertura o el pie de la pirámide).
+## adentro o sobre lo que quedó de un derrumbe; (0, 0, 0) si ahí no hay muro
+## (una abertura o el pie de la pirámide).
 func _support(theta: float) -> Vector3:
 	var r := _ruins
-	for breach: Vector2 in _breaches:
+	for breach: Vector3 in _breaches:
 		if theta >= breach.x and theta <= breach.y:
-			var radius := r.inner_radius + 1.6
-			return Vector3(radius, r.ground_y(TempleRuins.polar(theta, radius)), 1.0)
+			return Vector3(r.inner_radius + 1.6, breach.z, 1.0)
 	for top: Vector3 in _tops:
 		if theta >= top.x and theta <= top.y:
 			return Vector3(r.inner_radius + r.step_width() * 0.5, top.z, 1.0)

@@ -1,25 +1,33 @@
 class_name JungleTree
 extends Node3D
-## Un ÁRBOL GIGANTE de la selva del Templo del sol, una ceiba: raíces
-## tabulares que se abren al pie como aletas, un tronco recto y grueso, unas
-## pocas ramas grandes cerca de la punta y una copa ancha y chata en capas,
-## con lianas que cuelgan de las ramas y bromelias pegadas al tronco. Todo
-## sale de `shape_seed`: la misma semilla da el mismo árbol. Las raíces y el
-## pie del tronco bajan hasta el suelo del Terrain, así una loma no los deja
-## en el aire.
+## Un ÁRBOL GIGANTE de la selva del Templo del sol, de una de tres especies
+## (`species`). La ceiba: raíces tabulares que se abren al pie como aletas, un
+## tronco recto y grueso, unas pocas ramas grandes cerca de la punta y una
+## copa ancha y chata en capas, con lianas que cuelgan de las ramas y
+## bromelias pegadas al tronco. La palmera (jungle/palm_shape.gd): tronco fino
+## con anillos y una corona de frondas; no lleva lianas ni bromelias. La
+## higuera estranguladora (jungle/fig_shape.gd): troncos fundidos, raíces
+## aéreas, copa ancha y más baja, barbas de musgo, lianas y bromelias. Todo
+## sale de `shape_seed`: la misma semilla da el mismo árbol. Los pies bajan
+## hasta el suelo del Terrain, así una loma no los deja en el aire.
 ##
 ## Es decorado: una sola malla (LowPolyMesh, color de vértice) que proyecta
 ## sombra y no tiene colisión, por eso va fuera del claro de pelea. Arde con
 ## el infierno de Mythos: las hojas y el musgo se encienden, la corteza se
 ## carboniza.
 
-const JungleParts := preload("res://scripts/world/boss_arenas/sun_temple/jungle_parts.gd")
+## Especies de árbol.
+enum Species { CEIBA, PALM, FIG }
 
-## Lados del tronco, de cada rama grande, de cada rama chica y de cada liana.
+const JungleParts := preload("res://scripts/world/boss_arenas/sun_temple/jungle_parts.gd")
+const TreeDressing := preload("res://scripts/world/boss_arenas/sun_temple/jungle/tree_dressing.gd")
+const PalmShape := preload("res://scripts/world/boss_arenas/sun_temple/jungle/palm_shape.gd")
+const FigShape := preload("res://scripts/world/boss_arenas/sun_temple/jungle/fig_shape.gd")
+
+## Lados del tronco, de cada rama grande y de cada rama chica de la ceiba.
 const TRUNK_SIDES: int = 10
 const BRANCH_SIDES: int = 6
 const TWIG_SIDES: int = 4
-const VINE_SIDES: int = 4
 ## El tronco de abajo arriba: (altura en fracción del árbol, radio en
 ## fracción de trunk_radius). Se ensancha al pie y se afina hacia la copa.
 const TRUNK: Array[Vector2] = [Vector2(0.0, 1.3), Vector2(0.04, 1.14), Vector2(0.1, 1.0),
@@ -36,16 +44,12 @@ const CROWN_CAPS: int = 4
 const LOBE_SATELLITES: int = 3
 ## Bultos de la capa de abajo de la copa, en sombra.
 const UNDER_LAYER: int = 6
-## Tramos de cada liana, y metros sobre el suelo hasta donde baja como mucho.
-const VINE_SEGMENTS: int = 5
-const VINE_CLEARANCE: float = 2.5
-## Hojas de una bromelia, como mínimo y como máximo.
-const ROSETTE_MIN: int = 6
-const ROSETTE_MAX: int = 8
 ## Metros bajo la punta de cada rama de donde cuelga una liana de JungleLianas.
 const ANCHOR_DROP: float = 0.6
 
 @export_group("Forma")
+## Especie: ceiba (gigante con raíces en aleta), palmera o higuera estranguladora.
+@export var species: Species = Species.CEIBA
 ## Alto del árbol hasta lo más alto de la copa, en metros.
 @export var height: float = 38.0
 ## Radio del tronco sobre las raíces, en metros (1.75 = un tronco de 3.5 m de ancho).
@@ -97,6 +101,36 @@ const ANCHOR_DROP: float = 0.6
 ## Flor de las bromelias.
 @export var bloom_color: Color = Color(0.86, 0.3, 0.32)
 
+@export_group("Palmera")
+## Radio del tronco de la palmera sobre el bulbo del pie, en metros.
+@export var palm_trunk_radius: float = 0.38
+## Cuánto se curva el tronco al salir del suelo, en fracciones de su alto.
+@export_range(0.0, 0.3) var palm_bend: float = 0.1
+## Frondas de la corona (cada palmera saca una más o una menos).
+@export_range(9, 14) var palm_frond_count: int = 12
+## Largo de una fronda, en metros.
+@export var palm_frond_length: float = 7.0
+## Tronco de la palmera, entre los anillos oscuros (que usan bark_dark_color).
+@export var palm_trunk_color: Color = Color(0.55, 0.5, 0.42)
+## Raquis de las frondas, pedúnculo de los frutos y base de la corona; no es verde, así queda tras el incendio.
+@export var palm_stalk_color: Color = Color(0.5, 0.45, 0.28)
+## Frutos de los racimos bajo la corona.
+@export var fruit_color: Color = Color(0.55, 0.3, 0.14)
+
+@export_group("Higuera")
+## Alto de la higuera hasta lo más alto de la copa, en fracciones de `height` (su copa queda más baja que la de una ceiba).
+@export_range(0.4, 1.0) var fig_height_share: float = 0.7
+## Cuánto más ancha es su copa que canopy_spread (1 = igual).
+@export var fig_spread_scale: float = 1.35
+## Troncos que se funden en uno.
+@export_range(3, 6) var fig_trunk_count: int = 4
+## Raíces aéreas que bajan de las ramas al suelo.
+@export_range(0, 30) var aerial_root_count: int = 12
+## Barbas de musgo que cuelgan de las ramas.
+@export_range(0, 40) var moss_beard_count: int = 16
+## Barbas de musgo (verde: arden como las hojas).
+@export var beard_color: Color = Color(0.38, 0.52, 0.28)
+
 var _rng := RandomNumberGenerator.new()
 var _terrain: Terrain = null
 ## Cuánto se corre la punta del eje del tronco respecto del pie, en metros.
@@ -113,14 +147,13 @@ func _ready() -> void:
 	_rng.seed = shape_seed
 	_terrain = JungleParts.terrain_of(self)
 	var mesh := LowPolyMesh.new(shape_seed)
-	var turn := _rng.randf() * TAU
-	_lean = Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * height * 0.012
-	_build_roots(mesh, turn)
-	_build_trunk(mesh, turn)
-	var tips := _build_branches(mesh, turn)
-	_build_canopy(mesh, tips)
-	_build_vines(mesh)
-	_build_epiphytes(mesh)
+	match species:
+		Species.PALM:
+			_anchors = PalmShape.build(self, mesh, _rng, _terrain)
+		Species.FIG:
+			_anchors = FigShape.build(self, mesh, _rng, _terrain, _limbs)
+		_:
+			_build_ceiba(mesh)
 	_faces = mesh.face_count()
 	var view := mesh.instance("Tree")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -142,7 +175,19 @@ func triangle_count() -> int:
 	return _faces
 
 
-# --- partes del árbol --------------------------------------------------------------
+# --- partes de la ceiba ------------------------------------------------------------
+
+## La ceiba entera: raíces, tronco, ramas, copa, lianas y bromelias.
+func _build_ceiba(mesh: LowPolyMesh) -> void:
+	var turn := _rng.randf() * TAU
+	_lean = Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * height * 0.012
+	_build_roots(mesh, turn)
+	_build_trunk(mesh, turn)
+	var tips := _build_branches(mesh, turn)
+	_build_canopy(mesh, tips)
+	TreeDressing.vines(self, mesh, _rng, _terrain, _limbs)
+	TreeDressing.epiphytes(self, mesh, _rng, _limbs, height, _lean, trunk_radius)
+
 
 ## Las raíces tabulares: aletas altas y finas que salen del tronco y bajan
 ## curvas hasta el suelo, ondulando un poco hacia un costado. Cada sección es
@@ -293,85 +338,12 @@ func _build_canopy(mesh: LowPolyMesh, tips: PackedVector3Array) -> void:
 				leaf_dark_color, 9, 4, 0.2)
 
 
-## Lianas que cuelgan de las ramas: tubos finos que bajan con una curva suave
-## y hojas a lo largo, sin llegar al suelo.
-func _build_vines(mesh: LowPolyMesh) -> void:
-	if _limbs.is_empty():
-		return
-	for _vine in vine_count:
-		var start := _on_limb(_rng.randf_range(0.35, 1.0)) + Vector3.DOWN * 0.3
-		var lowest := JungleParts.ground_y(self, _terrain, start) + VINE_CLEARANCE
-		var drop := minf(_rng.randf_range(vine_length_min, vine_length_max), start.y - lowest)
-		if drop < 1.0:
-			continue
-		var drift := Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * 0.8
-		var path := PackedVector3Array()
-		var radii := PackedFloat32Array()
-		for step in VINE_SEGMENTS + 1:
-			var t := float(step) / float(VINE_SEGMENTS)
-			path.append(start + Vector3.DOWN * drop * t + drift * sin(t * PI * 0.9))
-			radii.append(lerpf(0.09, 0.06, t))
-		JungleParts.tube(mesh, _rng, path, radii, VINE_SIDES, vine_color)
-		for step in range(1, path.size()):
-			if _rng.randf() < 0.6:
-				var around := _rng.randf() * TAU
-				var hang := Vector3(cos(around), -0.5, sin(around)).normalized()
-				JungleParts.leaf(mesh, path[step], path[step] + hang * 0.7, Vector3.UP, 0.34,
-						leaf_mid_color)
-
-
-## Bromelias pegadas al tronco y a las ramas: una roseta de hojas que se abre
-## hacia afuera y arriba, a veces con una flor en el centro.
-func _build_epiphytes(mesh: LowPolyMesh) -> void:
-	for _clump in epiphyte_count:
-		var spot := Vector3.ZERO
-		var out := Vector3.RIGHT
-		if _limbs.is_empty() or _rng.randf() < 0.65:
-			var around := _rng.randf() * TAU
-			out = Vector3(cos(around), 0.0, sin(around))
-			spot = _axis(_rng.randf_range(0.15, 0.6)) + out * trunk_radius * 0.88
-		else:
-			spot = _on_limb(_rng.randf_range(0.3, 0.7)) + Vector3.UP * 0.3
-			var flat := Vector3(spot.x, 0.0, spot.z)
-			out = flat.normalized() if flat.length_squared() > 0.01 else Vector3.RIGHT
-		_rosette(mesh, spot, out)
-
-
-## Una roseta de hojas con el pie en `spot`, abierta en abanico hacia `out` y
-## arriba.
-func _rosette(mesh: LowPolyMesh, spot: Vector3, out: Vector3) -> void:
-	var side := out.cross(Vector3.UP).normalized()
-	var leaves := _rng.randi_range(ROSETTE_MIN, ROSETTE_MAX)
-	var reach := _rng.randf_range(0.8, 1.3)
-	var tone := leaf_bright_color if _rng.randf() < 0.5 else leaf_mid_color
-	for index in leaves:
-		var angle := PI * (float(index) + 0.5) / float(leaves)
-		var aim := (out * 0.55 + side * cos(angle)
-				+ Vector3.UP * (sin(angle) * 0.9 + 0.2)).normalized()
-		var face := Vector3.UP - aim * aim.y
-		if face.length_squared() < 0.01:
-			face = out
-		JungleParts.leaf(mesh, spot, spot + aim * reach, face, reach * 0.24, tone)
-	if _rng.randf() < bloom_chance:
-		mesh.blob(spot + out * 0.15 + Vector3.UP * 0.25, Vector3.ONE * 0.22, bloom_color,
-				5, 3, 0.15)
-
-
 # --- ayudas ------------------------------------------------------------------------
 
 ## Un punto del eje del tronco a la fracción `at` de su alto. El tronco se
 ## inclina apenas (_lean): ninguno queda a plomo.
 func _axis(at: float) -> Vector3:
 	return Vector3.UP * at * height + _lean * at
-
-
-## Un punto de una rama al azar, a la fracción `at` de su largo (0 = donde
-## nace, 1 = la punta).
-func _on_limb(at: float) -> Vector3:
-	var limb := _limbs[_rng.randi() % _limbs.size()]
-	var along := clampf(at, 0.0, 1.0) * float(limb.size() - 1)
-	var index := mini(int(along), limb.size() - 2)
-	return limb[index].lerp(limb[index + 1], along - float(index))
 
 
 ## La altura más baja del suelo alrededor del pie del tronco.

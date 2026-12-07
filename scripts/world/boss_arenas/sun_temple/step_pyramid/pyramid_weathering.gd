@@ -2,9 +2,10 @@ class_name PyramidWeathering
 extends RefCounted
 ## El desgaste de una StepPyramid: grietas que bajan por los sillares, lianas
 ## que cuelgan de las cornisas (con una mata de musgo arriba), manchas de
-## musgo en las terrazas y la plataforma, y bloques caídos alrededor de la
-## base. Lo crea StepPyramid con .new(); cuántos de cada uno y sus colores son
-## exports de ella, que esta clase lee de la pirámide que recibe.
+## musgo en las terrazas, las cornisas y la plataforma, y bloques y losas del
+## friso caídos alrededor de la base. Lo crea StepPyramid con .new(); cuántos
+## de cada uno y sus colores son exports de ella, que esta clase lee de la
+## pirámide que recibe.
 
 ## Tramos de cada grieta y de cada liana.
 const CRACK_SEGMENTS: int = 3
@@ -13,6 +14,13 @@ const VINE_SEGMENTS: int = 3
 const MOSS_SIZE: float = 1.1
 ## Radio máximo de la mata de musgo donde nace una liana, en metros.
 const TUFT_SIZE: float = 0.3
+## Radio máximo de una mancha de musgo sobre una cornisa, en metros.
+const CORNICE_MOSS_SIZE: float = 0.55
+## Losa del friso caída: largo, alto y grueso, en metros.
+const RELIEF_SLAB := Vector3(2.4, 1.25, 0.55)
+## Metros libres a cada lado de la escalera (cabezas de serpiente incluidas)
+## donde no cae nada al pie del frente.
+const STAIR_FOOT_MARGIN: float = 4.0
 
 var _pyramid: StepPyramid
 var _mesh: LowPolyMesh
@@ -33,8 +41,11 @@ func build() -> void:
 	for _vine in _pyramid.vines:
 		_add_vine()
 	_add_moss()
+	_add_cornice_moss()
 	for _block in _pyramid.fallen_blocks:
 		_add_rubble()
+	for _slab in _pyramid.fallen_reliefs:
+		_add_fallen_relief()
 
 
 ## Una cara al azar de un cuerpo al azar.
@@ -113,7 +124,9 @@ func _add_moss() -> void:
 		if tier == last:
 			var reach := p.tier_half(tier) - 0.8
 			var platform := Vector3(_rng.randf_range(-reach, reach), y, _rng.randf_range(-reach, reach))
-			if maxf(absf(platform.x), absf(platform.z)) > p.pedestal_size * 0.5 + 0.6:
+			var on_canal := absf(platform.x) < p.curb_reach() + MOSS_SIZE and platform.z > 0.0
+			if maxf(absf(platform.x), absf(platform.z)) > p.pedestal_size * 0.5 + 0.6 \
+					and not on_canal:
 				spots.append(platform)
 			continue
 		var normal := _random_face()
@@ -142,3 +155,47 @@ func _add_rubble() -> void:
 	var turn := Basis(Vector3.UP, _rng.randf() * TAU) \
 			* Basis(Vector3.FORWARD, _rng.randf_range(-0.35, 0.35))
 	_mesh.block(Transform3D(turn, at), size, p.stone_color.darkened(_rng.randf_range(0.05, 0.2)))
+
+
+## Manchas de musgo sobre el pretil de las cornisas, fuera de la escalera.
+func _add_cornice_moss() -> void:
+	var p := _pyramid
+	var spots := PackedVector3Array()
+	for _patch in p.cornice_moss:
+		var tier := _rng.randi() % p.tiers()
+		var normal := _random_face()
+		var half := p.tier_half(tier)
+		var spans := p.face_spans(normal, half)
+		if spans.is_empty():
+			continue
+		var span := spans[_rng.randi() % spans.size()]
+		var spot := normal * (half + p.cornice_depth * 0.4) \
+				+ Vector3.UP.cross(normal) * _rng.randf_range(span.x, span.y)
+		spot.y = p.tier_height * float(tier + 1) + StepPyramid.CORNICE_LIP + _rng.randf_range(0.0, 0.01)
+		spots.append(spot)
+	ShrineKit.moss(_mesh, spots, CORNICE_MOSS_SIZE, p.moss_color, _rng)
+
+
+## Una losa del friso caída al pie de la base, tendida y apenas ladeada, con
+## su sol tallado mirando al cielo. Al frente no cae junto a la escalera.
+func _add_fallen_relief() -> void:
+	var p := _pyramid
+	var normal := _random_face()
+	var half := p.tier_half(0)
+	var offset := _rng.randf_range(-half + 1.5, half - 1.5)
+	if normal.is_equal_approx(Vector3.BACK) and absf(offset) < p.stair_clear() + STAIR_FOOT_MARGIN:
+		return
+	var along := Vector3.UP.cross(normal)
+	var at := normal * (half + _rng.randf_range(1.6, 3.4)) + along * offset
+	at.y = p.ground_y(at) + RELIEF_SLAB.z * 0.3
+	# Cayó hacia afuera de espaldas: su alto apunta lejos de la pirámide y su
+	# cara tallada (el -Z de la losa) mira al cielo.
+	var spin := Basis(Vector3.UP, _rng.randf_range(-0.5, 0.5))
+	var face := spin * Basis(along, normal, Vector3.DOWN) \
+			* Basis(Vector3.RIGHT, _rng.randf_range(-0.12, 0.12))
+	_mesh.block(Transform3D(face, at), RELIEF_SLAB,
+			p.stone_color.darkened(_rng.randf_range(0.05, 0.15)))
+	var up := -face.z
+	TempleCarving.sun_disc(_mesh, at + up * (RELIEF_SLAB.z * 0.5 - 0.02), up, face.y,
+			RELIEF_SLAB.y * 0.3, StepPyramid.RELIEF_DEPTH, p.carving_color, p.gold_color,
+			p.ember_color)

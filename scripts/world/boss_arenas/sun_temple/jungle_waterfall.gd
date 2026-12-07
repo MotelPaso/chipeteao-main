@@ -1,16 +1,20 @@
 class_name JungleWaterfall
 extends Node3D
 ## La CASCADA del Templo del sol en ruinas: un acantilado de rocas apiladas en
-## cornisas con musgo, una cortina de agua que sale de una muesca en lo alto y
-## cae en curva, y una poza al pie con un borde de rocas mojadas, con neblina
-## donde cae el agua y espuma que salta. El nodo mira hacia +X (la plaza): el
-## acantilado queda en x < 0 y la poza delante. Todo sale de `shape_seed`: la
-## misma semilla da la misma cascada.
+## cornisas con musgo y peñascos, una garganta en lo alto entre dos hombros de
+## roca de donde nace el arroyo que corre hasta la muesca, una cortina de agua
+## que sale de ella y cae en curva, una poza al pie con un borde de rocas
+## mojadas, con neblina donde cae el agua y espuma que salta, y un arroyo que
+## sale de la poza por una acequia de piedra hacia la plaza y termina en una
+## pileta tallada. El nodo mira hacia +X (la plaza): el acantilado queda en
+## x < 0 y la poza y el arroyo delante. Todo sale de `shape_seed`: la misma
+## semilla da la misma cascada.
 ##
 ## Es decorado: nada choca. La roca y las plantas son una malla de color de
 ## vértice (LowPolyMesh: arde con el infierno de Mythos como el resto de la
 ## selva) que arma WaterfallCliff; el agua y las partículas las arma
-## WaterfallWater (los dos, junto a este archivo). El agua usa
+## WaterfallWater (los dos, junto a este archivo); el arroyo, WaterfallBrook
+## (en jungle_waterfall/), en su propia malla de piedra. El agua usa
 ## temple_waterfall.gdshader, que también sabe arder: detrás del frente de
 ## fuego se vuelve lava, con el frente azul toma los colores «Renacido» y al
 ## enfriarse queda un hilo gris. Cada malla de agua lleva su propio
@@ -21,6 +25,8 @@ extends Node3D
 const JungleParts := preload("res://scripts/world/boss_arenas/sun_temple/jungle_parts.gd")
 const WaterfallCliff := preload("res://scripts/world/boss_arenas/sun_temple/waterfall_cliff.gd")
 const WaterfallWater := preload("res://scripts/world/boss_arenas/sun_temple/waterfall_water.gd")
+const WaterfallBrook := preload(
+		"res://scripts/world/boss_arenas/sun_temple/jungle_waterfall/waterfall_brook.gd")
 ## El shader del agua. Por ruta y no con preload: un Shader guardado en una
 ## constante de script se libera tarde al cerrar.
 const WATER_SHADER_PATH := "res://assets/shaders/temple_waterfall.gdshader"
@@ -38,23 +44,31 @@ const SPRAY_ASH_CUTOFF: float = 0.6
 
 @export_group("Acantilado")
 ## Ancho del acantilado de lado a lado (eje Z de este nodo), en metros.
-@export var cliff_width: float = 34.0
+@export var cliff_width: float = 40.0
 ## Alto del acantilado, en metros.
 @export var cliff_height: float = 26.0
-## Fondo del acantilado hacia atrás (eje -X de este nodo), en metros.
-@export var cliff_depth: float = 10.0
+## Fondo del acantilado hacia atrás (eje -X de este nodo), en metros (más que stream_length).
+@export var cliff_depth: float = 16.0
 ## Pisos de rocas apiladas, de abajo arriba.
-@export_range(2, 8) var tiers: int = 5
+@export_range(2, 8) var tiers: int = 6
 ## Rocas por piso, de lado a lado.
-@export_range(2, 12) var blocks_per_tier: int = 6
+@export_range(2, 12) var blocks_per_tier: int = 7
 ## Metros que cada piso se corre hacia atrás respecto del de abajo (las cornisas).
-@export var tier_step_back: float = 0.7
+@export var tier_step_back: float = 1.0
 ## Ancho de la muesca de lo alto por donde sale el agua, en metros (más que fall_width).
 @export var notch_width: float = 8.0
+## Probabilidad de que una roca de un piso tenga una cornisa con musgo que asoma (0-1).
+@export_range(0.0, 1.0) var ledge_chance: float = 0.55
+## Peñascos sueltos sobre las cornisas.
+@export_range(0, 40) var ledge_boulders: int = 12
+## Metros que suben sobre la cima los dos hombros de roca a los lados de la garganta.
+@export var crown_rise: float = 5.0
+## Ancho de cada hombro de roca, en metros.
+@export var crown_width: float = 7.0
 ## Plantas en las cornisas y en la cima (helechos y matas).
-@export_range(0, 60) var ledge_plants: int = 18
+@export_range(0, 60) var ledge_plants: int = 30
 ## Lianas que cuelgan por la cara del acantilado.
-@export_range(0, 30) var cliff_vines: int = 9
+@export_range(0, 30) var cliff_vines: int = 12
 ## Semilla de la forma: la misma semilla da la misma cascada.
 @export var shape_seed: int = 0
 
@@ -67,8 +81,8 @@ const SPRAY_ASH_CUTOFF: float = 0.6
 @export var fall_reach: float = 4.5
 ## Cuánto se abomba la cortina hacia afuera en el centro, en metros.
 @export var fall_bow: float = 0.8
-## Largo del arroyo que corre sobre la muesca antes de caer, en metros.
-@export var stream_length: float = 7.0
+## Largo del arroyo que corre sobre la muesca antes de caer, en metros (desde la garganta).
+@export var stream_length: float = 12.0
 ## Velocidad con que corre la espuma de la cortina, en metros por segundo.
 @export var fall_speed: float = 7.0
 
@@ -87,6 +101,20 @@ const SPRAY_ASH_CUTOFF: float = 0.6
 @export var rim_rock_max: float = 2.0
 ## Cuánto asoman las rocas del borde sobre el agua, en metros.
 @export var rim_rise: float = 0.6
+
+@export_group("Arroyo")
+## X donde termina la pileta del arroyo, en el espacio de este nodo, en metros (con el nodo en x = -86 del mundo, 33 la deja en x = -53).
+@export var brook_end: float = 33.0
+## Ancho del agua de la acequia, en metros.
+@export var brook_width: float = 1.6
+## Cuánto va y viene la acequia de lado a lado, en metros.
+@export var brook_meander: float = 0.4
+## Rocas por metro de arroyo en cada orilla.
+@export var brook_bank_rocks: float = 0.7
+## Helechos en las orillas del arroyo.
+@export_range(0, 40) var brook_plants: int = 8
+## Radio del agua de la pileta donde termina el arroyo, en metros.
+@export var basin_radius: float = 1.6
 
 @export_group("Neblina y espuma")
 ## Bolas de neblina a la vez al pie de la caída (0 = sin neblina).
@@ -117,6 +145,10 @@ const SPRAY_ASH_CUTOFF: float = 0.6
 @export var vine_color: Color = Color(0.24, 0.3, 0.14)
 ## Fondo de la poza, que se ve oscuro a través del agua.
 @export var pool_bed_color: Color = Color(0.1, 0.16, 0.15)
+## Piedra tallada de la acequia y de la pileta del arroyo.
+@export var basin_color: Color = Color(0.68, 0.63, 0.53)
+## Franja de oro del borde de la pileta.
+@export var gold_color: Color = Color(0.92, 0.72, 0.3)
 
 var _rng := RandomNumberGenerator.new()
 var _terrain: Terrain = null
@@ -142,6 +174,11 @@ func _ready() -> void:
 	var cliff := rocks.instance("Cliff")
 	cliff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(cliff)
+	var brook := LowPolyMesh.new(shape_seed + 1)
+	WaterfallBrook.build(self, brook, _rng)
+	if not brook.is_empty():
+		_faces += brook.face_count()
+		add_child(brook.instance("Brook"))
 	TempleKit.dress_stone(self)
 	var shader := load(WATER_SHADER_PATH) as Shader
 	_fall = _water("Fall", WaterfallWater.fall_mesh(self), shader, false, fall_speed)

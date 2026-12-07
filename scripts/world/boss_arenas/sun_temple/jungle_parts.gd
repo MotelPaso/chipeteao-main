@@ -15,6 +15,12 @@ const FROND_STEPS: Array[float] = [0.0, 0.35, 0.7, 1.0]
 const FROND_ARC: Array[float] = [0.0, 0.62, 0.72, 0.3]
 ## Medio ancho de cada sección, en fracciones del ancho de la fronda.
 const FROND_HALF: Array[float] = [0.06, 0.5, 0.4, 0.0]
+## Las secciones de una fronda arqueada (arched_frond): dónde cae cada una a lo
+## largo (0-1), cuánto sube en fracciones de su alzada (la punta cae bajo el
+## pie) y su medio ancho en fracciones del ancho.
+const ARCH_STEPS: Array[float] = [0.0, 0.3, 0.6, 0.85, 1.0]
+const ARCH_RISE: Array[float] = [0.0, 0.7, 0.75, 0.35, -0.25]
+const ARCH_HALF: Array[float] = [0.05, 0.45, 0.42, 0.25, 0.0]
 ## Cuánto más oscuro es el revés de una hoja (0-1).
 const LEAF_BACK_SHADE: float = 0.2
 ## Cuánto se arquea una hoja en rombo hacia su cara de arriba, en largos de hoja.
@@ -133,6 +139,28 @@ static func frond(mesh: LowPolyMesh, foot: Vector3, out: Vector3, reach: float, 
 	mesh.triangle(lefts[last], rights[last], lefts[last + 1], color, under)
 
 
+## Una fronda que se ve de los dos lados (la de un helecho arborescente, que
+## se mira desde abajo): sale de `foot` hacia `out`, sube `lift` metros, se
+## arquea y cae con la punta bajo el pie. `reach` es su largo en planta y
+## `width` su ancho mayor. Son catorce triángulos.
+static func arched_frond(mesh: LowPolyMesh, foot: Vector3, out: Vector3, reach: float,
+		width: float, lift: float, color: Color) -> void:
+	var side := Vector3(-out.z, 0.0, out.x).normalized()
+	var lefts := PackedVector3Array()
+	var rights := PackedVector3Array()
+	for index in ARCH_STEPS.size():
+		var center := foot + out * reach * ARCH_STEPS[index] + Vector3.UP * lift * ARCH_RISE[index]
+		lefts.append(center + side * width * ARCH_HALF[index])
+		rights.append(center - side * width * ARCH_HALF[index])
+	var under := foot + out * reach * 0.5 + Vector3.DOWN * maxf(reach, 1.0) * 2.0
+	var back := color.darkened(LEAF_BACK_SHADE)
+	var last := ARCH_STEPS.size() - 2
+	for index in last:
+		_two_faced(mesh, lefts[index], rights[index], rights[index + 1], color, back, under)
+		_two_faced(mesh, lefts[index], rights[index + 1], lefts[index + 1], color, back, under)
+	_two_faced(mesh, lefts[last], rights[last], lefts[last + 1], color, back, under)
+
+
 ## Una roca facetada (una esfera de pocas caras de semiejes `radii`, ondulada
 ## `wobble`) con musgo arriba: una cara cuyo centro queda más alto que
 ## `moss_from` (fracción del semieje vertical, de -1 a 1) es de `moss`; las
@@ -174,6 +202,18 @@ static func _rock_tone(rng: RandomNumberGenerator, face: Vector3, center: Vector
 		stone: Color, moss: Color, moss_from: float) -> Color:
 	var rise := (face.y - center.y) / maxf(half_tall, 0.01)
 	return moss if rise > moss_from + rng.randf_range(-MOSS_JITTER, MOSS_JITTER) else stone
+
+
+## El triángulo a-b-c de los dos lados: de `front` el que mira lejos de
+## `under`, de `back` el otro.
+static func _two_faced(mesh: LowPolyMesh, a: Vector3, b: Vector3, c: Vector3, front: Color,
+		back: Color, under: Vector3) -> void:
+	var middle := (a + b + c) / 3.0
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.dot(middle - under) < 0.0:
+		normal = -normal
+	mesh.triangle(a, b, c, front, middle - normal)
+	mesh.triangle(a, b, c, back, middle + normal)
 
 
 ## Hacia dónde sigue la línea `path` en su punto `index`.

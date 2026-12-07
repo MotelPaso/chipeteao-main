@@ -1,12 +1,15 @@
 extends RefCounted
 ## El ACANTILADO de la cascada del Templo del sol (ver JungleWaterfall): pisos
-## de rocas apiladas que se corren hacia atrás al subir (las cornisas), una
-## cima que baja hacia los extremos, un hueco mojado detrás de la caída y, en
-## lo alto, la roca del labio, más baja que sus vecinas, por donde corre el
-## arroyo. Además, rocas sueltas al pie, el borde de rocas mojadas de la poza y
-## su fondo oscuro, plantas en las cornisas y lianas por la cara. Todo va a la
-## LowPolyMesh que arma JungleWaterfall (color de vértice). Los valores son
-## exports de JungleWaterfall; ninguna escena usa este script.
+## de rocas apiladas que se corren hacia atrás al subir, con cornisas de musgo
+## que asoman y peñascos encima, una cima que baja hacia los extremos, un hueco
+## mojado detrás de la caída y, en lo alto, la roca del labio, más baja que sus
+## vecinas, por donde corre el arroyo. El arroyo nace en una garganta entre dos
+## hombros de roca más altos que la cima, cerrada atrás por otra roca. Además,
+## rocas sueltas al pie, el borde de rocas mojadas de la poza (abierto donde
+## sale el arroyo de abajo) y su fondo oscuro, plantas en las cornisas y lianas
+## por la cara. Todo va a la LowPolyMesh que arma JungleWaterfall (color de
+## vértice). Los valores son exports de JungleWaterfall; ninguna escena usa
+## este script.
 
 const JungleParts := preload("res://scripts/world/boss_arenas/sun_temple/jungle_parts.gd")
 
@@ -32,7 +35,22 @@ const RECESS_MARGIN: float = 1.5
 ## Cuánto baja la cima en los extremos del acantilado (0-1 de su alto).
 const RIDGE_DROP: float = 0.35
 ## Rocas sueltas al pie, a los lados de la caída, y su radio mínimo y máximo en metros.
-const TALUS_ROCKS: int = 6
+const TALUS_ROCKS: int = 10
+## Cornisas: cuánto se meten bajo el piso de arriba y cuánto asoman sobre la
+## cara del de abajo (mínimo, máximo), y su alto bajo y sobre el piso, en metros.
+const LEDGE_TUCK: float = 0.6
+const LEDGE_REACH: Vector2 = Vector2(0.3, 1.3)
+const LEDGE_RISE: Vector2 = Vector2(0.7, 0.3)
+## Radio de un peñasco de las cornisas (mínimo, máximo), en metros.
+const BOULDER_RADIUS: Vector2 = Vector2(0.6, 1.3)
+## Metros que los hombros de la garganta quedan detrás de la cara del piso de
+## arriba, y que el pie de cada hombro baja dentro de la cima.
+const CROWN_SETBACK: float = 1.5
+const CROWN_SINK: float = 1.5
+## Metros entre la muesca y cada hombro de la garganta.
+const GORGE_MARGIN: float = 0.5
+## Metros libres entre la roca del manantial y la que cierra la garganta atrás.
+const GORGE_BACK: float = 1.2
 const TALUS_RADIUS: Vector2 = Vector2(1.2, 2.6)
 ## Metros bajo el agua del fondo de la poza, y lados de sus anillos.
 const BED_DEPTH: float = 0.15
@@ -48,7 +66,9 @@ const VINE_GAP: float = 0.8
 ## Arma el acantilado entero en `mesh`.
 static func build(fall: JungleWaterfall, mesh: LowPolyMesh, rng: RandomNumberGenerator) -> void:
 	_build_tiers(fall, mesh, rng)
+	_build_ledges(fall, mesh, rng)
 	_build_lip(fall, mesh, rng)
+	_build_crown(fall, mesh, rng)
 	_build_talus(fall, mesh, rng)
 	_build_rim(fall, mesh, rng)
 	_build_bed(fall, mesh)
@@ -156,6 +176,69 @@ static func _build_lip(fall: JungleWaterfall, mesh: LowPolyMesh,
 			fall.stone_color, fall.moss_color, 0.1, 8, 4, 0.2)
 
 
+## Las cornisas: losas de roca con musgo encima que asoman sobre la cara del
+## piso de abajo, lejos del agua; y peñascos sueltos sobre ellas.
+static func _build_ledges(fall: JungleWaterfall, mesh: LowPolyMesh,
+		rng: RandomNumberGenerator) -> void:
+	var tall := fall.cliff_height / float(fall.tiers)
+	var cell := fall.cliff_width / float(fall.blocks_per_tier)
+	var dry := fall.fall_width * 0.5 + RECESS_MARGIN
+	for tier in range(1, fall.tiers):
+		var y := float(tier) * tall
+		for slot in fall.blocks_per_tier:
+			var from := -fall.cliff_width * 0.5 + cell * float(slot)
+			var middle := from + cell * 0.5
+			var chance := rng.randf()
+			var trim := Vector2(rng.randf_range(0.5, 1.2), rng.randf_range(0.5, 1.2))
+			var reach := rng.randf_range(LEDGE_REACH.x, LEDGE_REACH.y)
+			if chance >= fall.ledge_chance or absf(middle) < dry + cell * 0.5 \
+					or y > ridge(fall, middle) - 1.0:
+				continue
+			block(mesh, rng, Vector2(front(fall, tier) - LEDGE_TUCK, front(fall, tier - 1) + reach),
+					Vector2(y - LEDGE_RISE.x, y + LEDGE_RISE.y),
+					Vector2(from + trim.x, from + cell - trim.y), fall.stone_color, fall.moss_color,
+					true)
+	for _boulder in fall.ledge_boulders:
+		var tier := rng.randi_range(1, fall.tiers - 1)
+		var z := rng.randf_range(dry + 1.0, fall.cliff_width * 0.5 - 1.5) \
+				* (-1.0 if rng.randf() < 0.5 else 1.0)
+		var radius := rng.randf_range(BOULDER_RADIUS.x, BOULDER_RADIUS.y)
+		var y := float(tier) * tall
+		if y > ridge(fall, z) - 1.0:
+			continue
+		var at := Vector3(front(fall, tier) + 0.5, y + radius * 0.35, z)
+		JungleParts.rock(mesh, rng, at, Vector3(radius, radius * 0.7, radius * 0.9),
+				fall.stone_color, fall.moss_color, 0.1, 7, 4, 0.2)
+
+
+## La garganta de lo alto, de donde viene el arroyo: un hombro de roca a cada
+## lado de la muesca, más alto que la cima y corrido atrás de la cara, con un
+## pico encima; y otra roca que cierra la garganta detrás del manantial.
+static func _build_crown(fall: JungleWaterfall, mesh: LowPolyMesh,
+		rng: RandomNumberGenerator) -> void:
+	if fall.crown_rise <= 0.0 or fall.crown_width <= 0.0:
+		return
+	var gap := notch_span(fall)
+	var face := front(fall, fall.tiers - 1) - CROWN_SETBACK
+	var back := -fall.cliff_depth
+	for side: float in [-1.0, 1.0]:
+		var near := (gap.y if side > 0.0 else -gap.x) + GORGE_MARGIN
+		var zs := Vector2(near, near + fall.crown_width) * side
+		var base := ridge(fall, (zs.x + zs.y) * 0.5) - CROWN_SINK
+		var peak := fall.cliff_height + fall.crown_rise * rng.randf_range(0.8, 1.0)
+		block(mesh, rng, Vector2(back, face), Vector2(base, lerpf(base, peak, 0.7)), zs,
+				fall.stone_color, fall.moss_color, false)
+		var crest := Vector2(lerpf(zs.x, zs.y, 0.2), lerpf(zs.x, zs.y, 0.85))
+		block(mesh, rng, Vector2(back + 1.0, face - rng.randf_range(1.0, 2.5)),
+				Vector2(lerpf(base, peak, 0.6), peak), crest, fall.stone_color, fall.moss_color,
+				false)
+	var spring := fall.lip_point().x - fall.stream_length - GORGE_BACK
+	if spring - back > 0.5:
+		block(mesh, rng, Vector2(back, spring), Vector2(fall.cliff_height - CROWN_SINK,
+				fall.cliff_height + fall.crown_rise * 0.7), Vector2(gap.x - 1.0, gap.y + 1.0),
+				fall.wet_stone_color, fall.moss_color, false)
+
+
 ## Rocas sueltas al pie del acantilado, a los lados de la caída.
 static func _build_talus(fall: JungleWaterfall, mesh: LowPolyMesh,
 		rng: RandomNumberGenerator) -> void:
@@ -179,6 +262,10 @@ static func _build_rim(fall: JungleWaterfall, mesh: LowPolyMesh,
 	for index in fall.rim_rocks:
 		var angle := TAU * (float(index) + rng.randf_range(-0.3, 0.3)) / float(fall.rim_rocks)
 		var radius := rng.randf_range(fall.rim_rock_min, fall.rim_rock_max)
+		# Hacia +X el borde queda abierto: por ahí sale el arroyo.
+		var outlet := (fall.brook_width * 0.5 + 0.45 + radius) / maxf(fall.pool_radius, 0.1)
+		if absf(wrapf(angle, -PI, PI)) < outlet:
+			continue
 		var at := fall.pool_center + Vector3(cos(angle), 0.0, sin(angle)) \
 				* (fall.pool_radius + radius * 0.35)
 		var top := level + fall.rim_rise * rng.randf_range(0.6, 1.3)

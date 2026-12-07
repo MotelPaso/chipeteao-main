@@ -5,6 +5,7 @@ shader_type spatial;
 // ALFA de su color de vértice (LowPolyMesh.role, constantes en TempleKit):
 //   1.0  lo de siempre: piedra, corteza, hojas
 //   0.5  oro: incrustaciones que se ponen al rojo
+//   0.15 acequia: un canal ancho, con agua en la arena verde y lava en el infierno
 //   0.0  canal: juntas y surcos por donde corre la lava
 // También cuenta como oro, sin pedirlo, lo pintado de un color cálido, vivo y
 // claro (el sol del piso, las incrustaciones del ídolo y de los relieves).
@@ -40,6 +41,12 @@ uniform float floor_height = 0.0;
 // Qué tan claro y qué tan vivo tiene que ser un color cálido para contar como oro (0-1).
 uniform float gold_value : hint_range(0.0, 1.0) = 0.55;
 uniform float gold_saturation : hint_range(0.0, 1.0) = 0.62;
+
+group_uniforms Agua;
+// Agua de las acequias en la arena verde: lo hondo, lo bajo y qué tan rápido corre.
+uniform vec3 water_deep : source_color = vec3(0.04, 0.27, 0.3);
+uniform vec3 water_shallow : source_color = vec3(0.22, 0.62, 0.58);
+uniform float water_flow = 0.25;
 
 group_uniforms Infierno;
 // Basalto en que queda la piedra, y cuánto conserva de su color (0-1).
@@ -163,6 +170,7 @@ void vertex() {
 void fragment() {
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	float channel = 1.0 - step(0.25, COLOR.a);
+	float canal = channel * step(0.08, COLOR.a);
 	float green = smoothstep(leaf_threshold, leaf_threshold + 0.08,
 			base.g - max(base.r, base.b));
 	// Oro: el que lo pide con su papel, y lo cálido, vivo y claro.
@@ -185,11 +193,14 @@ void fragment() {
 	float streak = value_noise(vec2(uv.x * 1.9, uv.y * 0.25));
 	tone -= wall * streak_amount * smoothstep(0.55, 0.9, streak) * plain;
 	base *= tone;
+	// Las acequias llevan agua mientras la arena está verde.
+	float ripple = value_noise(world_pos.xz * 1.4 + vec2(TIME, TIME * 0.7) * water_flow);
+	base = mix(base, mix(water_deep, water_shallow, smoothstep(0.35, 0.75, ripple)), canal);
 	// El mismo frente que el suelo (forest_ground.gdshader): tienen que coincidir.
 	float front_noise = (value_noise(world_pos.xz * 0.08) - 0.5) * burn_edge * 2.0;
 	float burnt = burn_radius <= 0.0 ? 0.0 : 1.0 - smoothstep(burn_radius - burn_edge,
 			burn_radius, distance(world_pos.xz, burn_origin.xz) + front_noise);
-	ROUGHNESS = mix(roughness, 0.35, gold);
+	ROUGHNESS = mix(mix(roughness, 0.35, gold), 0.12, canal);
 	METALLIC = gold * 0.55;
 	if (burnt <= 0.0) {
 		ALBEDO = base;
@@ -217,8 +228,9 @@ void fragment() {
 				+ value_noise(world_pos.xz * 2.3 - vec2(drift * 0.7, drift * 0.4)) * 0.4;
 		vec3 molten = mix(crust, mix(lava, core, smoothstep(0.55, 0.9, melt)),
 				smoothstep(0.22, 0.55, melt));
-		float far = mix(1.0, lava_far, smoothstep(lava_near, lava_fade,
-				distance(world_pos, CAMERA_POSITION_WORLD)));
+		// Las juntas lejanas se apagan un poco; una acequia es ancha y no titila.
+		float far = mix(mix(1.0, lava_far, smoothstep(lava_near, lava_fade,
+				distance(world_pos, CAMERA_POSITION_WORLD))), 1.0, canal);
 		vec3 channel_glow = molten * lava_glow * (0.6 + 0.4 * melt) * far;
 		// Follaje: carbón del color del fuego y llamas que suben en parches.
 		vec3 fire = mix(fire_color, ascended_fire_color, ascended);

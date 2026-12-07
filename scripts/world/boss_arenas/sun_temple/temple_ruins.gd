@@ -1,19 +1,30 @@
 class_name TempleRuins
 extends Node3D
 ## El cerco en ruinas del patio del Templo del sol, todo por FUERA de la
-## plaza: un anillo de muros bajos escalonados (cada escalón más alto hacia
-## afuera) partido en tramos, con derrumbes llenos de bloques caídos, musgo,
-## lianas y algún bloque suelto arriba. Deja dos aberturas: al norte, donde
-## baja la escalera de la pirámide, y al sur, la entrada, con una puerta de
-## dos pilares y dintel tallado y la calzada de losas que sale por ella. Por
-## el cerco hay estelas y estatuas rotas con soles tallados.
+## plaza y detrás de las gradas (TempleTerraces): un anillo de muros
+## escalonados (cada escalón más alto hacia afuera, contados desde
+## `wall_base`, el alto de las gradas) partido en tramos, con derrumbes llenos
+## de bloques caídos, trechos caídos sin sus escalones de arriba, musgo,
+## lianas y algún bloque suelto arriba. Deja tres aberturas: al norte, donde
+## baja la escalera de la pirámide, al oeste, la de la cascada, y al sur, la
+## entrada, con una puerta de dos pilares y dintel tallado y la calzada de
+## losas que sale por ella, con un par de estelas cada tanto. Por el cerco hay
+## estelas y estatuas rotas con soles tallados.
 ##
 ## Va en el origen de la arena y no choca con nada: es puro dibujo. Todo se
 ## arma en _ready desde `shape_seed` en tres mallas (una por tercio del
 ## anillo, así la cámara no dibuja lo que tiene a la espalda) que arden con el
 ## infierno de Mythos; los muros y la calzada siguen el suelo del Terrain. La
-## puerta y la calzada las arma RuinGate y las estelas, RuinStelae (los dos en
-## temple_ruins/, junto a este script).
+## puerta y la calzada las arma RuinGate; las estelas, RuinStelae; las de la
+## calzada, RuinRoadStelae; los derrumbes y trechos caídos, RuinCollapse (todos
+## en temple_ruins/, junto a este script).
+
+const RuinCollapse := preload(
+		"res://scripts/world/boss_arenas/sun_temple/temple_ruins/ruin_collapse.gd")
+const RuinMasonry := preload(
+		"res://scripts/world/boss_arenas/sun_temple/temple_ruins/ruin_masonry.gd")
+const RuinRoadStelae := preload(
+		"res://scripts/world/boss_arenas/sun_temple/temple_ruins/ruin_road_stelae.gd")
 
 ## Tercios del anillo, de a 120° desde el norte (-Z) hacia el este (+X):
 ## noreste, sur (con la puerta y la calzada) y noroeste.
@@ -33,16 +44,20 @@ const EDGE_MARGIN: float = 0.5
 @export_group("Cerco")
 ## Semilla de la forma: la misma semilla da las mismas ruinas.
 @export var shape_seed: int = 0
-## Radio donde empieza el cerco (el borde del remate que mira a la plaza), en metros.
-@export var inner_radius: float = 52.6
+## Radio donde empieza el cerco (el borde del remate que mira a la plaza), en metros: detrás de las gradas.
+@export var inner_radius: float = 62.5
 ## Radio donde termina el cerco, en metros.
-@export var outer_radius: float = 60.0
+@export var outer_radius: float = 67.0
+## Altura sobre el suelo desde donde se cuentan los escalones del muro, en metros (el alto de las gradas de delante).
+@export var wall_base: float = 2.7
 ## Alto de cada escalón del cerco, de adentro hacia afuera, en metros (uno por escalón).
 @export var step_heights: PackedFloat32Array = PackedFloat32Array([1.2, 2.1, 3.0])
 ## Medio ancho de la abertura norte, por donde baja la escalera de la pirámide, en metros de X.
 @export var north_opening: float = 13.0
 ## Medio ancho de la abertura sur, la de la puerta, en metros de X.
 @export var south_opening: float = 6.0
+## Medio ancho de la abertura oeste, la de la cascada, en metros de Z (0 = sin abertura).
+@export var west_opening: float = 19.0
 ## Zonas (X, Z, ancho, fondo) donde no va ningún muro: el pie de la pirámide.
 @export var keep_clear: Array[Rect2] = [Rect2(-21.0, -99.0, 42.0, 41.5)]
 
@@ -67,6 +82,12 @@ const EDGE_MARGIN: float = 0.5
 @export_range(0.0, 1.0) var crumble_chance: float = 0.35
 ## Cuánto baja como mucho un trozo desmoronado, en fracción de su alto (0-1).
 @export_range(0.0, 1.0) var crumble_depth: float = 0.35
+## Probabilidad de que un tramo tenga un trecho caído, sin sus escalones de arriba (0-1).
+@export_range(0.0, 1.0) var fallen_chance: float = 0.5
+## Largo mínimo de un trecho caído, en metros.
+@export var fallen_length_min: float = 4.0
+## Largo máximo de un trecho caído, en metros.
+@export var fallen_length_max: float = 8.0
 
 @export_group("Escombros y desgaste")
 ## Bloques caídos por metro de derrumbe.
@@ -102,13 +123,25 @@ const EDGE_MARGIN: float = 0.5
 ## Z donde empieza la calzada, en metros.
 @export var causeway_start: float = 56.0
 ## Z donde termina la calzada, en metros.
-@export var causeway_end: float = 98.0
+@export var causeway_end: float = 97.0
 ## Ancho de la calzada con sus piedras de borde, en metros.
-@export var causeway_width: float = 8.0
+@export var causeway_width: float = 7.0
 ## Matas de maleza en la calzada.
 @export_range(0, 200) var causeway_weeds: int = 50
 ## Probabilidad de que falte una losa de la calzada (0-1).
 @export_range(0.0, 1.0) var missing_flag_chance: float = 0.06
+## Metros finales de la calzada en que faltan cada vez más losas (se pierde en la selva).
+@export var causeway_fade: float = 10.0
+## Metros entre un par de estelas de la calzada y el siguiente (el primero, a esa distancia de la puerta).
+@export var road_stela_spacing: float = 12.0
+## Alto de una estela de la calzada, en metros.
+@export var road_stela_height: float = 2.8
+## Metros entre el borde de la calzada y cada estela.
+@export var road_stela_margin: float = 1.0
+## Cuánto se hunde el último par de estelas, en fracción de su alto (0-1).
+@export_range(0.0, 0.9) var road_last_sink: float = 0.45
+## Cuánto se ladea el último par de estelas, en radianes.
+@export_range(0.0, 0.8) var road_last_lean: float = 0.3
 
 @export_group("Colores")
 ## Piedra de los muros.
@@ -136,8 +169,7 @@ var _meshes: Array[LowPolyMesh] = []
 var _triangles: int = 0
 ## Lo alto de cada trozo del escalón de adentro: (desde, hasta, alto) en radianes y metros.
 var _inner_tops: Array[Vector3] = []
-## Los derrumbes: (desde, hasta) en radianes.
-var _breaches: Array[Vector2] = []
+var _collapse: RuinCollapse = null
 
 
 func _ready() -> void:
@@ -147,11 +179,13 @@ func _ready() -> void:
 		_terrain.ensure_built()
 	for sector in SECTOR_NAMES.size():
 		_meshes.append(LowPolyMesh.new(shape_seed + sector))
+	_collapse = RuinCollapse.new(self, _rng)
 	if not step_heights.is_empty():
 		for arc: Vector2 in _arcs():
 			_build_arc(arc)
-	RuinStelae.new(self, _rng).build(_inner_tops, _breaches)
+	RuinStelae.new(self, _rng).build(_inner_tops, _collapse.breaches())
 	RuinGate.new(self, _rng).build()
+	RuinRoadStelae.new(self, _rng).build()
 	for sector in SECTOR_NAMES.size():
 		if not _meshes[sector].is_empty():
 			_triangles += _meshes[sector].face_count()
@@ -191,12 +225,40 @@ func ground_y(local: Vector3) -> float:
 	return _terrain.height_at(spot.x, spot.z) - global_position.y
 
 
-## Los dos arcos (desde, hasta) en radianes donde puede haber muro: el este y
-## el oeste, entre la abertura norte y la sur.
+## True si alguna esquina del trozo cae en una zona libre (el pie de la pirámide).
+func kept_clear(angles: Vector2, radii: Vector2) -> bool:
+	for theta: float in [angles.x, angles.y]:
+		for radius: float in [radii.x, radii.y]:
+			if in_keep_clear(polar(theta, radius)):
+				return true
+	return false
+
+
+## True si el punto local `spot` cae en una zona libre (solo cuentan X y Z).
+func in_keep_clear(spot: Vector3) -> bool:
+	for zone: Rect2 in keep_clear:
+		if zone.has_point(Vector2(spot.x, spot.z)):
+			return true
+	return false
+
+
+## Los arcos (desde, hasta) en radianes donde puede haber muro: entre la
+## abertura norte, la sur y, si la hay, la oeste.
 func _arcs() -> Array[Vector2]:
 	var north := asin(clampf(north_opening / inner_radius, 0.0, 1.0))
 	var south := asin(clampf(south_opening / inner_radius, 0.0, 1.0))
-	return [Vector2(north, PI - south), Vector2(PI + south, TAU - north)]
+	var west := asin(clampf(west_opening / inner_radius, 0.0, 1.0))
+	var arcs: Array[Vector2] = [Vector2(north, PI - south)]
+	if west > 0.0:
+		arcs.append(Vector2(PI + south, PI * 1.5 - west))
+		arcs.append(Vector2(PI * 1.5 + west, TAU - north))
+	else:
+		arcs.append(Vector2(PI + south, TAU - north))
+	var out: Array[Vector2] = []
+	for arc: Vector2 in arcs:
+		if arc.y - arc.x > 0.001:
+			out.append(arc)
+	return out
 
 
 ## Reparte un arco en tramos de muro separados por derrumbes. Los extremos
@@ -215,114 +277,80 @@ func _build_arc(arc: Vector2) -> void:
 		gap = maxf(minf(gap, arc.y - (at + length) - 1.0 / middle), 0.0)
 		_build_segment(Vector2(at, at + length), after_breach, gap > 0.0)
 		if gap > 0.0:
-			_build_breach(Vector2(at + length, at + length + gap))
+			_collapse.breach(Vector2(at + length, at + length + gap))
 		after_breach = gap > 0.0
 		at += length + gap
 
 
 ## Un tramo de muro entre los ángulos `span`: cada escalón partido en trozos.
-## Los trozos que dan a un derrumbe quedan más desmoronados.
+## Los trozos que dan a un derrumbe quedan más desmoronados; los de un trecho
+## caído pierden sus escalones de arriba, que quedan tirados encima.
 func _build_segment(span: Vector2, ragged_start: bool, ragged_end: bool) -> void:
+	var fallen := _fallen_span(span)
 	for step in step_heights.size():
 		var inner := inner_radius + step_width() * float(step)
 		var radii := Vector2(inner + (COPING_PROUD if step == 0 else 0.0), inner + step_width())
 		var count := maxi(roundi((span.y - span.x) * (radii.x + radii.y) * 0.5 / chunk_length), 1)
 		var slice := (span.y - span.x) / float(count)
 		for index in count:
+			var chunk := Vector2(span.x + slice * float(index), span.x + slice * float(index + 1))
+			var middle := (chunk.x + chunk.y) * 0.5
 			var ragged := (ragged_start and index == 0) or (ragged_end and index == count - 1)
-			_build_chunk(step, Vector2(span.x + slice * float(index),
-					span.x + slice * float(index + 1)), radii, ragged)
+			_build_chunk(step, chunk, radii, ragged, middle > fallen.x and middle < fallen.y)
+	if fallen.y > fallen.x:
+		_collapse.fallen(fallen)
+
+
+## Dónde cae el trecho caído del tramo `span` (desde, hasta, en radianes), o
+## un tramo vacío si este no tiene. Deja al menos un metro entero a cada lado.
+func _fallen_span(span: Vector2) -> Vector2:
+	var middle := (inner_radius + outer_radius) * 0.5
+	var room := (span.y - span.x) * middle - 2.0
+	if _rng.randf() >= fallen_chance or room < fallen_length_min:
+		return Vector2.ZERO
+	var length := minf(_rng.randf_range(fallen_length_min, fallen_length_max), room) / middle
+	var from := _rng.randf_range(span.x + 1.0 / middle, span.y - 1.0 / middle - length)
+	return Vector2(from, from + length)
 
 
 ## Un trozo de un escalón: el relleno oscuro bajo él (salvo el de adentro), la
 ## piedra oscura detrás de sus juntas, sus hiladas con el remate arriba y lo
-## que tiene encima o colgando.
-func _build_chunk(step: int, angles: Vector2, radii: Vector2, ragged: bool) -> void:
-	if _kept_clear(angles, radii):
+## que tiene encima o colgando. Los escalones se cuentan desde `wall_base`;
+## en un trecho caído (`fallen`) los de atrás quedan a la altura del primero.
+func _build_chunk(step: int, angles: Vector2, radii: Vector2, ragged: bool,
+		fallen: bool) -> void:
+	if kept_clear(angles, radii):
 		return
 	var nominal := step_heights[step]
 	var height := nominal
-	if ragged:
+	if fallen and step > 0:
+		height = step_heights[0] * _rng.randf_range(0.5, 1.0)
+	elif ragged or fallen:
 		height -= nominal * _rng.randf_range(crumble_depth * 0.6, crumble_depth * 1.4)
 	elif _rng.randf() < crumble_chance:
 		height -= nominal * _rng.randf_range(0.1, crumble_depth)
 	var theta := (angles.x + angles.y) * 0.5
 	var ground := ground_y(polar(theta, (radii.x + radii.y) * 0.5))
-	var top := ground + maxf(height, 0.3)
+	var top := ground + wall_base + maxf(height, 0.3)
 	var bottom := ground - GROUND_SINK
 	var mesh := mesh_at(theta)
 	if step > 0:
-		bottom = minf(ground + step_heights[step - 1] - 0.3, top - 0.3)
-		_lay_fill(mesh, angles, radii, ground - GROUND_SINK, bottom + 0.01)
-	_lay_back(mesh, angles, radii.x, bottom, top)
+		bottom = minf(ground + wall_base + step_heights[step - 1] - 0.3, top - 0.3)
+		RuinMasonry.fill(self, mesh, angles, radii, Vector2(ground - GROUND_SINK, bottom + 0.01))
+	RuinMasonry.back(self, mesh, angles, radii.x, Vector2(bottom, top))
+	# Lo que queda detrás de las gradas es un zócalo de una sola hilada alta.
+	var podium := ground + wall_base
+	if step == 0 and wall_base > course_height and top - podium > 0.25:
+		RuinMasonry.course(self, _rng, mesh, angles, radii, Vector2(bottom, podium), 1, false)
+		bottom = podium
 	var courses := maxi(roundi((top - bottom) / course_height), 1)
 	var course := (top - bottom) / float(courses)
 	for row in courses:
-		_lay_course(mesh, angles, radii, bottom + course * float(row),
-				bottom + course * float(row + 1), row, row == courses - 1)
+		RuinMasonry.course(self, _rng, mesh, angles, radii, Vector2(bottom + course * float(row),
+				bottom + course * float(row + 1)), row, row == courses - 1)
 	if step == 0:
 		_inner_tops.append(Vector3(angles.x, angles.y, top))
 	_dress_chunk(mesh, angles, radii, top, bottom)
-
-
-## Una hilada de sillares entre los ángulos `angles` y los radios `radii`, de
-## `bottom` a `top`, con las juntas corridas de una fila a la otra. El remate
-## (`coping`) sobresale hacia la plaza y es más claro.
-func _lay_course(mesh: LowPolyMesh, angles: Vector2, radii: Vector2, bottom: float, top: float,
-		row: int, coping: bool) -> void:
-	var middle := (radii.x + radii.y) * 0.5
-	var at := angles.x
-	var piece := _rng.randf_range(block_length_min, block_length_max) * (0.5 if row % 2 == 1 else 1.0)
-	while angles.y - at > 0.0005:
-		var arc := maxf(piece, 0.3) / middle
-		if angles.y - at - arc < block_length_min * 0.5 / middle:
-			arc = angles.y - at
-		_lay_brick(mesh, Vector2(at, at + arc), radii, Vector2(bottom, top), coping)
-		at += arc
-		piece = _rng.randf_range(block_length_min, block_length_max)
-
-
-## Un sillar de la hilada: ocupa del radio de adentro al de afuera, así el
-## escalón es macizo y su cara de arriba es la terraza.
-func _lay_brick(mesh: LowPolyMesh, angles: Vector2, radii: Vector2, rise: Vector2,
-		coping: bool) -> void:
-	var theta := (angles.x + angles.y) * 0.5
-	var out := polar(theta, 1.0)
-	var along := Vector3(cos(theta), 0.0, sin(theta))
-	var middle := (radii.x + radii.y) * 0.5
-	var length := 2.0 * middle * sin((angles.y - angles.x) * 0.5) - BLOCK_JOINT
-	var inner := radii.x - (COPING_PROUD if coping else _rng.randf_range(0.0, BLOCK_PROUD_MAX))
-	var depth := radii.y - inner
-	var color := (carving_color if coping else stone_color).lerp(stone_dark_color,
-			_rng.randf_range(0.0, 0.25))
-	if _rng.randf() < mossy_block_chance:
-		color = color.lerp(moss_color, _rng.randf_range(0.25, 0.5))
-	var center := out * (inner + depth * 0.5) + Vector3.UP * (rise.x + rise.y) * 0.5
-	mesh.block(Transform3D(Basis(out, Vector3.UP, along), center),
-			Vector3(depth, rise.y - rise.x, length), color)
-
-
-## El relleno macizo de un escalón por debajo de sus hiladas: lo tapa el
-## escalón de adelante, pero cierra la vista en los derrumbes.
-func _lay_fill(mesh: LowPolyMesh, angles: Vector2, radii: Vector2, bottom: float,
-		top: float) -> void:
-	var theta := (angles.x + angles.y) * 0.5
-	var out := polar(theta, 1.0)
-	var length := 2.0 * radii.y * sin((angles.y - angles.x) * 0.5)
-	mesh.block(Transform3D(Basis(out, Vector3.UP, Vector3(cos(theta), 0.0, sin(theta))),
-			out * (radii.x + radii.y) * 0.5 + Vector3.UP * (bottom + top) * 0.5),
-			Vector3(radii.y - radii.x, top - bottom, length), stone_dark_color)
-
-
-## La piedra oscura justo detrás de la cara de los sillares: es lo que se ve
-## por las juntas (y no deja ver a través del muro).
-func _lay_back(mesh: LowPolyMesh, angles: Vector2, radius: float, bottom: float,
-		top: float) -> void:
-	var near := polar(angles.x, radius + 0.04)
-	var far := polar(angles.y, radius + 0.04)
-	mesh.plate(near + Vector3.UP * bottom, far + Vector3.UP * bottom, far + Vector3.UP * top,
-			near + Vector3.UP * top, stone_dark_color.darkened(0.3),
-			polar((angles.x + angles.y) * 0.5, radius + 1.0) + Vector3.UP * (bottom + top) * 0.5)
 
 
 ## Lo que tiene un trozo encima o colgando: musgo arriba, una liana hacia la
@@ -349,54 +377,5 @@ func _dress_chunk(mesh: LowPolyMesh, angles: Vector2, radii: Vector2, top: float
 				vine_color.lerp(moss_color, _rng.randf() * 0.4))
 	if _rng.randf() < loose_block_chance and radii.y - radii.x > EDGE_MARGIN * 2.0 + 0.4:
 		var reach := _rng.randf_range(radii.x + EDGE_MARGIN, radii.y - EDGE_MARGIN)
-		_rubble(mesh, polar(theta, reach) + Vector3.UP * top, Vector2(0.5, 1.1))
-
-
-## Un derrumbe entre dos tramos: lo que queda de la primera hilada del
-## escalón de adentro y un montón de bloques caídos por el suelo.
-func _build_breach(angles: Vector2) -> void:
-	_breaches.append(angles)
-	var theta := (angles.x + angles.y) * 0.5
-	var mesh := mesh_at(theta)
-	var radii := Vector2(inner_radius + COPING_PROUD, inner_radius + step_width())
-	if not _kept_clear(angles, radii):
-		var ground := ground_y(polar(theta, (radii.x + radii.y) * 0.5))
-		var stub := ground + _rng.randf_range(0.2, 0.5)
-		_lay_back(mesh, angles, radii.x, ground - GROUND_SINK, stub)
-		_lay_course(mesh, angles, radii, ground - GROUND_SINK, stub, 0, false)
-	var middle := (inner_radius + outer_radius) * 0.5
-	for _piece in roundi((angles.y - angles.x) * middle * rubble_per_meter):
-		var spot := polar(_rng.randf_range(angles.x, angles.y),
-				_rng.randf_range(inner_radius + 0.9, outer_radius - 0.4))
-		if _in_keep_clear(spot):
-			continue
-		spot.y = ground_y(spot)
-		_rubble(mesh_at(theta), spot, Vector2(0.4, 1.3))
-
-
-## Un bloque caído apoyado en `at`: de `size_range` metros de largo, girado y
-## medio hundido.
-func _rubble(mesh: LowPolyMesh, at: Vector3, size_range: Vector2) -> void:
-	var size := Vector3(_rng.randf_range(size_range.x, size_range.y),
-			_rng.randf_range(size_range.x, size_range.y) * 0.6,
-			_rng.randf_range(size_range.x, size_range.y) * 0.75)
-	var turn := Basis(Vector3.UP, _rng.randf() * TAU) \
-			* Basis(Vector3.RIGHT, _rng.randf_range(-0.45, 0.45))
-	mesh.block(Transform3D(turn, at + Vector3.UP * size.y * 0.25), size,
-			stone_color.lerp(stone_dark_color, _rng.randf_range(0.2, 0.7)))
-
-
-## True si alguna esquina del trozo cae en una zona libre (el pie de la pirámide).
-func _kept_clear(angles: Vector2, radii: Vector2) -> bool:
-	for theta: float in [angles.x, angles.y]:
-		for radius: float in [radii.x, radii.y]:
-			if _in_keep_clear(polar(theta, radius)):
-				return true
-	return false
-
-
-func _in_keep_clear(spot: Vector3) -> bool:
-	for zone: Rect2 in keep_clear:
-		if zone.has_point(Vector2(spot.x, spot.z)):
-			return true
-	return false
+		RuinCollapse.rubble(mesh, _rng, polar(theta, reach) + Vector3.UP * top, Vector2(0.5, 1.1),
+				stone_color, stone_dark_color)

@@ -1,19 +1,29 @@
 class_name PlazaFloor
 extends Node3D
 ## El piso de la plaza del Templo del sol: una sola malla de losas de piedra
-## irregulares, casi cuadradas, con juntas oscuras entre ellas. Algunas losas
-## tienen musgo, otras están partidas y alguna falta (se ve la tierra); hay
-## musgo en las juntas, más hacia el borde. En el centro, un sol de mosaico
-## (PlazaEmblem, en plaza_floor/) y desde él, calles de procesión de losas más
-## claras y gastadas hacia el norte (la pirámide), el sur (la puerta), el este
-## y el oeste. El borde es un anillo de piedras más oscuras.
+## irregulares, casi cuadradas, con juntas oscuras entre ellas. En el centro,
+## un sol de mosaico con su guarda de dientes (PlazaEmblem); a su alrededor
+## una acequia redonda, otra cerca del borde y cuatro rectas en las
+## diagonales que las unen, todas con bordillo (PlazaCanals). Desde el sol
+## salen calles de procesión de losas más claras hacia el norte (la
+## pirámide), el sur (la puerta), el este y el oeste, con losas con un sol de
+## oro a lo largo y en un anillo. El piso está sano cerca del centro y roto
+## hacia el borde: losas partidas, musgo y grupos de losas que faltan, con
+## tierra, piedritas y pasto (PlazaPaving, PlazaDetails). El borde es un
+## anillo de piedras más oscuras.
 ##
 ## Va en el origen y no choca con nada: lo que se pisa es el suelo del
 ## Terrain, que el piso sigue (si es plano, la capa de juntas es un solo
-## disco). Las losas quedan bajas a propósito: los avisos de ataque de los
-## jefes se dibujan a 4-7 cm del suelo y tienen que verse encima. Todo se
-## arma en _ready desde `shape_seed`. No proyecta sombra (es plano) y arde con
-## el infierno de Mythos.
+## disco; sin Terrain, el suelo es la altura 0). Todo queda a 4 cm del suelo
+## como mucho: los avisos de ataque de los jefes se dibujan a 4-7 cm y tienen
+## que verse encima. Todo se arma en _ready desde `shape_seed`. No proyecta
+## sombra (es plano) y arde con el infierno de Mythos: las juntas se llenan
+## de lava, las acequias pasan de agua a lava y el oro brilla.
+
+const PlazaCanals := preload("res://scripts/world/boss_arenas/sun_temple/plaza_floor/plaza_canals.gd")
+const PlazaDetails := preload("res://scripts/world/boss_arenas/sun_temple/plaza_floor/plaza_details.gd")
+const PlazaPaving := preload("res://scripts/world/boss_arenas/sun_temple/plaza_floor/plaza_paving.gd")
+const Geo := preload("res://scripts/world/boss_arenas/sun_temple/plaza_floor/plaza_geometry.gd")
 
 ## Lados del disco de juntas.
 const JOINT_SIDES: int = 56
@@ -21,15 +31,8 @@ const JOINT_SIDES: int = 56
 const JOINT_RING_STEP: float = 3.0
 ## Diferencia de altura del suelo, en metros, por debajo de la cual se lo toma por plano.
 const FLAT_TOLERANCE: float = 0.004
-## Superficie mínima de una losa recortada por un borde, en m².
-const MIN_STONE_AREA: float = 0.3
-## Hueco de la grieta de una losa partida, en metros.
-const CRACK_GAP: float = 0.04
 ## Largo de cada piedra del anillo del borde, en metros.
 const EDGE_STONE_LENGTH: float = 2.2
-## Piedrita suelta donde falta una losa: probabilidad (0-1) y tamaño mínimo y máximo, en metros.
-const PEBBLE_CHANCE: float = 0.4
-const PEBBLE_SIZE := Vector2(0.1, 0.18)
 
 @export_group("Piso")
 ## Semilla del piso: la misma semilla da las mismas losas.
@@ -40,10 +43,10 @@ const PEBBLE_SIZE := Vector2(0.1, 0.18)
 @export var edge_width: float = 1.1
 ## Altura media de la cara de las losas sobre el suelo, en metros. Baja: los avisos de ataque (a 4-7 cm) se dibujan encima.
 @export var floor_height: float = 0.03
-## Cuánto sube o baja cada losa al azar, en metros.
-@export var stone_height_jitter: float = 0.007
+## Cuánto sube o baja cada losa al azar, en metros (con el ladeo, una esquina no pasa de floor_height + 1 cm).
+@export var stone_height_jitter: float = 0.004
 ## Cuánto se ladea cada losa: metros que sube o baja como mucho una esquina.
-@export var stone_tilt: float = 0.008
+@export var stone_tilt: float = 0.006
 
 @export_group("Losas")
 ## Lado mínimo de una losa, en metros.
@@ -54,14 +57,42 @@ const PEBBLE_SIZE := Vector2(0.1, 0.18)
 @export var joint_width: float = 0.08
 ## Cuánto puede meterse cada esquina de una losa, en metros (más = losas más irregulares y juntas más anchas).
 @export var irregularity: float = 0.1
-## Probabilidad de que una losa tenga musgo (0-1).
-@export_range(0.0, 1.0) var mossy_chance: float = 0.07
-## Probabilidad de que una losa esté partida (0-1).
-@export_range(0.0, 1.0) var cracked_chance: float = 0.07
-## Probabilidad de que falte una losa y se vea la tierra (0-1).
-@export_range(0.0, 1.0) var missing_chance: float = 0.035
+## Probabilidad de que una losa tenga musgo (0-1); sube hacia el borde.
+@export_range(0.0, 1.0) var mossy_chance: float = 0.1
+## Probabilidad de que una losa esté partida (0-1); sube hacia el borde.
+@export_range(0.0, 1.0) var cracked_chance: float = 0.12
+## Probabilidad de que falte una losa suelta en el borde del piso (0-1); en el centro, ninguna.
+@export_range(0.0, 1.0) var missing_chance: float = 0.06
 ## Manchas de musgo en las juntas (más cerca del borde).
-@export_range(0, 400) var moss_patches: int = 140
+@export_range(0, 400) var moss_patches: int = 160
+
+@export_group("Ruina")
+## Radio desde el que el piso empieza a estar roto, en metros: adentro, sano; en el anillo del borde, lo más roto.
+@export var ruin_start: float = 14.0
+## Grupos de losas vecinas que faltan (con tierra, piedritas y pasto).
+@export_range(0, 120) var broken_clusters: int = 34
+## Radio mínimo y máximo de un grupo de losas que faltan, en metros (1.3 a 2 m = de 2 a 5 losas).
+@export var cluster_radius := Vector2(1.3, 2.0)
+## Probabilidad (0-1) de que falte una piedra del bordillo de una acequia en el borde del piso.
+@export_range(0.0, 1.0) var curb_missing_chance: float = 0.06
+
+@export_group("Acequias")
+## Ancho del agua de cada acequia, en metros.
+@export var canal_width: float = 0.9
+## Distancia del borde del sol del centro al agua de la acequia redonda de adentro, en metros.
+@export var canal_ring_gap: float = 1.0
+## Radio del eje de la acequia redonda de afuera, en metros.
+@export var outer_canal_radius: float = 46.5
+## Ángulos de las acequias rectas, en grados (0 = este, 90 = sur, 270 = norte).
+@export var canal_angles: Array[float] = [45.0, 135.0, 225.0, 315.0]
+## Cuánto más abajo que la cara media de las losas corre el agua, en metros.
+@export var canal_depth: float = 0.01
+## Ancho del bordillo a cada lado del agua, en metros.
+@export var curb_width: float = 0.22
+## Cuánto sobresale el bordillo de la cara media de las losas, en metros (no más de 0.01: el aviso de ataque va a 4 cm).
+@export var curb_raise: float = 0.008
+## Largo de cada piedra del bordillo, en metros.
+@export var curb_length: float = 1.2
 
 @export_group("Sol del centro")
 ## Radio del sol de mosaico del centro, en metros.
@@ -78,6 +109,18 @@ const PEBBLE_SIZE := Vector2(0.1, 0.18)
 ## Cuánto más claras y gastadas son sus losas (0 = como las demás, 1 = del todo).
 @export_range(0.0, 1.0) var strip_wear: float = 0.75
 
+@export_group("Losas con sol")
+## Metros del centro a la primera losa con sol de cada calle.
+@export var glyph_street_start: float = 12.0
+## Metros entre una losa con sol y la siguiente a lo largo de cada calle.
+@export var glyph_spacing: float = 7.0
+## Radio del anillo de losas con sol, en metros.
+@export var glyph_ring_radius: float = 40.0
+## Losas con sol del anillo (van entre las calles y las acequias rectas).
+@export_range(0, 64) var glyph_ring_count: int = 16
+## Radio del sol de oro de una losa, hasta la punta de los rayos largos, en metros.
+@export var glyph_size: float = 0.5
+
 @export_group("Colores")
 ## Piedra de las losas.
 @export var stone_color: Color = Color(0.62, 0.58, 0.5)
@@ -91,9 +134,15 @@ const PEBBLE_SIZE := Vector2(0.1, 0.18)
 @export var moss_color: Color = Color(0.3, 0.45, 0.2)
 ## Tierra de las losas que faltan.
 @export var dirt_color: Color = Color(0.32, 0.23, 0.15)
-## Oro del sol del centro.
+## Pasto que crece donde faltan losas.
+@export var grass_color: Color = Color(0.36, 0.55, 0.2)
+## Bordillo de las acequias.
+@export var curb_color: Color = Color(0.76, 0.72, 0.62)
+## Agua de las acequias (el material del templo la pinta de agua o de lava; esto es la base).
+@export var canal_color: Color = Color(0.12, 0.3, 0.3)
+## Oro del sol del centro y de las losas con sol.
 @export var gold_color: Color = Color(0.93, 0.72, 0.28)
-## Rojo fuego del sol del centro.
+## Rojo fuego del sol del centro y de las losas con sol.
 @export var ember_color: Color = Color(0.86, 0.34, 0.14)
 ## Piedra clara del sol del centro.
 @export var pale_color: Color = Color(0.82, 0.77, 0.66)
@@ -113,9 +162,12 @@ func _ready() -> void:
 	var mesh := LowPolyMesh.new(shape_seed)
 	_build_joints(mesh)
 	_build_edge(mesh)
-	PlazaEmblem.new(self, mesh, _rng).build()
-	_build_paving(mesh)
-	_build_moss(mesh)
+	var canals := PlazaCanals.new(self, mesh, _rng)
+	PlazaEmblem.new(self, mesh, _rng).build(canals.inner_curb_start())
+	canals.build()
+	var details := PlazaDetails.new(self, mesh, _rng)
+	PlazaPaving.new(self, mesh, _rng, canals, details).build()
+	details.moss(canals)
 	_triangles = mesh.face_count()
 	var view := mesh.instance("Paving")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -166,18 +218,48 @@ func stone(mesh: LowPolyMesh, corners: PackedVector2Array, color: Color, raise: 
 	mesh.plate(points[0], points[1], points[2], points[3], color, Vector3(center.x, -10.0, center.y))
 
 
+## Una losa sin alto ni ladeo al azar, a la altura del piso más `raise`: la
+## que lleva algo incrustado encima (un sol de oro).
+func level_stone(mesh: LowPolyMesh, corners: PackedVector2Array, color: Color, raise: float) -> void:
+	var center := Geo.centroid(corners)
+	var points := PackedVector3Array()
+	for corner: Vector2 in corners:
+		points.append(Vector3(corner.x, ground_at(corner.x, corner.y) + floor_height + raise,
+				corner.y))
+	mesh.plate(points[0], points[1], points[2], points[3], color, Vector3(center.x, -10.0, center.y))
+
+
 ## Una losa con esquinas dadas en (ángulo, radio), con media junta de margen
 ## alrededor: las del anillo del borde y las del sol del centro.
 func polar_stone(mesh: LowPolyMesh, corners: Array[Vector2], color: Color, raise: float) -> void:
 	var flat := PackedVector2Array()
 	for corner: Vector2 in corners:
 		flat.append(polar(corner.x, corner.y))
-	stone(mesh, _inset(flat, joint_width * 0.5), color, raise)
+	stone(mesh, Geo.inset(flat, joint_width * 0.5), color, raise)
+
+
+## Cuánto pisó la procesión el punto `at` (X, Z): 1 en el medio de una calle,
+## 0 fuera de todas. Las calles empiezan en el borde del sol del centro.
+func wear(at: Vector2) -> float:
+	var worn := 0.0
+	var half := strip_width * 0.5
+	for direction: Vector2 in strip_directions:
+		var axis := direction.normalized()
+		if axis.is_zero_approx() or at.dot(axis) < emblem_radius - 0.5:
+			continue
+		worn = maxf(worn, 1.0 - smoothstep(half * 0.45, half, absf(at.cross(axis))))
+	return worn
+
+
+## Cuánto se arruinó el piso en `at` (X, Z): 0 hasta `ruin_start` metros del
+## centro, 1 en el anillo del borde.
+func ruin(at: Vector2) -> float:
+	return smoothstep(ruin_start, radius - edge_width, at.length())
 
 
 ## Lo más bajo que llega la cara de una losa sobre el suelo: la capa de
 ## juntas, el musgo de las juntas y la tierra van por debajo, en ese orden.
-func _stone_floor() -> float:
+func stone_floor() -> float:
 	return maxf(floor_height - stone_height_jitter - stone_tilt, 0.01)
 
 
@@ -203,7 +285,7 @@ func _build_joints(mesh: LowPolyMesh) -> void:
 
 
 func _lay_joints(mesh: LowPolyMesh) -> void:
-	var lift := _stone_floor() * 0.5
+	var lift := stone_floor() * 0.5
 	var reach := radius + 0.05
 	if _flat:
 		var y := ground_at(0.0, 0.0) + lift
@@ -228,7 +310,7 @@ func _lay_joints(mesh: LowPolyMesh) -> void:
 		previous = points
 
 
-## El anillo de piedras más oscuras del borde del piso, alguna con musgo.
+## El anillo de piedras más oscuras del borde del piso, con más musgo que el resto.
 func _build_edge(mesh: LowPolyMesh) -> void:
 	var inner := radius - edge_width
 	var count := maxi(roundi(TAU * (inner + edge_width * 0.5) / EDGE_STONE_LENGTH), 8)
@@ -236,170 +318,7 @@ func _build_edge(mesh: LowPolyMesh) -> void:
 	for index in count:
 		var from := sector * float(index)
 		var color := edge_color.lerp(joint_color, _rng.randf_range(0.0, 0.2))
-		if _rng.randf() < mossy_chance * 2.0:
+		if _rng.randf() < mossy_chance * 3.0:
 			color = color.lerp(moss_color, _rng.randf_range(0.25, 0.5))
 		polar_stone(mesh, [Vector2(from, inner), Vector2(from + sector, inner),
 				Vector2(from + sector, radius), Vector2(from, radius)], color, 0.004)
-
-
-## Las losas comunes, en filas de fondo al azar con las juntas corridas, del
-## sol del centro hasta el anillo del borde.
-func _build_paving(mesh: LowPolyMesh) -> void:
-	var inner := emblem_radius + joint_width * 0.5
-	var outer := radius - edge_width - joint_width * 0.5
-	var z := -outer
-	while z < outer:
-		var depth := _rng.randf_range(stone_size_min, stone_size_max)
-		var x := -outer - _rng.randf_range(0.0, stone_size_max)
-		while x < outer:
-			var width := _rng.randf_range(stone_size_min, stone_size_max)
-			_lay_stone(mesh, Rect2(x, z, width, depth), inner, outer)
-			x += width
-		z += depth
-
-
-## Una losa en la celda `cell` (X, Z): se achica media junta por lado, cada
-## esquina se mete un poco al azar y lo que cae fuera del anillo entre
-## `inner` y `outer` se recorta contra él. Alguna falta (queda la tierra) o
-## está partida; en las calles, son más claras y no tienen musgo.
-func _lay_stone(mesh: LowPolyMesh, cell: Rect2, inner: float, outer: float) -> void:
-	var box := cell.grow(-joint_width * 0.5)
-	var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end,
-			Vector2(box.position.x, box.end.y)])
-	var all_out := true
-	var all_in := true
-	for index in 4:
-		var toward := (box.get_center() - corners[index]).sign()
-		corners[index] += toward * Vector2(_rng.randf(), _rng.randf()) * irregularity
-		all_out = all_out and corners[index].length() > outer
-		all_in = all_in and corners[index].length() < inner + 0.06
-	if all_out or all_in:
-		return
-	# Contra el sol del centro se deja un poco más: el borde recto de una losa
-	# no debe montarse sobre la curva de su anillo de afuera.
-	for index in 4:
-		var reach := corners[index].length()
-		if reach > outer:
-			corners[index] *= outer / reach
-		elif reach < inner + 0.06:
-			corners[index] *= (inner + 0.06) / maxf(reach, 0.001)
-	if _signed_area(corners) < MIN_STONE_AREA:
-		return
-	var center := (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25
-	var wear := _wear(center)
-	if _rng.randf() < missing_chance * (1.0 - wear):
-		_lay_dirt(mesh, corners, center)
-		return
-	var color := stone_color.lerp(joint_color if _rng.randf() < 0.5 else worn_color,
-			_rng.randf_range(0.0, 0.2)).lerp(worn_color, wear * strip_wear)
-	if _rng.randf() < mossy_chance * (1.0 - wear):
-		color = color.lerp(moss_color, _rng.randf_range(0.3, 0.6))
-	if _rng.randf() < cracked_chance:
-		for piece: PackedVector2Array in _crack(corners):
-			stone(mesh, piece, color, 0.0, wear)
-		return
-	stone(mesh, corners, color, 0.0, wear)
-
-
-## Cuánto pisó la procesión el punto `at` (X, Z): 1 en el medio de una calle,
-## 0 fuera de todas. Las calles empiezan en el borde del sol del centro.
-func _wear(at: Vector2) -> float:
-	var worn := 0.0
-	var half := strip_width * 0.5
-	for direction: Vector2 in strip_directions:
-		var axis := direction.normalized()
-		if axis.is_zero_approx() or at.dot(axis) < emblem_radius - 0.5:
-			continue
-		worn = maxf(worn, 1.0 - smoothstep(half * 0.45, half, absf(at.cross(axis))))
-	return worn
-
-
-## Las dos mitades de una losa partida por una línea entre dos lados opuestos,
-## separadas CRACK_GAP metros.
-func _crack(corners: PackedVector2Array) -> Array[PackedVector2Array]:
-	var first := 0 if _rng.randf() < 0.5 else 1
-	var cut := corners[first].lerp(corners[(first + 1) % 4], _rng.randf_range(0.3, 0.7))
-	var end := corners[(first + 2) % 4].lerp(corners[(first + 3) % 4], _rng.randf_range(0.3, 0.7))
-	var apart := (end - cut).orthogonal().normalized() * CRACK_GAP * 0.5
-	if (corners[first] - cut).dot(apart) < 0.0:
-		apart = -apart
-	return [PackedVector2Array([corners[first], cut + apart, end + apart, corners[(first + 3) % 4]]),
-			PackedVector2Array([cut - apart, corners[(first + 1) % 4], corners[(first + 2) % 4],
-					end - apart])]
-
-
-## Donde falta una losa: la tierra, por debajo de las losas, y a veces una
-## piedrita suelta.
-func _lay_dirt(mesh: LowPolyMesh, corners: PackedVector2Array, center: Vector2) -> void:
-	var lift := _stone_floor() * 0.8
-	var points := PackedVector3Array()
-	for corner: Vector2 in corners:
-		points.append(Vector3(corner.x, ground_at(corner.x, corner.y) + lift, corner.y))
-	mesh.plate(points[0], points[1], points[2], points[3],
-			dirt_color.lerp(moss_color, _rng.randf_range(0.0, 0.3)), Vector3(center.x, -10.0, center.y))
-	if _rng.randf() < PEBBLE_CHANCE:
-		var size := _rng.randf_range(PEBBLE_SIZE.x, PEBBLE_SIZE.y)
-		var at := center + Vector2(_rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.3, 0.3))
-		mesh.blob(Vector3(at.x, ground_at(at.x, at.y) + lift + size * 0.2, at.y),
-				Vector3(size, size * 0.35, size * 0.8), stone_color.darkened(0.15), 4, 2, 0.15)
-
-
-## Manchas de musgo en las juntas, debajo de las losas: se ven por las juntas
-## y donde falta una losa. Seis de cada diez, cerca del borde; nunca en las
-## calles, y sin pisarse entre ellas.
-func _build_moss(mesh: LowPolyMesh) -> void:
-	var lift := _stone_floor() * 0.65
-	var placed: Array[Vector3] = []
-	for _patch in moss_patches:
-		for _attempt in 4:
-			var size := _rng.randf_range(0.7, 1.5)
-			var far := radius - edge_width - size
-			var reach := (_rng.randf_range(far - 8.0, far) if _rng.randf() < 0.6
-					else _rng.randf_range(emblem_radius + 1.0, far))
-			var spot := polar(_rng.randf() * TAU, reach)
-			if _wear(spot) > 0.3 or _overlaps(placed, spot, size):
-				continue
-			placed.append(Vector3(spot.x, spot.y, size))
-			_moss_patch(mesh, spot, size, lift + _rng.randf_range(0.0, 0.001))
-			break
-
-
-## True si un círculo de `size` metros en `spot` pisa alguno de `placed` (X, Z, radio).
-func _overlaps(placed: Array[Vector3], spot: Vector2, size: float) -> bool:
-	for other: Vector3 in placed:
-		if Vector2(other.x, other.y).distance_to(spot) < other.z + size:
-			return true
-	return false
-
-
-## Una mancha de musgo de seis puntas, de hasta `size` metros, que sigue el suelo.
-func _moss_patch(mesh: LowPolyMesh, at: Vector2, size: float, lift: float) -> void:
-	var points := PackedVector3Array()
-	for index in 6:
-		var angle := TAU * (float(index) + _rng.randf_range(-0.25, 0.25)) / 6.0
-		var spot := at + polar(angle, size * _rng.randf_range(0.6, 1.0))
-		points.append(Vector3(spot.x, ground_at(spot.x, spot.y) + lift, spot.y))
-	mesh.cap(points, moss_color.lerp(moss_color.darkened(0.25), _rng.randf()),
-			Vector3(at.x, -10.0, at.y))
-
-
-## Superficie con signo del polígono (X, Z): positiva en el orden en que se
-## arman las losas; negativa si un recorte lo dio vuelta.
-func _signed_area(points: PackedVector2Array) -> float:
-	var total := 0.0
-	for index in points.size():
-		var next := points[(index + 1) % points.size()]
-		total += points[index].x * next.y - next.x * points[index].y
-	return total * 0.5
-
-
-## Los puntos de `points` corridos hacia su centro `by` metros (o menos, si el
-## polígono es angosto): así quedan juntas entre piedras vecinas.
-func _inset(points: PackedVector2Array, by: float) -> PackedVector2Array:
-	var center := Vector2.ZERO
-	for point: Vector2 in points:
-		center += point / float(points.size())
-	var out := PackedVector2Array()
-	for point: Vector2 in points:
-		out.append(point.move_toward(center, minf(by, point.distance_to(center) * 0.4)))
-	return out

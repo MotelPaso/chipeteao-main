@@ -1,11 +1,15 @@
 class_name JungleUndergrowth
 extends Node3D
 ## El SOTOBOSQUE de la selva del Templo del sol: helechos grandes, plantas de
-## hoja ancha (orejas de elefante), arbustos, arbolitos, rocas con musgo y
-## troncos caídos en el anillo que va del borde de la plaza (inner_radius) al
-## borde de la arena (outer_radius, recortado al cuadrado de square_half).
-## Mucho más tupido junto a la plaza; hacia afuera las plantas son menos y más
-## grandes, para tapar el suelo con menos piezas. Nada crece dentro de los
+## hoja ancha, orejas de elefante gigantes, helechos arborescentes,
+## heliconias, arbustos, arbolitos, rocas con musgo o con helechos y troncos
+## caídos en el anillo que va del borde de la plaza (inner_radius) al borde de
+## la arena (outer_radius, recortado al cuadrado de square_half). Los primeros
+## `near_band` metros son una pared de plantas a la altura de los ojos: la
+## densidad mayor, más plantas altas (wall_mix) y más grandes (near_lift), y
+## se siembran primero, con su parte del tope de triángulos (wall_share). Hacia afuera
+## las plantas son menos y más grandes, para tapar el suelo con menos piezas
+## (jungle/undergrowth_plants.gd arma cada tipo). Nada crece dentro de los
 ## `keepouts` (la pirámide, la poza, la calzada) y ninguna planta se abre
 ## hacia la plaza ni hacia un keepout. Todo sale de `shape_seed`: la misma
 ## semilla da el mismo sotobosque, y cada planta se arma con su propio RNG
@@ -17,21 +21,20 @@ extends Node3D
 ## enciende, la roca y la madera se carbonizan.
 
 ## Tipos de planta, en el orden de sus pesos del grupo «Mezcla».
-enum Kind { FERN, BROADLEAF, BUSH, SAPLING, BOULDER, LOG }
+enum Kind { FERN, BROADLEAF, BUSH, SAPLING, BOULDER, LOG, ELEPHANT_EAR, TREE_FERN, HELICONIA,
+		FERN_ROCK }
 
 const JungleParts := preload("res://scripts/world/boss_arenas/sun_temple/jungle_parts.gd")
+const Plants := preload("res://scripts/world/boss_arenas/sun_temple/jungle/undergrowth_plants.gd")
+## Los tipos altos: los únicos que salen cuando wall_mix pide una planta alta.
+const TALL_KINDS: Array[Kind] = [Kind.BROADLEAF, Kind.BUSH, Kind.SAPLING, Kind.ELEPHANT_EAR,
+		Kind.TREE_FERN, Kind.HELICONIA]
 ## Mallas en que se parte el anillo: sectores iguales alrededor del centro.
 const SECTORS: int = 8
 ## Triángulos de la planta más grande: así el tope de max_triangles se respeta entero.
-const PLANT_FACES_MAX: int = 160
+const PLANT_FACES_MAX: int = 200
 ## Puntos a lo largo de un tronco caído en que se mira si cabe.
 const LOG_SAMPLES: int = 5
-## El borde de una hoja de oreja de elefante, del ápice a la escotadura y de
-## vuelta: (a lo largo, de lado) en largos de hoja.
-const HEART: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(0.55, 0.36), Vector2(-0.06, 0.28),
-		Vector2(0.03, 0.0), Vector2(-0.06, -0.28), Vector2(0.55, -0.36)]
-## Cuánto más oscuro es el revés de una hoja ancha (0-1).
-const HEART_BACK_SHADE: float = 0.25
 
 @export_group("Lugar")
 ## Distancia al centro donde empieza el sotobosque, en metros (el borde de la plaza).
@@ -51,7 +54,7 @@ const HEART_BACK_SHADE: float = 0.25
 @export var shape_seed: int = 0
 
 @export_group("Densidad")
-## Plantas por cada 100 m² junto a la plaza.
+## Plantas por cada 100 m² junto a la plaza (parejo en la mitad de adentro de la franja tupida).
 @export var density_near: float = 16.0
 ## Plantas por cada 100 m² en el borde de afuera.
 @export var density_far: float = 2.0
@@ -59,34 +62,68 @@ const HEART_BACK_SHADE: float = 0.25
 @export var near_band: float = 12.0
 ## Cuántas veces más grandes son las plantas del borde de afuera que las de junto a la plaza (1 = iguales).
 @export var far_scale: float = 1.7
+## Fracción (0-1) de las plantas de la franja tupida que salen de los tipos altos (hoja ancha, arbusto, arbolito, oreja gigante, helecho arborescente, heliconia).
+@export_range(0.0, 1.0) var wall_mix: float = 0.6
+## Cuántas veces más grandes son las plantas en el borde de la plaza; baja a 1 al final de la franja tupida.
+@export var near_lift: float = 1.3
 ## Tope de triángulos de todo el sotobosque: al llegar no se agregan más plantas.
 @export var max_triangles: int = 60000
+## Fracción (0-1) de max_triangles que puede gastar la franja tupida; el resto queda para lo de afuera.
+@export_range(0.0, 1.0) var wall_share: float = 0.5
 ## Si las mallas proyectan sombra (cuesta: son decenas de miles de triángulos).
 @export var cast_shadows: bool = false
 
 @export_group("Mezcla")
 ## Peso de los helechos en el sorteo de cada planta (los pesos no tienen que sumar 1).
-@export var fern_weight: float = 0.32
-## Peso de las orejas de elefante (hoja ancha).
-@export var broadleaf_weight: float = 0.18
+@export var fern_weight: float = 0.3
+## Peso de las plantas bajas de hoja ancha.
+@export var broadleaf_weight: float = 0.1
 ## Peso de los arbustos.
-@export var bush_weight: float = 0.24
+@export var bush_weight: float = 0.18
 ## Peso de los arbolitos.
-@export var sapling_weight: float = 0.1
+@export var sapling_weight: float = 0.07
 ## Peso de las rocas con musgo.
-@export var boulder_weight: float = 0.11
+@export var boulder_weight: float = 0.06
 ## Peso de los troncos caídos.
-@export var log_weight: float = 0.05
+@export var log_weight: float = 0.04
+## Peso de las orejas de elefante gigantes.
+@export var elephant_ear_weight: float = 0.12
+## Peso de los helechos arborescentes.
+@export var tree_fern_weight: float = 0.07
+## Peso de las heliconias (flores cálidas: brillan en el infierno, mejor pocas).
+@export var heliconia_weight: float = 0.05
+## Peso de las rocas grandes con helechos arriba.
+@export var fern_rock_weight: float = 0.04
 
 @export_group("Tamaños")
 ## Largo mínimo de una fronda de helecho, en metros.
 @export var fern_reach_min: float = 1.2
 ## Largo máximo de una fronda de helecho, en metros.
 @export var fern_reach_max: float = 2.0
-## Largo mínimo de la hoja de una oreja de elefante, en metros.
+## Largo mínimo de la hoja de una planta baja de hoja ancha, en metros.
 @export var leaf_length_min: float = 0.9
-## Largo máximo de la hoja de una oreja de elefante, en metros.
+## Largo máximo de la hoja de una planta baja de hoja ancha, en metros.
 @export var leaf_length_max: float = 1.6
+## Alto mínimo de los tallos de una oreja de elefante gigante, en metros.
+@export var ear_height_min: float = 1.5
+## Alto máximo de los tallos de una oreja de elefante gigante, en metros.
+@export var ear_height_max: float = 2.5
+## Largo mínimo de una hoja de oreja gigante, en metros.
+@export var ear_leaf_min: float = 1.0
+## Largo máximo de una hoja de oreja gigante, en metros.
+@export var ear_leaf_max: float = 1.6
+## Alto mínimo del tronco de un helecho arborescente, en metros.
+@export var tree_fern_height_min: float = 2.0
+## Alto máximo del tronco de un helecho arborescente, en metros.
+@export var tree_fern_height_max: float = 4.0
+## Largo mínimo de una fronda de helecho arborescente, en metros.
+@export var tree_fern_reach_min: float = 1.6
+## Largo máximo de una fronda de helecho arborescente, en metros.
+@export var tree_fern_reach_max: float = 2.4
+## Alto mínimo de una heliconia, en metros.
+@export var heliconia_height_min: float = 1.2
+## Alto máximo de una heliconia, en metros.
+@export var heliconia_height_max: float = 2.0
 ## Radio mínimo de un arbusto, en metros.
 @export var bush_radius_min: float = 0.6
 ## Radio máximo de un arbusto, en metros.
@@ -127,11 +164,20 @@ const HEART_BACK_SHADE: float = 0.25
 @export var log_color: Color = Color(0.36, 0.28, 0.2)
 ## Madera cortada en las puntas de los troncos caídos.
 @export var log_end_color: Color = Color(0.58, 0.46, 0.32)
+## Tronco de los helechos arborescentes.
+@export var tree_fern_trunk_color: Color = Color(0.3, 0.24, 0.18)
+## Flores de las heliconias, abajo de la espiga.
+@export var heliconia_color: Color = Color(0.86, 0.18, 0.12)
+## Flores de las heliconias, en la punta de la espiga.
+@export var heliconia_tip_color: Color = Color(0.95, 0.72, 0.18)
 
 var _rng := RandomNumberGenerator.new()
 var _terrain: Terrain = null
 var _plants: int = 0
 var _faces: int = 0
+## Plantas y triángulos de cada tipo (índice = Kind).
+var _kind_plants := PackedInt32Array()
+var _kind_faces := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -161,42 +207,97 @@ func triangle_count() -> int:
 	return _faces
 
 
+## Plantas y triángulos de cada tipo: { "FERN": Vector2i(plantas, triángulos), … }.
+func kind_report() -> Dictionary:
+	var out := {}
+	for kind in Kind.size():
+		out[Kind.keys()[kind]] = Vector2i(_kind_plants[kind], _kind_faces[kind])
+	return out
+
+
+## Metros que una planta con el pie en `xz` (espacio de este nodo) puede
+## abrirse sin entrar a la plaza, a un keepout ni salir del cuadrado.
+func room_at(xz: Vector2) -> float:
+	return _room(xz)
+
+
 # --- siembra -----------------------------------------------------------------------
 
 ## Siembra el anillo: puntos parejos por superficie, aceptados según la
 ## densidad a su distancia de la plaza y solo donde la planta cabe entera.
 ## Cada punto saca siempre los mismos números del RNG del nodo; su planta se
-## arma con un RNG propio sembrado desde ahí.
+## arma con un RNG propio sembrado desde ahí. Primero se siembra la franja
+## tupida y después el resto, hasta el tope de triángulos.
 func _plant(meshes: Array[LowPolyMesh]) -> void:
+	_kind_plants.resize(Kind.size())
+	_kind_faces.resize(Kind.size())
 	var inner := maxf(inner_radius, 0.0)
 	var outer := maxf(outer_radius, inner + 1.0)
 	var most := maxf(maxf(density_near, density_far), 0.01)
 	var tries := ceili(PI * (outer * outer - inner * inner) / 100.0 * most)
 	var weights := PackedFloat32Array([fern_weight, broadleaf_weight, bush_weight,
-			sapling_weight, boulder_weight, log_weight])
-	var plant_rng := RandomNumberGenerator.new()
+			sapling_weight, boulder_weight, log_weight, elephant_ear_weight, tree_fern_weight,
+			heliconia_weight, fern_rock_weight])
+	var tall_weights := PackedFloat32Array()
+	for kind in Kind.size():
+		tall_weights.append(weights[kind] if TALL_KINDS.has(kind) else 0.0)
+	var near: Array[Vector4] = []
+	var far: Array[Vector4] = []
+	var seeds := PackedInt64Array()
 	for _attempt in tries:
 		var reach := sqrt(lerpf(inner * inner, outer * outer, _rng.randf()))
 		var angle := _rng.randf() * TAU
 		var keep := _rng.randf() * most
-		var kind := _pick(weights, _rng.randf())
-		plant_rng.seed = _rng.randi()
+		var tall := _rng.randf() < wall_mix
+		var roll := _rng.randf()
+		var plant_seed := _rng.randi()
 		var depth := reach - inner
-		if keep > density_far + (density_near - density_far) * exp(-depth / maxf(near_band, 0.1)):
+		if keep > _density(depth):
 			continue
-		var xz := Vector2(cos(angle), sin(angle)) * reach
-		var room := _room(xz)
-		if room <= 0.0 or kind < 0:
-			continue
-		var grow := lerpf(1.0, far_scale, clampf(depth / (outer - inner), 0.0, 1.0))
-		var mesh := meshes[_sector_of(angle)]
-		var before := mesh.face_count()
-		_grow(mesh, plant_rng, kind, xz, grow, room)
-		if mesh.face_count() > before:
-			_plants += 1
-			_faces += mesh.face_count() - before
-		if _faces + PLANT_FACES_MAX > max_triangles:
-			return
+		var in_band := depth < near_band
+		var kind := _pick(tall_weights if tall and in_band else weights, roll)
+		if kind >= 0:
+			(near if in_band else far).append(Vector4(reach, angle, kind, seeds.size()))
+			seeds.append(plant_seed)
+	var caps := PackedInt32Array([int(max_triangles * clampf(wall_share, 0.0, 1.0)), max_triangles])
+	for batch in 2:
+		for spot: Vector4 in near if batch == 0 else far:
+			if _faces + PLANT_FACES_MAX > caps[batch]:
+				break
+			_place(meshes, spot, seeds[int(spot.w)], inner, outer)
+
+
+## Plantas por cada 100 m² a `depth` metros del borde de la plaza: parejo a
+## density_near en la mitad de adentro de la franja tupida y desde ahí baja
+## hacia density_far.
+func _density(depth: float) -> float:
+	var band := maxf(near_band, 0.1)
+	return density_far + (density_near - density_far) * exp(-maxf(depth - band * 0.5, 0.0) / band)
+
+
+## Pone la planta de `spot` (distancia al centro, ángulo, tipo) armada con
+## `plant_seed`, si cabe, y suma su costo.
+func _place(meshes: Array[LowPolyMesh], spot: Vector4, plant_seed: int, inner: float,
+		outer: float) -> void:
+	var xz := Vector2(cos(spot.y), sin(spot.y)) * spot.x
+	var room := _room(xz)
+	if room <= 0.0:
+		return
+	var depth := spot.x - inner
+	var grow := lerpf(1.0, far_scale, clampf(depth / (outer - inner), 0.0, 1.0)) \
+			* lerpf(near_lift, 1.0, clampf(depth / maxf(near_band, 0.1), 0.0, 1.0))
+	var plant_rng := RandomNumberGenerator.new()
+	plant_rng.seed = plant_seed
+	var kind := int(spot.z)
+	var mesh := meshes[_sector_of(spot.y)]
+	var before := mesh.face_count()
+	_grow(mesh, plant_rng, kind, xz, grow, room)
+	var added := mesh.face_count() - before
+	if added > 0:
+		_plants += 1
+		_faces += added
+		_kind_plants[kind] += 1
+		_kind_faces[kind] += added
 
 
 ## Arma una planta de tipo `kind` con el pie en `xz`, `grow` veces más grande
@@ -206,128 +307,28 @@ func _grow(mesh: LowPolyMesh, rng: RandomNumberGenerator, kind: int, xz: Vector2
 	var foot := Vector3(xz.x, _ground(xz), xz.y)
 	match kind:
 		Kind.FERN:
-			_fern(mesh, rng, foot, grow, room)
+			Plants.fern(self, mesh, rng, foot, grow, room)
 		Kind.BROADLEAF:
-			_broadleaf(mesh, rng, foot, grow, room)
+			Plants.broadleaf(self, mesh, rng, foot, grow, room)
 		Kind.BUSH:
-			_bush(mesh, rng, foot, grow, room)
+			Plants.bush(self, mesh, rng, foot, grow, room)
 		Kind.SAPLING:
-			_sapling(mesh, rng, foot, grow, room)
+			Plants.sapling(self, mesh, rng, foot, grow, room)
 		Kind.BOULDER:
-			_boulder(mesh, rng, foot, grow, room)
+			Plants.boulder(self, mesh, rng, foot, grow, room)
 		Kind.LOG:
 			_log(mesh, rng, xz, grow)
+		Kind.ELEPHANT_EAR:
+			Plants.elephant_ear(self, mesh, rng, foot, grow)
+		Kind.TREE_FERN:
+			Plants.tree_fern(self, mesh, rng, foot, grow)
+		Kind.HELICONIA:
+			Plants.heliconia(self, mesh, rng, foot, grow, room)
+		Kind.FERN_ROCK:
+			Plants.fern_rock(self, mesh, rng, foot, grow, room)
 
 
 # --- plantas -----------------------------------------------------------------------
-
-## Un helecho grande: un abanico de 6 a 9 frondas que se arquean desde el pie.
-func _fern(mesh: LowPolyMesh, rng: RandomNumberGenerator, foot: Vector3, grow: float,
-		room: float) -> void:
-	var reach := minf(rng.randf_range(fern_reach_min, fern_reach_max) * grow, room)
-	if reach < fern_reach_min * 0.6:
-		return
-	var fronds := rng.randi_range(6, 9)
-	var turn := rng.randf() * TAU
-	var tone := fern_color.lerp(fern_bright_color, rng.randf())
-	for index in fronds:
-		var angle := turn + TAU * (float(index) + rng.randf_range(-0.2, 0.2)) / float(fronds)
-		var length := reach * rng.randf_range(0.75, 1.0)
-		JungleParts.frond(mesh, foot + Vector3.UP * 0.05, Vector3(cos(angle), 0.0, sin(angle)),
-				length, length * 0.38, length * rng.randf_range(0.45, 0.75), tone)
-
-
-## Una oreja de elefante: tres a cinco hojas grandes en forma de corazón, cada
-## una en la punta de un tallo largo, abiertas hacia afuera e inclinadas.
-func _broadleaf(mesh: LowPolyMesh, rng: RandomNumberGenerator, foot: Vector3, grow: float,
-		room: float) -> void:
-	var size := rng.randf_range(leaf_length_min, leaf_length_max) * grow
-	var leaves := rng.randi_range(3, 5)
-	var turn := rng.randf() * TAU
-	var tone := broadleaf_color.lerp(broadleaf_bright_color, rng.randf())
-	for index in leaves:
-		var angle := turn + TAU * (float(index) + rng.randf_range(-0.25, 0.25)) / float(leaves)
-		var out := Vector3(cos(angle), 0.0, sin(angle))
-		var top := foot + (out * rng.randf_range(0.25, 0.55) + Vector3.UP).normalized() \
-				* size * rng.randf_range(0.7, 1.1)
-		var droop := rng.randf_range(0.2, 0.5)
-		if Vector2(top.x - foot.x, top.z - foot.z).length() + size > room:
-			continue
-		JungleParts.tube(mesh, rng, PackedVector3Array([foot, top]),
-				PackedFloat32Array([0.05 * grow, 0.03 * grow]), 3, tone.lightened(0.2))
-		_heart(mesh, top, out, size, droop, tone)
-
-
-## La hoja de una oreja de elefante: un corazón de `size` metros que sale de
-## `top` hacia `out`, caído `droop` radianes, con el revés más oscuro.
-func _heart(mesh: LowPolyMesh, top: Vector3, out: Vector3, size: float, droop: float,
-		tone: Color) -> void:
-	var along := (out * cos(droop) + Vector3.DOWN * sin(droop)) * size
-	var across := Vector3(-out.z, 0.0, out.x) * size
-	var face := across.cross(along).normalized()
-	if face.y < 0.0:
-		face = -face
-	var middle := top + along * 0.38 + face * size * 0.06
-	var rim := PackedVector3Array()
-	for point: Vector2 in HEART:
-		rim.append(top + along * point.x + across * point.y)
-	var back := tone.darkened(HEART_BACK_SHADE)
-	for index in rim.size():
-		var next := (index + 1) % rim.size()
-		mesh.triangle(middle, rim[index], rim[next], tone, middle - face)
-		mesh.triangle(middle, rim[index], rim[next], back, middle + face)
-
-
-## Un arbusto: dos o tres bultos de hojas apretados.
-func _bush(mesh: LowPolyMesh, rng: RandomNumberGenerator, foot: Vector3, grow: float,
-		room: float) -> void:
-	var radius := minf(rng.randf_range(bush_radius_min, bush_radius_max) * grow, room / 1.6)
-	if radius < bush_radius_min * 0.5:
-		return
-	var tone := bush_color.lerp(bush_bright_color, rng.randf())
-	mesh.blob(foot + Vector3.UP * radius * 0.55, Vector3(radius, radius * 0.8, radius), tone,
-			6, 4, 0.2)
-	for _lump in rng.randi_range(1, 2):
-		var around := rng.randf() * TAU
-		var size := radius * rng.randf_range(0.55, 0.75)
-		mesh.blob(foot + Vector3(cos(around), 0.0, sin(around)) * radius * 0.6
-				+ Vector3.UP * size * 0.5, Vector3(size, size * 0.75, size), tone.darkened(0.1),
-				5, 3, 0.2)
-
-
-## Un arbolito: un tallo fino apenas torcido y dos o tres copas chicas arriba.
-func _sapling(mesh: LowPolyMesh, rng: RandomNumberGenerator, foot: Vector3, grow: float,
-		room: float) -> void:
-	var tall := rng.randf_range(sapling_height_min, sapling_height_max) * grow
-	var crown := minf(tall * rng.randf_range(0.2, 0.28), room / 1.7)
-	if crown < 0.6:
-		return
-	var lean := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * tall * 0.05
-	var top := foot + Vector3.UP * tall + lean
-	var girth := 0.07 + tall * 0.012
-	JungleParts.tube(mesh, rng, PackedVector3Array([foot + Vector3.DOWN * 0.3,
-			foot + Vector3.UP * tall * 0.5 + lean * 0.25, top]),
-			PackedFloat32Array([girth, girth * 0.8, girth * 0.55]), 5, stem_color)
-	var tone := bush_color.lerp(bush_bright_color, rng.randf())
-	mesh.blob(top, Vector3(crown, crown * 0.6, crown), tone, 7, 4, 0.2)
-	for _lump in rng.randi_range(1, 2):
-		var around := rng.randf() * TAU
-		var size := crown * rng.randf_range(0.5, 0.7)
-		mesh.blob(top + Vector3(cos(around), -0.35, sin(around)) * crown * 0.6,
-				Vector3(size, size * 0.6, size), tone.darkened(0.08), 6, 3, 0.2)
-
-
-## Una roca con musgo arriba, hundida un poco en el suelo.
-func _boulder(mesh: LowPolyMesh, rng: RandomNumberGenerator, foot: Vector3, grow: float,
-		room: float) -> void:
-	var radius := minf(rng.randf_range(boulder_radius_min, boulder_radius_max) * grow, room / 1.4)
-	if radius < boulder_radius_min * 0.6:
-		return
-	var tall := radius * rng.randf_range(0.55, 0.85)
-	JungleParts.rock(mesh, rng, foot + Vector3.UP * tall * 0.35,
-			Vector3(radius, tall, radius * rng.randf_range(0.75, 1.15)), stone_color, moss_color,
-			0.25, 7, 4, 0.2)
-
 
 ## Un tronco caído: un prisma de seis lados tendido en el suelo, con musgo
 ## por arriba y la madera clara en las puntas. No se pone si alguna parte suya
