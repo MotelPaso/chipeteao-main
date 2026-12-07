@@ -864,9 +864,10 @@ else
 	fi
 	chequear_tope_cofres "$COOP_LOG"
 	chequear_relieve "$COOP_LOG"
-	# El preset Media aplicado a un sol real con las dos vistas ya armadas.
-	if ! grep -q '^Graphics: quality=1 scale=0.75 suns=1 views=2$' "$COOP_LOG"; then
-		echo "  FALLO: el preset gráfico no llegó al sol y a las dos vistas"
+	# El preset Media aplicado a un sol real con las dos vistas ya armadas, y
+	# su MSAA 2x (msaa=1) en el viewport raíz.
+	if ! grep -q '^Graphics: quality=1 scale=0.75 suns=1 views=2 msaa=1$' "$COOP_LOG"; then
+		echo "  FALLO: el preset gráfico no llegó al sol, a las dos vistas o al MSAA"
 		grep -n '^Graphics: ' "$COOP_LOG" | head -5
 		FALLOS=$((FALLOS + 1))
 	fi

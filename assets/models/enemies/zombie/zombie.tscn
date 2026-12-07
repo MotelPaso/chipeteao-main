@@ -9,3 +9,7 @@ script = ExtResource("1_rig")
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
 transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 7, 0, 0.0558)
+
+[node name="AnimationEnabler" type="VisibleOnScreenEnabler3D" parent="."]
+aabb = AABB(-0.6, 0, -0.6, 1.2, 2, 1.2)
+enable_node_path = NodePath("../Model/AnimationPlayer")
