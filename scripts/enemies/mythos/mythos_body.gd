@@ -51,15 +51,22 @@ func _pick_target() -> Node3D:
 
 func _movement_intent(seek: Vector3, distance: float) -> Vector3:
 	var share := _flight_share()
-	return _flight.intent(seek, distance) * share if share > 0.0 else Vector3.ZERO
+	if share <= 0.0:
+		# El ataque en curso lleva el cuerpo.
+		_flight.settle()
+		return Vector3.ZERO
+	return _flight.steer(_flight.intent(seek, distance) * share, get_physics_process_delta_time())
 
 
 func _facing_direction(steer: Vector3, seek: Vector3) -> Vector3:
 	if not is_fighting():
 		return Vector3.ZERO
+	# Un ataque que lo hace mirar hacia algún lado manda sin inercia.
 	if _face_along.length_squared() > 0.0001:
+		_flight.look(_face_along)
 		return _face_along
-	return seek if seek.length_squared() > 0.0001 else steer
+	return _flight.face(seek if seek.length_squared() > 0.0001 else steer,
+			get_physics_process_delta_time())
 
 
 ## Lo saca de la pelea como si hubiera muerto: las armas dejan de apuntarle,

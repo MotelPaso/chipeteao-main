@@ -19,6 +19,10 @@ enum Step { APPROACH, RUN, REST }
 @export var windup_at_full_aggression: float = 0.8
 ## Metros por segundo del vuelo rasante.
 @export var run_speed: float = 30.0
+## Metros por segundo que gana cada segundo al arrancar la pasada, y que pierde al frenar al final.
+@export var run_accel: float = 240.0
+## Metros por segundo a los que termina la pasada (frena hasta ahí).
+@export var run_exit_speed: float = 8.0
 ## Segundos que se adelanta al raider para trazar la línea.
 @export var lead_seconds: float = 0.4
 ## Tope de ese adelanto, en metros, para un raider a velocidad base (crece si corre más rápido).
@@ -66,6 +70,8 @@ var _start: Vector3 = Vector3.ZERO
 var _direction: Vector3 = Vector3.FORWARD
 var _run_length: float = 0.0
 var _travelled: float = 0.0
+## Metros por segundo que lleva ahora en la pasada.
+var _run_now: float = 0.0
 ## Zonas que salieron en esta pasada: su punto y los metros desde el inicio.
 var _marks: Array[Vector3] = []
 var _mark_at: PackedFloat32Array = PackedFloat32Array()
@@ -102,7 +108,13 @@ func tick(delta: float) -> bool:
 				boss.feel.shock(MythosFeel.Shock.LIGHT, boss.global_position)
 				Sfx.play(pass_sfx)
 		Step.RUN:
-			_travelled = minf(_travelled + run_speed * delta, _run_length)
+			# Arranca acelerando y frena al final: no pasa de quieto a toda velocidad en un frame.
+			var left := _run_length - _travelled
+			var brake := (_run_now * _run_now - run_exit_speed * run_exit_speed) \
+					/ (2.0 * maxf(run_accel, 1.0))
+			var wanted := run_exit_speed if left <= brake else run_speed
+			_run_now = move_toward(_run_now, wanted, run_accel * delta)
+			_travelled = minf(_travelled + maxf(_run_now, 1.0) * delta, _run_length)
 			boss.glide_to(_start + _direction * _travelled)
 			while _next_mark < _marks.size() and _mark_at[_next_mark] <= _travelled:
 				boss.strike_ground([_marks[_next_mark]], zone_radius, height_window, damage)
@@ -144,6 +156,7 @@ func _plan_pass(heading: Vector3, warn: float) -> void:
 			_mark_at.append(along)
 	_next_mark = 0
 	_travelled = 0.0
+	_run_now = 0.0
 	_from = boss.global_position
 	_approach_total = warn
 	_timer = warn

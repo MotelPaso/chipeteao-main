@@ -98,6 +98,12 @@ extends Node
 ## Segundos que persigue al mismo raider antes de elegir otro al azar.
 @export var focus_seconds: float = 8.0
 
+@export_group("Inercia")
+## Segundos que tarda en tomar un rumbo o una velocidad nuevos: en vez de cambiar de golpe, acelera, frena y dobla.
+@export var steer_seconds: float = 0.3
+## Segundos que tarda su cuerpo en girar hacia donde quiere mirar.
+@export var face_seconds: float = 0.16
+
 ## True en su forma renacida (lo pone Mythos al renacer): da fogonazos.
 var reborn: bool = false
 
@@ -128,8 +134,45 @@ var _hunt_sfx_left: float = 0.0
 var _chasing: bool = false
 var _chase_left: float = 0.0
 var _chase_wait: float = 0.0
+## El rumbo y la mirada que lleva ahora, con su inercia.
+var _steer: Vector3 = Vector3.ZERO
+var _face_yaw: float = 0.0
+var _facing: bool = false
 
 @onready var _body: MythosBody = get_parent() as MythosBody
+
+
+## El rumbo que lleva de verdad cuando quiere ir hacia `wanted`: lo persigue
+## con inercia, así acelera, frena y dobla en vez de cambiar de golpe.
+func steer(wanted: Vector3, delta: float) -> Vector3:
+	_steer = _steer.lerp(wanted, Juice.damp(1.0 / maxf(steer_seconds, 0.01), delta))
+	return _steer
+
+
+## Un ataque lleva el cuerpo: la inercia del vuelo vuelve a cero.
+func settle() -> void:
+	_steer = Vector3.ZERO
+
+
+## Un ataque lo hace mirar hacia `wanted` ya: la mirada con inercia sigue desde ahí.
+func look(wanted: Vector3) -> void:
+	_face_yaw = atan2(wanted.x, wanted.z)
+	_facing = true
+
+
+## Hacia dónde mira de verdad cuando quiere mirar hacia `wanted`: gira hacia
+## ahí con inercia. ZERO si no quiere mirar a ningún lado.
+func face(wanted: Vector3, delta: float) -> Vector3:
+	if wanted.length_squared() < 0.0001:
+		_facing = false
+		return Vector3.ZERO
+	var yaw := atan2(wanted.x, wanted.z)
+	if not _facing:
+		_facing = true
+		_face_yaw = yaw
+	else:
+		_face_yaw = lerp_angle(_face_yaw, yaw, Juice.damp(1.0 / maxf(face_seconds, 0.01), delta))
+	return Vector3(sin(_face_yaw), 0.0, cos(_face_yaw))
 
 
 ## Un frame de pelea: corren el tiempo en tierra, el giro, el foco, la

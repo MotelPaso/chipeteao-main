@@ -98,7 +98,9 @@ func tick(delta: float) -> bool:
 				boss.rig.set_trail(true)
 				Sfx.play(lay_sfx)
 		Step.LAY:
-			var done := 1.0 - clampf(_timer / maxf(lay_seconds, 0.01), 0.0, 1.0)
+			var t := 1.0 - clampf(_timer / maxf(lay_seconds, 0.01), 0.0, 1.0)
+			# Arranca y frena con suavidad: la recorre más rápido por el medio.
+			var done := t * t * (3.0 - 2.0 * t)
 			boss.glide_to(_line_start + _along * (_half * 2.0 * done))
 			_lay_up_to(done)
 			if _timer <= 0.0:
