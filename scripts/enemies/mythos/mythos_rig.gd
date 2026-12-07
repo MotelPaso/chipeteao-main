@@ -27,8 +27,9 @@ extends Node3D
 
 ## FLY, WINDUP, CAST, GLIDE, NOVA y HUNT (se le viene encima al raider) son
 ## poses de vuelo; PERCH, REAR, SLASH y PROWL (lo acecha a pie), de tierra;
-## DIVE es la caída de una a otra y ASHES la brasa entre vidas.
-enum Pose { FLY, WINDUP, DIVE, PERCH, CAST, ASHES, REAR, SLASH, GLIDE, NOVA, HUNT, PROWL }
+## DIVE es la caída de una a otra, ASHES la brasa entre vidas y STUN cuando
+## le rompen la guardia.
+enum Pose { FLY, WINDUP, DIVE, PERCH, CAST, ASHES, REAR, SLASH, GLIDE, NOVA, HUNT, PROWL, STUN }
 
 ## Shaders del fénix que saben mezclar hacia la forma renacida.
 const ASCEND_SHADERS: Array[String] = ["phoenix_plumage.gdshader", "phoenix_body.gdshader"]
@@ -211,7 +212,8 @@ func _process(delta: float) -> void:
 	# resto de lo que el movimiento le hace al cuerpo.
 	_gestures.tick(delta, velocity.dot(global_basis.x))
 	_motion.tick(delta, velocity, _hover.global_transform, _head.global_position,
-			_pose == Pose.PERCH or _pose == Pose.PROWL, _pose == Pose.FLY or _pose == Pose.PERCH)
+			_pose == Pose.PERCH or _pose == Pose.PROWL or _pose == Pose.STUN,
+			_pose == Pose.FLY or _pose == Pose.PERCH)
 	_apply(delta)
 
 
@@ -355,7 +357,7 @@ func _place_body() -> void:
 	# El cuello y la cabeza se reparten la mirada; la cabeza cabecea apenas
 	# con el aleteo y es la que se ladea.
 	var look := Vector2(deg_to_rad(_motion.head_pitch), deg_to_rad(_motion.head_yaw)) * 0.5
-	_neck.rotation.x = -pitch * level * 0.55 + deg_to_rad(_gestures.neck) + look.x
+	_neck.rotation.x = -pitch * level * 0.55 + deg_to_rad(_gestures.neck + _now.neck) + look.x
 	_neck.rotation.y = look.y
 	_head.rotation.x = -pitch * level * 0.45 + deg_to_rad(2.5) * sin(flap_phase - 0.6) + look.x
 	_head.rotation.y = look.y

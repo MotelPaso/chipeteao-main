@@ -1,4 +1,4 @@
-[gd_scene load_steps=88 format=3]
+[gd_scene load_steps=91 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/mythos.gd" id="1_mythos"]
 [ext_resource type="Script" path="res://scripts/enemies/boss/guarded_health.gd" id="2_health"]
@@ -43,6 +43,9 @@
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_sunbeam.gd" id="41_sunbeam"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_judgement.gd" id="42_judgement"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_harass.gd" id="43_harass"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_rite.gd" id="44_rite"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_stagger.gd" id="45_stagger"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_sun_feathers.gd" id="46_feathers"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flight"]
 shader = ExtResource("13_plumage")
@@ -1925,6 +1928,12 @@ max_hp = 2000.0
 [node name="Scaling" type="Node" parent="."]
 script = ExtResource("5_scaling")
 
+[node name="Stagger" type="Node" parent="."]
+script = ExtResource("45_stagger")
+
+[node name="Feathers" type="Node" parent="."]
+script = ExtResource("46_feathers")
+
 [node name="Zones" type="Node" parent="."]
 script = ExtResource("12_zones")
 
@@ -2173,6 +2182,13 @@ call_sfx = &"phoenix_cry"
 
 [node name="Harass" type="Node" parent="Moves"]
 script = ExtResource("43_harass")
+
+[node name="Rite" type="Node" parent="Moves"]
+script = ExtResource("44_rite")
+cooldown = 75.0
+first_use_fraction = 0.3
+max_range = 60.0
+call_sfx = &"phoenix_cry"
 
 [node name="Claws" type="Node" parent="Moves"]
 script = ExtResource("10_claws")

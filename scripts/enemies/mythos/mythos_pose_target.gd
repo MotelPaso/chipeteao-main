@@ -22,6 +22,8 @@ var period: float = 1.0
 var jaw: float = 0.0
 ## Metros que el cuerpo se lanza hacia adelante con cada golpe de alas.
 var lunge: float = 0.0
+## Grados que le cuelga el cuello (negativo = la cabeza gacha).
+var neck: float = 0.0
 
 
 func reset(fly_height: float, fly_pitch: float, fly_flap: float, fly_hand_flap: float,
@@ -39,6 +41,7 @@ func reset(fly_height: float, fly_pitch: float, fly_flap: float, fly_hand_flap: 
 	period = fly_period
 	jaw = 0.0
 	lunge = 0.0
+	neck = 0.0
 
 
 ## Lleva la postura (altura, inclinación, alas y patas) hacia la de `target`
@@ -61,6 +64,8 @@ func spring(target: MythosPoseTarget, rates: MythosPoseTarget, stiffness: float,
 	fold += rates.fold * delta
 	rates.legs += ((target.legs - legs) * stiffness - rates.legs * damping) * delta
 	legs += rates.legs * delta
+	rates.neck += ((target.neck - neck) * stiffness - rates.neck * damping) * delta
+	neck += rates.neck * delta
 	flap = lerpf(flap, target.flap, blend)
 	hand_flap = lerpf(hand_flap, target.hand_flap, blend)
 	scale = lerpf(scale, target.scale, blend)
@@ -78,6 +83,7 @@ func still() -> void:
 	sweep = 0.0
 	fold = 0.0
 	legs = 0.0
+	neck = 0.0
 
 
 ## Acerca cada valor al de `target` en la fracción `blend` (0-1). El período
@@ -90,6 +96,7 @@ func approach(target: MythosPoseTarget, blend: float) -> void:
 	sweep = lerpf(sweep, target.sweep, blend)
 	fold = lerpf(fold, target.fold, blend)
 	legs = lerpf(legs, target.legs, blend)
+	neck = lerpf(neck, target.neck, blend)
 	flap = lerpf(flap, target.flap, blend)
 	hand_flap = lerpf(hand_flap, target.hand_flap, blend)
 	scale = lerpf(scale, target.scale, blend)

@@ -19,6 +19,8 @@ extends ProgressBar
 ##   bar_color() -> el color del relleno (ídem)
 ##   bar_visible_changed(shown) -> la barra se va (el jefe parece muerto) o
 ##       vuelve llenándose desde cero, con su nombre y su color de ahora
+##   charge_source() -> el nodo que lleva la cuenta de carga del jefe; la fila
+##       de plumas la dibuja su hijo BossChargePips
 ## Cuando el jefe seguido muere o se va, la barra pasa a otro jefe vivo
 ## (primero el de etapa) en vez de ocultarse.
 
@@ -106,6 +108,7 @@ var _frame_box: StyleBoxFlat = null
 var _fill_box: StyleBoxFlat = null
 
 @onready var _name_label: Label = %BossNameLabel
+@onready var _charge: BossChargePips = %BossChargePips
 
 
 func _ready() -> void:
@@ -208,6 +211,7 @@ func track(boss: Node3D, title: String) -> void:
 	visible = true
 	set_process(true)
 	_bind_lives(boss)
+	_charge.bind(boss)
 	_read_look(boss)
 	max_value = boss_health.max_hp
 	_known_hp = boss_health.current_hp
@@ -284,6 +288,7 @@ func _untrack() -> void:
 	_boss_health = null
 	_tracked_boss = null
 	_lives_total = 0
+	_charge.bind(null)
 
 
 ## Muestra un rombo por fase si el jefe lleva la cuenta (ver la cabecera).

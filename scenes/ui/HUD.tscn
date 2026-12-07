@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://c20282trxwai5" path="res://scripts/ui/game/boss_arrow.gd" id="2_bossarrow"]
 [ext_resource type="Script" uid="uid://bj5xrekbsuexf" path="res://scripts/ui/game/hud/weather_badge.gd" id="3_weather"]
 [ext_resource type="Script" uid="uid://q8kpxd2afqro" path="res://scripts/ui/game/hud/boss_bar.gd" id="4_bossbar"]
+[ext_resource type="Script" uid="uid://dyjv7thiawvcy" path="res://scripts/ui/game/hud/boss_charge_pips.gd" id="4b_bosscharge"]
 [ext_resource type="Script" uid="uid://xnpcg702rmmq" path="res://scripts/ui/game/hud/streak_popup.gd" id="5_streak"]
 [ext_resource type="Script" uid="uid://cqaevs3kv0x6p" path="res://scripts/ui/game/hud/announce_banner.gd" id="6_announce"]
 [ext_resource type="Script" uid="uid://ffegaivy5dg0" path="res://scripts/ui/game/hud/perf_probe.gd" id="7_probe"]
@@ -138,6 +139,21 @@ max_value = 800.0
 value = 800.0
 show_percentage = false
 script = ExtResource("4_bossbar")
+
+[node name="BossChargePips" type="Control" parent="BossBar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 10.0
+offset_bottom = 38.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("4b_bosscharge")
 
 [node name="BossNameLabel" type="Label" parent="BossBar" unique_id=1828101216]
 unique_name_in_owner = true

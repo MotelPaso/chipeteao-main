@@ -104,6 +104,19 @@ func take_off() -> void:
 	rig.set_pose(MythosRig.Pose.FLY)
 
 
+## Cae aturdido al suelo (el Rito del sol cumplido) y, después, se levanta.
+func fall_stunned() -> void:
+	_flight.settle()
+	rig.lift = 0.0
+	rig.set_pose(MythosRig.Pose.STUN)
+	rig.gesture(&"stagger")
+
+
+func recover_from_stun() -> void:
+	rig.set_pose(rest_pose())
+	rig.gesture(&"roar")
+
+
 ## La pose de descanso de su postura: posado o volando. Los ataques vuelven
 ## a ella al terminar.
 func rest_pose() -> MythosRig.Pose:
