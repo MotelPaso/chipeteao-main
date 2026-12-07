@@ -131,8 +131,9 @@ func gather_build(body: Node = null) -> Array[Dictionary]:
 				"entry_id": UpgradePool.weapon_id_for_node(weapon.name),
 				"color": evolved_weapon_color if weapon.evolved else weapon_color,
 				# Siempre el NIVEL del arma, también evolucionada (el borde ámbar
-				# ya dice que evolucionó).
-				"corner": UiTheme.WEAPON_LEVEL_ABBREV % weapon.upgrade_level,
+				# ya dice que evolucionó). Cuenta desde N1, como las cartas:
+				# upgrade_level es 0 al ganar el arma.
+				"corner": UiTheme.WEAPON_LEVEL_ABBREV % (weapon.upgrade_level + 1),
 				"tip": title, "icon": String(row.get("icon", "")),
 			})
 	var stats := PlayerStats.find_in(player)

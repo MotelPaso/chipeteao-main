@@ -1,14 +1,15 @@
 extends CanvasLayer
 ## HUD de la partida (capa 5; el selector de cartas, capa 10, dibuja encima).
-## Este nodo raíz lleva la vida, la XP, el nivel, el reloj, las bajas, los
-## puntos, la dificultad y la etapa. Lo demás son componentes en HUD.tscn,
-## cada uno con su aspecto en sus propiedades: racha (%StreakLabel), anuncios
-## (%AnnounceLabel), jefe (%BossBar, %BossArrow), ficha de dificultad
-## (%DifficultyChip), barra de vida (%HpBar, un HpGauge), franjas de equipo
-## (%BuildStrip, %BagStrip), power-ups (%PowerUpRow), botín (%LootToast), FPS
+## Este nodo raíz lleva la XP, el nivel, el reloj, las bajas, la dificultad y
+## la etapa. Lo demás son componentes en HUD.tscn, cada uno con su aspecto en
+## sus propiedades: racha (%StreakLabel), anuncios (%AnnounceLabel), jefe
+## (%BossBar, %BossArrow), ficha de dificultad (%DifficultyChip), FPS
 ## (%FpsBadge), clima (%WeatherBadge), sonda de depuración (%PerfProbe), mapas
-## (%ViewWidgets) y co-op (%CoopHud con un PlayerPanel por vista y %SeamStrip,
-## la franja de la partida sobre la costura).
+## (%ViewWidgets) y la distribución por jugador (%CoopHud): un PlayerPanel por
+## vista, también en solitario, con vida, puntos, equipo, power-ups y botín, y
+## %SeamStrip, la franja de la partida (sobre la costura en co-op, al pie en
+## solitario). %LoadoutDock no se dibuja: el mapa de Tab le pide las fichas.
+## Mientras haya una capa modal abierta (%ModalWatch) el HUD se oculta.
 ##
 ## API por grupo: los demás sistemas llegan aquí con call_group("hud" o
 ## "boss_ui", "<método>", ...), es decir, por el NOMBRE del método. No cambies
@@ -51,8 +52,6 @@ extends CanvasLayer
 @export var timer_format: String = "%02d:%02d"
 ## Contador de bajas.
 @export var kills_format: String = "Bajas: %d"
-## Puntos del jugador 1.
-@export var points_format: String = UiTheme.POINTS_AMOUNT
 ## Etiqueta de etapa en la primera vuelta; empieza en E1.
 @export var stage_format: String = "E%d"
 ## Etiqueta de etapa desde la segunda vuelta: etapa y vuelta.
@@ -62,15 +61,10 @@ extends CanvasLayer
 @export var level_pop_scale: float = 1.3
 ## Duración del golpe del nivel, en segundos.
 @export var level_pop_time: float = 0.3
-## Escala máxima del golpe de los puntos al cambiar.
-@export var points_pop_scale: float = 1.15
-## Duración del golpe de los puntos, en segundos.
-@export var points_pop_time: float = 0.18
 @export_group("Letra")
 ## Espacio extra entre los números del reloj, en píxeles.
 @export var timer_letter_spacing: int = 1
 
-var _health: Health
 var _xp_value_tween: Tween = null
 var _last_kills: int = 0
 ## Último segundo entero pintado en el reloj: el texto cambia una vez por
@@ -80,13 +74,14 @@ var _shown_second: int = -1
 var _batch: Array[Dictionary] = []
 var _batching: bool = false
 var _batch_kind: String = ""
+## Las dos razones para ocultar el HUD: una cinemática y una capa modal.
+var _cinematic: bool = false
+var _modal: bool = false
 
-@onready var _hp_bar: HpGauge = %HpBar
 @onready var _xp_bar: ProgressBar = %XpBar
 @onready var _level_label: Label = %LevelLabel
 @onready var _timer_label: Label = %TimerLabel
 @onready var _kills_label: Label = %KillsLabel
-@onready var _points_label: Label = %PointsLabel
 @onready var _difficulty: DifficultyChip = %DifficultyChip
 @onready var _stage_label: Label = %StageLabel
 @onready var _streak: StreakPopup = %StreakLabel
@@ -94,12 +89,9 @@ var _batch_kind: String = ""
 @onready var _event_burst: EventBurst = %EventBurst
 @onready var _boss_bar: BossBar = %BossBar
 @onready var _boss_arrow: BossArrow = %BossArrow
-@onready var _build_strip: LoadoutStrip = %BuildStrip
-@onready var _bag_strip: LoadoutStrip = %BagStrip
-@onready var _powerup_row: PowerUpRow = %PowerUpRow
 @onready var _coop_hud: CoopHud = %CoopHud
-@onready var _loot_toast: LootToast = %LootToast
 @onready var _view_widgets: ViewWidgets = %ViewWidgets
+@onready var _modal_watch: ModalWatch = %ModalWatch
 
 
 func _ready() -> void:
@@ -110,6 +102,7 @@ func _ready() -> void:
 	RunState.leveled_up.connect(_on_leveled_up)
 	RunState.kills_changed.connect(_on_kills_changed)
 	RunState.difficulty_changed.connect(_on_difficulty_changed)
+	_modal_watch.changed.connect(_on_modal_changed)
 	_on_xp_changed(RunState.xp, RunState.xp_to_next)
 	_on_leveled_up(RunState.level)
 	_on_kills_changed(RunState.kills)
@@ -164,14 +157,11 @@ func announce_major(message: String) -> void:
 	_announce.announce_major(message)
 
 
-## Tarjeta de botín en cola; `player_index` solo se muestra en co-op.
+## Tarjeta de botín en cola, en la vista de quien la recibió; `player_index`
+## solo se muestra en co-op.
 func show_loot(title: String, description: String, color: Color,
 		player_index: int = 0) -> void:
-	# En co-op la tarjeta sale en la vista de quien recibió el botín.
-	if _coop_hud.is_active() and _coop_hud.show_loot(title, description, color,
-			player_index):
-		return
-	_loot_toast.show_loot(title, description, color, player_index)
+	_coop_hud.show_loot(title, description, color, player_index)
 
 
 ## La barra del jefe pasa a seguir a `boss` con `title` como nombre.
@@ -211,7 +201,8 @@ func set_quake_offset(shift: Vector2) -> void:
 ## Cinemática de un jefe: mientras dura, todo el HUD se oculta y los mapas
 ## de Tab se cierran y no se pueden abrir.
 func set_cinematic(active: bool) -> void:
-	visible = not active
+	_cinematic = active
+	_refresh_visible()
 	_view_widgets.set_cinematic(active)
 
 
@@ -231,49 +222,40 @@ func hide_seam_notice() -> void:
 	_coop_hud.hide_notice()
 
 
-## Color de una barra de vida según la vida (la rampa de HpGauge, en
-## HUD.tscn > HpBar). El mapa de Tab pinta con él las barras de cada jugador.
+## Color de una barra de vida según la vida (la rampa de HpGauge de los
+## bloques). El mapa de Tab pinta con él las barras de cada jugador.
 func hp_color(current: float, max_hp: float) -> Color:
-	return _hp_bar.color_for(current, max_hp)
+	return _coop_hud.hp_color(current, max_hp)
 
 
 # --- grupo de jugadores ------------------------------------------------------
 
-## En solitario une la barra de vida, los puntos, las franjas y los power-ups
-## al jugador 1; en co-op CoopHud arma un bloque por vista y la franja de la
-## partida. Después crea los mapas de cada vista.
+## CoopHud arma un bloque por vista (también en solitario) y la franja de la
+## partida; después se crean los mapas de cada vista.
 func _bind_party() -> void:
 	var players: Array[Node] = get_tree().get_nodes_in_group("player")
 	players.sort_custom(func(a: Node, b: Node) -> bool:
 		return int(a.get("player_index")) < int(b.get("player_index")))
 	for node: Node in players:
 		var health := Health.find_in(node)
-		if health == null:
-			continue
-		if Coop.is_coop():
-			# En co-op cada golpe sacude y tiñe solo la vista de su raider.
+		if health != null:
+			# Cada golpe sacude y tiñe la vista de su raider (en solitario,
+			# toda la ventana).
 			health.damaged.connect(_on_health_damaged.bind(node))
-			continue
-		if _health != null or int(node.get("player_index")) != 0:
-			continue
-		# En solitario la viñeta y la sacudida cubren toda la ventana.
-		_health = health
-		_health.damaged.connect(_on_health_damaged.bind(node))
-		_bind_main_player(node, health)
-	if Coop.is_coop():
-		_coop_hud.build(players)
-	_view_widgets.build(players.size(), _coop_hud.seam_inset_for)
+	_coop_hud.build(players)
+	_view_widgets.build(players.size(), _coop_hud)
 
 
-func _bind_main_player(node: Node, health: Health) -> void:
-	_hp_bar.bind(health)
-	# Señal del jugador, conectada por nombre (player.gd la declara).
-	if node.has_signal("points_changed"):
-		node.connect("points_changed", _on_points_changed)
-		_on_points_changed(int(node.get("points")))
-	_build_strip.set_player(node)
-	_bag_strip.set_player(node)
-	_powerup_row.set_player(node)
+## Con una carta, la pausa, la pantalla de fin u otra capa modal abierta el
+## HUD se oculta (y los minimapas, que cuelgan de ViewWidgets).
+func _on_modal_changed(open: bool) -> void:
+	_modal = open
+	_refresh_visible()
+	_view_widgets.set_modal(open)
+
+
+func _refresh_visible() -> void:
+	visible = not (_cinematic or _modal)
 
 
 # --- vida ---------------------------------------------------------------------
@@ -313,11 +295,6 @@ func _on_kills_changed(kills: int) -> void:
 	_streak.on_kill()
 
 
-func _on_points_changed(total: int) -> void:
-	_points_label.text = points_format % total
-	UiTheme.pop(_points_label, points_pop_scale, points_pop_time)
-
-
 ## Dificultad de la partida (altares demoníacos, Tomo del Peligro, ruleta):
 ## la ficha junto al reloj, oculta mientras es cero.
 func _on_difficulty_changed(bonus: float) -> void:
@@ -327,9 +304,8 @@ func _on_difficulty_changed(bonus: float) -> void:
 # --- estilos ------------------------------------------------------------------
 
 ## Estilos de UiTheme: la franja de XP en capas (fondo, relleno, línea de
-## brillo y borde de avance) y pastillas para nivel, reloj, etapa, bajas y
-## puntos. El color del texto de cada pastilla es el de su nodo en HUD.tscn.
-## La barra de vida se estiliza sola (HpGauge).
+## brillo y borde de avance) y pastillas para nivel, reloj, etapa y bajas. El
+## color del texto de cada pastilla es el de su nodo en HUD.tscn.
 func _apply_styles() -> void:
 	# La franja de XP sigue de borde a borde y cuadrada, pero gana la línea de
 	# brillo y un borde de avance claro para leer el progreso de un vistazo.
@@ -338,7 +314,6 @@ func _apply_styles() -> void:
 	xp_trough.border_color = xp_line_color
 	_xp_bar.add_theme_stylebox_override("background", xp_trough)
 	_xp_bar.add_theme_stylebox_override("fill", UiTheme.bar_fill(xp_color, xp_corner_radius))
-	for label: Label in [_level_label, _kills_label, _points_label, _timer_label,
-			_stage_label]:
+	for label: Label in [_level_label, _kills_label, _timer_label, _stage_label]:
 		UiTheme.style_badge(label, label.get_theme_color(&"font_color"))
 	_timer_label.add_theme_font_override("font", UiTheme.spaced_font(timer_letter_spacing))

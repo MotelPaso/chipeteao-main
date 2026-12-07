@@ -1,17 +1,16 @@
 extends Node
 ## Arnés del HUD con el equipo al máximo. Abre HUD.tscn solo (sin partida) en
 ## cada tamaño de WINDOWS y con 1 a 4 jugadores, le inyecta un caso extremo
-## (3 armas, 3 tomos, BAG_ITEMS objetos, power-ups, dificultad,
+## (MAX_SLOTS armas y tomos, el contador con BAG_ITEMS objetos, power-ups, dificultad,
 ## etapa con vuelta, puntos altos y una tarjeta de botín) y revisa:
 ##   - que nada salga de la pantalla;
-##   - en solitario, que ningún elemento toque a otro: información de partida,
-##     bajas, muelle de equipo, power-ups, tarjeta de botín, nivel, vida,
-##     puntos, XP y minimapa; y que la bolsa respete su tope ("+N");
-##   - en co-op, con la barra del jefe, un cartel, una tarjeta de aviso y un
-##     jugador caído a la vista: que el bloque, la tarjeta de botín, el aviso
-##     de caído y el minimapa de cada jugador queden dentro de SU vista, que
-##     la franja de la partida no toque a ninguno y que lo de la franja quepa
-##     en ella sin pisarse.
+##   - con 1 a 4 jugadores (solitario y co-op usan la misma distribución):
+##     que el bloque, la tarjeta de botín, el aviso de caído y el minimapa de
+##     cada jugador queden dentro de SU vista y del margen seguro de TV, que la
+##     franja de la partida no toque a ninguno y que lo de la franja quepa en
+##     ella sin pisarse. En co-op, con la barra del jefe, un cartel, una
+##     tarjeta de aviso y un jugador caído a la vista; la barra del jefe, en
+##     la franja en los dos casos.
 ## También mide el costo por frame del HUD lleno.
 ##
 ## No es parte de tools/verificar.sh. Se corre a mano:
@@ -30,8 +29,9 @@ const HUD_SCENE: PackedScene = preload("res://scenes/ui/HUD.tscn")
 ## 1470x956 es más alto que 16:9: el lienzo crece a 1280x832.
 const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080),
 	Vector2i(1470, 956)]
-## Objetos de la bolsa del caso extremo: más que las filas de ItemCatalog, así
-## que se repiten filas con ids inventados.
+## Armas y tomos del caso extremo: el tope de Player (max_weapons, max_tomes).
+const MAX_SLOTS: int = 4
+## Objetos del caso extremo, para el contador de cada bloque.
 const BAG_ITEMS: int = 24
 ## Power-ups activos del caso extremo.
 const POWERUPS: int = 4
@@ -44,12 +44,10 @@ const PERF_FRAMES: int = 120
 ## Tolerancia (píxeles) al comparar rectángulos.
 const SLACK: float = 0.75
 const SHOT_DIR_ENV := "BONK_SHOT_DIR"
-## Elementos del HUD de solitario que no deben tocarse entre sí, por nombre de nodo.
-const PARTS: Array[String] = ["RunInfo", "KillsLabel", "LoadoutDock",
-	"PowerUpRow", "LootToast", "LevelLabel", "HpBar", "PointsLabel", "XpBar"]
-## Lo que va en una sola línea dentro de la franja de co-op y no debe pisarse.
-const STRIP_ROW: Array[String] = ["LevelLabel", "RunInfo", "BossBar", "StreakSlot",
-	"KillsLabel"]
+## Lo que va en una sola línea dentro de la franja y no debe pisarse.
+const STRIP_ROW: Array[String] = ["LevelLabel", "RunInfo", "BossBar", "KillsLabel"]
+## Lo que se suma a esa línea en co-op.
+const STRIP_ROW_COOP: Array[String] = ["StreakSlot"]
 ## Lo que va al centro de la franja (se muestra de a uno).
 const STRIP_CENTER: Array[String] = ["AnnounceLabel", "Notice"]
 ## Nombre del jefe del caso extremo: largo, para que se note si no cabe.
@@ -104,15 +102,11 @@ func _probe_case(window: Vector2i, players: int) -> void:
 	await _frames(SETTLE_FRAMES)
 	var screen := get_viewport().get_visible_rect()
 	var where := "%dx%d players=%d" % [window.x, window.y, players]
-	if players == 1:
-		_check(where, screen)
-	else:
-		_check_coop(where, screen, players)
+	_check_views(where, screen, players)
 	var frame_ms := await _measure()
 	await _shoot("hud_%dx%d_p%d" % [window.x, window.y, players])
 	if not _failed:
-		var block := _rect("LoadoutDock") if players == 1 \
-				else _coop().panel_for(0).get_node("%Block").get_global_rect() as Rect2
+		var block := _coop().panel_for(0).get_node("%Block").get_global_rect() as Rect2
 		print("HudStressProbe: size %dx%d players=%d ok canvas=%dx%d block=%dx%d frame_ms=%.3f" % [
 				window.x, window.y, players, int(screen.size.x), int(screen.size.y),
 				int(block.size.x), int(block.size.y), frame_ms])
@@ -138,33 +132,31 @@ func _configure_party(players: int) -> void:
 # --- caso extremo -------------------------------------------------------------
 
 func _fill() -> void:
-	var build := _node("BuildStrip") as LoadoutStrip
-	var bag := _node("BagStrip") as LoadoutStrip
-	build.show_entries(_build_entries(build))
-	bag.show_entries(_bag_entries())
-	(_node("PowerUpRow") as PowerUpRow).show_entries(_powerup_entries())
-	if _coop().is_active():
-		_fill_coop()
+	_fill_panels()
 	RunState.difficulty_changed.emit(1.15)
 	get_tree().call_group("hud", "show_stage_tag", 11, 11)
-	_raiders[0].points_changed.emit(123456)
 	for raider: FakeRaider in _raiders:
-		if raider.player_index > 0:
-			raider.points_changed.emit(123456)
+		raider.points_changed.emit(123456)
 	get_tree().call_group("hud", "show_loot", "Vial de sangre",
 			"Un objeto con una descripción larga para la tarjeta.", Color.WHITE, 0)
 
 
-## Co-op: el equipo extremo en cada bloque, la barra del jefe, un cartel largo,
-## una tarjeta de aviso y el jugador 2 caído.
-func _fill_coop() -> void:
+## El equipo extremo en cada bloque y la barra del jefe; en co-op, además, un
+## cartel largo, una tarjeta de aviso y el jugador 2 caído.
+func _fill_panels() -> void:
 	for raider: FakeRaider in _raiders:
 		var panel := _coop().panel_for(raider.player_index)
 		panel.build_strip().show_entries(_build_entries(panel.build_strip()))
 		panel.powerup_row().show_entries(_powerup_entries())
+		# El contador de objetos se oculta en 0; el caso extremo lo muestra.
+		var items := panel.get_node("%Items") as Label
+		items.text = String(panel.items_format) % BAG_ITEMS
+		items.visible = true
 	var boss := _node("BossBar") as BossBar
 	boss.visible = true
 	(_node("BossNameLabel") as Label).text = BOSS_NAME
+	if _raiders.size() < 2:
+		return
 	get_tree().call_group("hud", "show_seam_notice", "Portal de regreso", "se cierra en 20 s")
 	get_tree().call_group("hud", "announce", "Una presencia monstruosa se acerca...")
 	var downed := Health.find_in(_raiders[1])
@@ -173,7 +165,7 @@ func _fill_coop() -> void:
 
 func _build_entries(strip: LoadoutStrip) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for i in 3:
+	for i in MAX_SLOTS:
 		var weapon: Dictionary = WeaponCatalog.WEAPON_LIBRARY[i]
 		entries.append({
 			"glyph": LoadoutTile.catalog_glyph(weapon, String(weapon.id)),
@@ -182,7 +174,7 @@ func _build_entries(strip: LoadoutStrip) -> Array[Dictionary]:
 			"corner": "★3" if i == 0 else "N10", "icon": String(weapon.get("icon", "")),
 			"tip": String(weapon.get("display_name", weapon.id)),
 		})
-	for i in 3:
+	for i in MAX_SLOTS:
 		var tome: Dictionary = Tome.TOME_LIBRARY[i]
 		entries.append({
 			"glyph": LoadoutTile.catalog_glyph(tome, String(tome.id)),
@@ -190,22 +182,6 @@ func _build_entries(strip: LoadoutStrip) -> Array[Dictionary]:
 			"color": strip.tome_color, "corner": Tome.stack_label(10),
 			"icon": String(tome.get("icon", "")), "row": tome,
 			"tip": String(tome.get("display_name", tome.id)),
-		})
-	return entries
-
-
-func _bag_entries() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	var library := ItemCatalog.ITEM_LIBRARY
-	for i in BAG_ITEMS:
-		var row: Dictionary = library[i % library.size()]
-		entries.append({
-			"glyph": LoadoutTile.catalog_glyph(row, String(row.id)),
-			"library": LoadoutTile.ICON_LIBRARY_ITEMS,
-			"entry_id": "%s_%d" % [row.id, i],
-			"color": ItemCatalog.rarity_color(String(row.get("rarity", "Common"))),
-			"corner": "x10" if i % 3 == 0 else "", "icon": String(row.get("icon", "")),
-			"row": row, "tip": String(row.get("display_name", row.id)),
 		})
 	return entries
 
@@ -226,46 +202,20 @@ func _powerup_entries() -> Array[Dictionary]:
 
 # --- comprobaciones ----------------------------------------------------------
 
-func _check(where: String, screen: Rect2) -> void:
-	var rects: Dictionary[String, Rect2] = {}
-	for node_name: String in PARTS:
-		rects[node_name] = _rect(node_name)
-	var minimaps := _node("ViewWidgets").find_children("*", "Minimap", false, false)
-	for i in minimaps.size():
-		rects["Minimap%d" % i] = (minimaps[i] as Control).get_global_rect()
-	var bounds := screen.grow(SLACK)
-	var names := rects.keys()
-	for i in names.size():
-		var rect := rects[names[i]]
-		if not rect.has_area():
-			_fail(where, "%s is not on screen" % names[i])
-		elif not bounds.encloses(rect):
-			_fail(where, "%s leaves the screen: %s" % [names[i], rect])
-		for j in range(i + 1, names.size()):
-			if _touch(rect, rects[names[j]]):
-				_fail(where, "%s %s overlaps %s %s" % [names[i], rect, names[j],
-						rects[names[j]]])
-	var bag := _node("BagStrip") as LoadoutStrip
-	if bag.get_child_count() != bag.max_tiles:
-		_fail(where, "BagStrip shows %d tiles, cap is %d" % [bag.get_child_count(),
-				bag.max_tiles])
-	if not (_node("DifficultyChip") as Control).visible:
-		_fail(where, "DifficultyChip hidden with difficulty set")
-
-
-func _check_coop(where: String, screen: Rect2, players: int) -> void:
+func _check_views(where: String, screen: Rect2, players: int) -> void:
 	var strip := _rect("SeamStrip")
 	if not strip.has_area():
 		_fail(where, "SeamStrip is not on screen")
 		return
 	var bounds := screen.grow(SLACK)
+	var coop := _coop()
 	var solid: Dictionary[String, Rect2] = {"SeamStrip": strip}
 	var minimaps := _node("ViewWidgets").find_children("*", "Minimap", false, false)
 	for i in players:
-		var cell_anchor := SplitScreen.cell_rect(i, players)
+		var cell_anchor := coop.safe_area(SplitScreen.cell_rect(i, players))
 		var cell := Rect2(screen.position + cell_anchor.position * screen.size,
 				cell_anchor.size * screen.size).grow(SLACK)
-		var panel := _coop().panel_for(i)
+		var panel := coop.panel_for(i)
 		var parts: Dictionary[String, Rect2] = {
 			"Block%d" % (i + 1): (panel.get_node("%Block") as Control).get_global_rect(),
 			"Minimap%d" % (i + 1): (minimaps[i] as Control).get_global_rect(),
@@ -276,9 +226,9 @@ func _check_coop(where: String, screen: Rect2, players: int) -> void:
 				parts["%s%d" % [node_name, i + 1]] = control.get_global_rect()
 		for part: String in parts:
 			if not cell.encloses(parts[part]):
-				_fail(where, "%s %s leaves its view %s" % [part, parts[part], cell])
+				_fail(where, "%s %s leaves its safe view %s" % [part, parts[part], cell])
 			solid[part] = parts[part]
-	if not (_coop().panel_for(1).get_node("%DownBanner") as Control).visible:
+	if players > 1 and not (coop.panel_for(1).get_node("%DownBanner") as Control).visible:
 		_fail(where, "DownBanner hidden for a downed raider")
 	var names := solid.keys()
 	for i in names.size():
@@ -288,13 +238,18 @@ func _check_coop(where: String, screen: Rect2, players: int) -> void:
 			if _touch(solid[names[i]], solid[names[j]]):
 				_fail(where, "%s %s overlaps %s %s" % [names[i], solid[names[i]],
 						names[j], solid[names[j]]])
-	_check_strip(where, strip)
+	_check_strip(where, strip, players)
+	if not (_node("DifficultyChip") as Control).visible:
+		_fail(where, "DifficultyChip hidden with difficulty set")
 
 
 ## Lo de la franja cabe en su alto y no se pisa; el centro va entre ambos lados.
-func _check_strip(where: String, strip: Rect2) -> void:
+func _check_strip(where: String, strip: Rect2, players: int) -> void:
 	var row: Array[Rect2] = []
-	for node_name: String in STRIP_ROW:
+	var row_parts := STRIP_ROW.duplicate()
+	if players > 1:
+		row_parts.append_array(STRIP_ROW_COOP)
+	for node_name: String in row_parts:
 		var rect := _rect(node_name)
 		if not rect.has_area():
 			_fail(where, "%s is not in the strip" % node_name)

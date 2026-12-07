@@ -1236,14 +1236,14 @@ se une solo al grupo `map_markers` cuando ese export no está vacío, y expone
     dicen cuánto de él es tinta.
   - Con el mapa de Tab de su jugador abierto, el minimapa se transparenta
     (`modulate`, no `visible`): quedaría justo bajo los paneles.
-  - **Dónde va, exactamente.** En solitario, el rectángulo del minimapa es
-    el nodo `HUD.tscn > ViewWidgets > MinimapSlot`: se mueve y se
-    redimensiona en el editor. En co-op cada minimapa cuelga de la esquina
-    de arriba a la derecha de su vista con el margen derecho de MinimapSlot,
-    el margen de arriba `coop_top_margin` (en las vistas de abajo se le
-    suma lo que ocupa la franja de la partida, `CoopHud.seam_inset_for`) y
-    `coop_size_scale` (0.8) de su tamaño; los dos son exports de
-    `ViewWidgets`.
+  - **Dónde va, exactamente.** Cada minimapa cuelga de la esquina de
+    arriba a la derecha del área segura de su vista (`CoopHud.safe_area`:
+    la celda menos el margen seguro de TV en los bordes que tocan la
+    ventana), con el tamaño y los márgenes de arriba y derecho del nodo
+    `HUD.tscn > ViewWidgets > MinimapSlot`. En las vistas de abajo se le
+    suma lo que ocupa la franja de la partida (`CoopHud.strip_insets`). En
+    co-op se achica a `coop_size_scale` (0.6) de su tamaño, export de
+    `ViewWidgets`; no se quita, porque muestra a los compañeros.
 - **`MapOverlay`** (`scenes/ui/maps/MapOverlay.tscn`): en su propia
   `CanvasLayer` de capa **8** (`UiLayers.MAP_OVERLAY` en `scripts/ui/ui_layers.gd`; bajo
   `UpgradeCardUI` 10 — una carta abierta tiene que verse por encima),
@@ -1331,12 +1331,13 @@ se une solo al grupo `map_markers` cuando ese export no está vacío, y expone
   foco None por defecto y `mouse_filter = 2`. **Un nodo nuevo en esas escenas
   tiene que quedar con foco None.**
 - Los construye `ViewWidgets` (`scripts/ui/game/hud/view_widgets.gd`, nodo
-  `HUD.tscn > ViewWidgets`): `build(player_count, seam_inset)` crea el `MapDraw` y un par
+  `HUD.tscn > ViewWidgets`): `build(player_count, layout)` (con `layout` = `CoopHud`) crea el `MapDraw` y un par
   de widgets por jugador, y `_anchor_to_cell` ancla el overlay usando
   **`SplitScreenView.cell_rect(i, n)`** (con un caso `1:` explícito que
   devuelve el rect entero). Sus exports `build_strip` y `bag_strip` apuntan a
   las franjas del HUD que arman las fichas (`LoadoutDock/BuildStrip` y
-  `LoadoutDock/BagStrip`): si las mueves, vuelve a elegirlas en el Inspector.
+  `LoadoutDock/BagStrip`, que no se dibujan: solo sirven para esto): si las
+  mueves, vuelve a elegirlas en el Inspector.
 
 ### Entrada
 
@@ -1738,7 +1739,7 @@ apertura, nombrando lo que de verdad se pagó.
   - **Sin rareza a la vista**: todos los cofres son iguales; la rareza del objeto se tira **al abrir** (suerte de quien abre + `luck_bonus`, piso `min_rarity`). **De pago**: `RunState.chest_price()` = `CHEST_BASE_PRICE` × multiplicador global que sube `CHEST_PRICE_GROWTH` por cofre de pago abierto; tinte `paid_tint`.
   - **Gratis** (`free_open`): precio 0, prompt «[E] Abrir cofre — gratis», **no** llama `register_chest_opened()` (un cofre gratis no encarece los de pago) y lleva su propio tinte (`free_tint`) y la luz `GlowLight`. Son gratis todos los cofres soltados por un cuerpo (`EnemyBase.spawn_chest`: shiny y anillo de jefe), el del pacto demoníaco y el del bloque de la suerte (`Chest.spawn_free(tree, en, suerte_extra)`) y una parte de los cofres de inicio (`StageFixtures.free_start_chests_min/max`, convertidos con `Chest.make_free()`).
   - **Todo cofre se hunde y se libera** tras entregar el premio (`Interactable.sink_away()`, con `sink_depth` en `Chest.tscn`), de pago o gratis. `WorldDirector._despawn_chest` y las balizas están protegidas contra una instancia ya liberada. Log `Chest opened:`, con ` (free)` al final cuando fue gratis.
-- HUD: insignia de puntos (`%PointsLabel`, abajo a la derecha, sobre la barra de vida) y dos tiras de equipamiento apiladas en `LoadoutDock` (abajo a la izquierda), nodos `BuildStrip` (armas y tomos, la fila de abajo) y `BagStrip` (objetos en casillas chicas, encima; pasado `max_tiles` la última casilla es «+N») de `HUD.tscn`, ambos con `scripts/ui/game/hud/loadout_strip.gd` (sondeo cada `refresh_seconds` 0.5 s): armas con nivel (★ si evolucionada), tomos con numeral de stack, objetos con copias. Cada casilla es una instancia de `scenes/ui/hud/LoadoutTile.tscn`.
+- HUD: los puntos y la tira de armas y tomos van en el bloque de cada jugador (`scenes/ui/hud/PlayerPanel.tscn`, nodos `Points` y `BuildStrip`, este con `scripts/ui/game/hud/loadout_strip.gd`, sondeo cada `refresh_seconds` 0.5 s): armas con su nivel desde «N1» (también evolucionadas, con borde ámbar), tomos con numeral de stack; los objetos se cuentan en «Objetos N» (oculto en 0) y se listan en el mapa de Tab. Cada casilla es una instancia de `scenes/ui/hud/LoadoutTile.tscn`, con el número en una chapa de tinta en la esquina.
 
 ## Santuarios, cofres y secretos
 
@@ -1805,24 +1806,18 @@ La existencia se comprueba con `ResourceLoader.exists(path, "Texture2D")`, **no*
   - `StreakLabel` → `streak_popup.gd` (`StreakPopup`): las rachas de bajas, sus palabras, colores y umbrales.
   - `AnnounceLabel` → `announce_banner.gd` (`AnnounceBanner`): los avisos y los banners mayores (`announce_major`: evoluciones, etapa superada).
   - `BossBar` → `boss_bar.gd` (`BossBar`), con su `BossNameLabel`.
-  - `BuildStrip` y `BagStrip` → `loadout_strip.gd` (`LoadoutStrip`, export `contents`), apiladas en `LoadoutDock` abajo a la izquierda: armas y tomos en la fila de abajo, objetos encima; cada casilla es `scenes/ui/hud/LoadoutTile.tscn`. Si el equipo no cambió de forma, las casillas se actualizan en su lugar y la que subió recibe un golpe de escala.
+  - `LoadoutDock/BuildStrip` y `LoadoutDock/BagStrip` → `loadout_strip.gd` (`LoadoutStrip`, export `contents`): no se dibujan; el mapa de Tab les pide las fichas de cada jugador. En pantalla, la tira de armas y tomos es la `BuildStrip` del bloque de cada jugador; cada casilla es `scenes/ui/hud/LoadoutTile.tscn`. Si el equipo no cambió de forma, las casillas se actualizan en su lugar y la que subió recibe un golpe de escala.
   - `RunInfo/DifficultyChip` → `difficulty_chip.gd` (`DifficultyChip`, escena `scenes/ui/hud/DifficultyChip.tscn`): la dificultad extra de la partida, junto al reloj y la etapa.
-  - `PowerUpRow` → `powerup_row.gd` (`PowerUpRow`): las fichas de power-ups, abajo al centro (bajo la tarjeta de botín).
-  - `HpBar` → `hp_gauge.gd` (`HpGauge`): la barra de vida de un jugador (rampa de color, suavizado, latido con vida baja). La misma barra va en el bloque de cada jugador en co-op; `hud.hp_color()` reenvía a su rampa para el mapa de Tab.
-  - **Co-op.** Con 2-4 jugadores el HUD de un jugador (HpBar, PointsLabel, LoadoutDock, PowerUpRow, LootToast: la lista `solo_parts`) se esconde y `CoopHud` (`coop_hud.gd`) arma:
-    - un **bloque por jugador** dentro de su vista (`scenes/ui/hud/PlayerPanel.tscn`, `player_panel.gd`), anclado con `SplitScreenView.cell_rect`: etiqueta J1-J4 con el color del jugador en el mapa (`MapDraw.player_color`), vida, puntos, armas y tomos, «Objetos N» (la lista completa está en su mapa de Tab) y power-ups, arriba a la izquierda en **todas** las vistas; su tarjeta de botín (`show_loot` va a la vista de `player_index`) y el aviso **CAÍDO**, que sale solo en la vista del jugador caído. El daño a un compañero **no** dispara viñeta/shake globales: eso queda para el jugador 1, como antes;
-    - la **franja de la partida** (`SeamStrip`, `seam_strip.gd`), una banda de tinta sobre la costura horizontal (en las tres distribuciones de co-op la costura horizontal está a media altura): toma por `reparent` el nivel, `RunInfo`, el clima, las bajas, la barra de XP, la barra del jefe, la racha, el cartel de avisos y la lista de eventos, y les pide `set_compact()` (cada uno guarda su forma compacta en su grupo «Co-op (franja)»). Al centro se muestra un cartel a la vez; la `StickerNotice` (presagio del jefe, portal de regreso) no saca su tarjeta en co-op y manda su texto a la franja por `show_seam_notice`. Los bloques y los minimapas de las vistas de abajo empiezan debajo de la franja (`CoopHud.seam_inset_for`);
+  - **Distribución (igual en solitario y co-op).** `CoopHud` (`coop_hud.gd`) arma, con 1 a 4 jugadores, todo dentro del margen seguro de TV (`safe_margin`, 5 %) en los bordes que tocan la ventana (las costuras no llevan margen):
+    - un **bloque por jugador** dentro de su vista (`scenes/ui/hud/PlayerPanel.tscn`, `player_panel.gd`), anclado al área segura de `SplitScreenView.cell_rect` (`CoopHud.safe_area`) menos lo que ocupe la franja (`CoopHud.strip_insets`): etiqueta J1-J4 con el color del jugador en el mapa (`MapDraw.player_color`, solo en co-op), vida (`HpBar` → `hp_gauge.gd`, `HpGauge`: rampa de color, suavizado, latido con vida baja; `hud.hp_color()` reenvía a su rampa para el mapa de Tab), puntos, armas y tomos, «Objetos N» (oculto en 0; la lista completa está en su mapa de Tab) y power-ups (`powerup_row.gd`), arriba a la izquierda en **todas** las vistas; su tarjeta de botín (`LootToast`, `loot_toast.gd`: `show_loot` va a la vista de `player_index`) y, en co-op, el aviso **CAÍDO**, que sale solo en la vista del jugador caído. Cada golpe sacude y tiñe solo la vista de su raider (en solitario, toda la ventana);
+    - la **franja de la partida** (`SeamStrip`, `seam_strip.gd`), una banda de tinta: en co-op sobre la costura horizontal (en las tres distribuciones de co-op está a media altura), en solitario al pie del área segura. Toma por `reparent` el nivel, `RunInfo`, el clima, la barra del jefe, las bajas, la insignia de FPS y la barra de XP (`xp_height`), y en co-op además la racha, el cartel de avisos y la lista de eventos; les pide `set_compact()` (cada uno guarda su forma compacta en su grupo «Co-op (franja)»). En solitario la racha, los avisos y la lista de eventos se quedan grandes en su lugar de `HUD.tscn`. En co-op, al centro, se muestra un cartel a la vez; la `StickerNotice` (presagio del jefe, portal de regreso) no saca su tarjeta en co-op y manda su texto a la franja por `show_seam_notice`;
     - una línea de tinta en las costuras verticales (3 y 4 jugadores).
-  - `LootToast` (instancia de `scenes/ui/hud/LootToast.tscn`, `loot_toast.gd`): el **toast de botín** (`show_loot`).
-  - `FpsBadge` → `fps_badge.gd`: el **badge de FPS** opcional (`SaveData.show_fps`, Ajustes → «Mostrar FPS»; se sondea, no se escucha, porque la opción se cambia con el HUD vivo o antes de que exista).
+  - `ModalWatch` → `modal_watch.gd`: procesa siempre y avisa cuando se abre o cierra una capa del contrato `BlockingUi` (carta, pausa, fin, tienda, ruleta); mientras haya una, el HUD y los minimapas se ocultan (`hud._refresh_visible`, `ViewWidgets.set_modal`), igual que en una cinemática.
+  - `FpsBadge` → `fps_badge.gd`: el **badge de FPS** opcional, a la derecha de la franja (`SaveData.show_fps`, falso por defecto; Ajustes → «Mostrar FPS»; se sondea, no se escucha, porque la opción se cambia con el HUD vivo o antes de que exista).
   - `TimerLabel/WeatherBadge` → `weather_badge.gd`: la chapa de clima.
   - `PerfProbe` → `perf_probe.gd`: el overlay de rendimiento, oculto salvo con su export `enabled` o `BONK_PERF=1`.
   - `ViewWidgets` → `view_widgets.gd`: **construye y ancla** el minimapa y el mapa de Tab de cada jugador, y es dueño del `MapDraw` que todos muestran: lo refresca cada `refresh_seconds` y lo reconstruye en `on_stage_started(arena)` — ver «Minimapa y mapa (Tab)».
-  - **Las posiciones son de la escena**: para mover algo del HUD se mueve su nodo en `HUD.tscn` (anclas y offsets), no se toca código. Lo que tiene que respetarse al moverlos:
-  - **Arriba a la izquierda**: el cronómetro, y **debajo de su caja** —no encima— la chapa de clima, que es hija de `TimerLabel` y cuelga de su borde inferior: si el reloj cambia de alto, la chapa lo sigue sola.
-  - **Arriba a la derecha**: las bajas, la insignia de FPS y el minimapa (`ViewWidgets/MinimapSlot`) debajo de las dos.
-  - **Abajo**: la barra de HP con su etiqueta, a la derecha del centro (`HpBar`), y la fila de power-ups centrada, a 104 px del borde inferior (`PowerUpRow`).
-  - **Abajo a los lados**: las dos tiras de equipamiento (a 36 px del borde inferior), con la insignia de puntos sobre la tira de objetos.
+  - **Las posiciones son de las escenas**: el bloque de cada jugador se mueve en `PlayerPanel.tscn` (Block, LootToast, DownBanner), el minimapa en `HUD.tscn > ViewWidgets/MinimapSlot` y la franja en `HUD.tscn > SeamStrip` (alto y márgenes de su Row). Lo que va a la franja (RunInfo, LevelLabel, KillsLabel, FpsBadge, XpBar, BossBar) no usa su Layout de `HUD.tscn`. Los grandes de solitario (StreakLabel, AnnounceLabel, EventBurst) sí: se mueven con sus anclas y offsets.
 - Flecha de jefe (`boss_arrow.gd`): `bind_view(camera, carrier)` inyecta la cámara y el raider de esa vista. Sin inyección cae al viewport raíz (solo) — ver la convención de cámaras.
 - Cartas (`scenes/ui/UpgradeCardUI.tscn`, `upgrade_card_ui.gd`): en `RunState.leveled_up` pausa el árbol y ofrece 3 tiradas de `UpgradePool.roll_offer()` **de un solo lado del pool** (ver «Cartas de mejora»); los picks extra se encolan. Cada carta es una instancia de `scenes/ui/upgrade_card_ui/UpgradeCard.tscn` (`scripts/ui/game/upgrade_card_ui/upgrade_card.gd`, `UpgradeCard`: cómo se ve una carta), los tiempos de animación son exports del nodo `Motion` de `UpgradeCardUI.tscn` (`pick_motion.gd`) y la rotación de a quién le toca en co-op es `PickRecipients` (`pick_recipients.gd`).
 - **Elegir sin que choque con saltar** (`PickGate`, `scripts/ui/game/pick_gate.gd`, nodo `PickGate` de `UpgradeCardUI.tscn` y de `RunEndScreen.tscn`): las pantallas que aparecen solas en medio del juego y se contestan eligiendo (cartas de nivel, `open_choice` y `open_bonus_pick` de los altares, fin de partida) eligen con la acción **`ui_pick`** (E, Enter, Enter numérico, Triángulo/Y en `project.godot`) y nunca con `ui_accept`: Espacio y Cruz también son `jump`. `PickGate._input` se traga `ui_accept` y `ui_pick` mientras su pantalla está visible, y una pulsación nueva de `ui_pick` aprieta el botón con foco igual que un clic: al bajar emite `button_down` (el botón se aplasta con `UiTheme.attach_motion`) y al soltar `button_up` y `pressed`; si el foco se movió antes de soltar, no elige. Cada aparición llama `PickGate.open()` (en las cartas, cada reparto, también el encadenado): durante `input_grace_seconds` (0.4) se ignora `ui_pick` y el clic, y después solo cuenta una pulsación nueva, así una tecla que venía apretada (saltar, la E que abrió el altar) no elige ni al soltarse. Moverse entre botones nunca se bloquea. La indicación de botón (`InputHints` con `PickGate.PICK_ACTION`) se ve atenuada durante la espera y se enciende al terminar. Pausa, vendedor, ruleta y menús siguen con `ui_accept`.

@@ -3,9 +3,10 @@ extends PanelContainer
 ## Una casilla de las franjas de equipo y de la fila de power-ups: un sticker
 ## del color de su tipo o rareza, con contorno de tinta y sombra dura, que
 ## lleva el ícono o, mientras no hay ícono, el glifo de dos letras del
-## catálogo en tinta, y una esquina con nivel, pilas, copias o segundos. Quien
-## la usa solo le pasa una entrada (show_entry) y, si la quiere chica,
-## set_compact; el aspecto vive aquí y en LoadoutTile.tscn.
+## catálogo en tinta, y una chapa de tinta en la esquina con nivel, pilas,
+## copias o segundos (aparte del glifo, para que «EC» y «N1» no se lean
+## juntos). Quien la usa solo le pasa una entrada (show_entry) y, si la quiere
+## chica, set_compact; el aspecto vive aquí y en LoadoutTile.tscn.
 ##
 ## Qué dibuja una casilla, en este orden:
 ##   1. el `icon` propio de la fila del catálogo;
@@ -49,6 +50,18 @@ const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITE
 @export var placeholder_glyph_outline: int = 4
 ## Espacio extra entre las letras del glifo, en píxeles.
 @export var glyph_letter_spacing: int = 1
+## Píxeles que se le quitan abajo al glifo cuando hay chapa en la esquina: el
+## glifo sube la mitad y deja libre la chapa.
+@export var glyph_lift: float = 8.0
+@export_group("Esquina")
+## Fondo de la chapa de la esquina (nivel, pilas, copias, segundos).
+@export var corner_color: Color = UiTheme.INK
+## Color del texto de la chapa.
+@export var corner_text_color: Color = UiTheme.PAPER
+## Radio de las esquinas de la chapa, en píxeles.
+@export var corner_radius_px: int = 4
+## Márgenes internos de la chapa (horizontal, vertical), en píxeles.
+@export var corner_padding: Vector2 = Vector2(3.0, 0.0)
 @export_group("Casilla chica")
 ## Lado de la casilla chica (la de los objetos de la bolsa), en píxeles. El de
 ## la casilla normal es Custom Minimum Size en LoadoutTile.tscn.
@@ -57,7 +70,7 @@ const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITE
 @export var compact_glyph_font_size: int = 14
 ## Tamaño de fuente de la esquina en una casilla chica, en píxeles. El de la
 ## casilla normal es el de Corner en LoadoutTile.tscn.
-@export var compact_corner_font_size: int = 9
+@export var compact_corner_font_size: int = 11
 
 var _compact: bool = false
 ## Tamaño de la casilla normal (el de la escena), para volver de la chica.
@@ -71,6 +84,7 @@ var _normal_size: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	_glyph.add_theme_font_override("font", UiTheme.spaced_font(glyph_letter_spacing))
+	_style_corner()
 
 
 ## Achica la casilla (compact_size y sus fuentes). Llamar después de agregarla
@@ -135,6 +149,19 @@ func show_entry(entry: Dictionary) -> void:
 func set_corner(text: String) -> void:
 	_corner.visible = not text.is_empty()
 	_corner.text = text
+	_glyph.offset_bottom = -glyph_lift if _corner.visible else 0.0
+
+
+## La chapa de la esquina: texto claro sobre tinta, en la fuente de display.
+func _style_corner() -> void:
+	var box := UiTheme.flat(corner_color, corner_radius_px)
+	box.content_margin_left = corner_padding.x
+	box.content_margin_right = corner_padding.x
+	box.content_margin_top = corner_padding.y
+	box.content_margin_bottom = corner_padding.y
+	_corner.add_theme_stylebox_override("normal", box)
+	_corner.add_theme_color_override("font_color", corner_text_color)
+	_corner.add_theme_font_override("font", UiTheme.display_font())
 
 
 ## La textura que dibuja una casilla, en este orden: el `icon` propio de la

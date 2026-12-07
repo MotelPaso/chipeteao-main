@@ -1,12 +1,14 @@
 class_name PlayerPanel
 extends Control
-## HUD de UN jugador en co-op (PlayerPanel.tscn), del tamaño de su vista de
-## pantalla dividida. CoopHud crea uno por jugador y lo une con setup(); desde
-## ahí el bloque se dibuja solo. Arriba a la izquierda de la vista, igual en
-## todas: etiqueta J1-J4 con el color del jugador en el mapa, vida, puntos,
-## armas y tomos, el contador de objetos (la lista completa está en su mapa
-## de Tab) y los power-ups. Abajo al centro, su tarjeta de botín. En el
-## centro, el aviso de caído mientras su vida está en cero.
+## HUD de UN jugador (PlayerPanel.tscn), del tamaño de la parte útil de su
+## vista: dentro del margen seguro de TV y sin la franja de la partida.
+## CoopHud crea uno por jugador, también en solitario, y lo une con setup();
+## desde ahí el bloque se dibuja solo. Arriba a la izquierda de la vista, igual
+## en todas: etiqueta J1-J4 con el color del jugador en el mapa (solo en
+## co-op), vida, puntos, armas y tomos, el contador de objetos (oculto en 0; la
+## lista completa está en su mapa de Tab) y los power-ups. Abajo al centro, su
+## tarjeta de botín. En co-op, en el centro, el aviso de caído mientras su
+## vida está en cero.
 
 @export_group("Textos")
 ## Etiqueta del jugador; %d es su número (1-4).
@@ -52,6 +54,8 @@ extends Control
 @export var down_exit_time: float = 0.15
 
 var _slot: int = 0
+## En solitario no hay etiqueta J1 ni aviso de caído (nadie viene a revivir).
+var _solo: bool = false
 var _bag: ItemBag = null
 var _down: bool = false
 var _down_tween: Tween = null
@@ -77,26 +81,26 @@ func _ready() -> void:
 	_down_banner.visible = false
 
 
-## Une el bloque al jugador en `slot` y lo ancla a `cell` (anclas 0-1 de su
-## vista). `seam_inset` son los píxeles que la franja de la partida ocupa
-## sobre el borde de arriba de la vista (0 si la vista toca el borde de la
-## ventana). `delay` escalona la entrada entre jugadores.
-func setup(slot: int, body: Node, health: Health, cell: Rect2, seam_inset: float,
-		delay: float = 0.0) -> void:
+## Une el bloque al jugador en `slot` y lo ancla a `area` (anclas 0-1: su
+## vista ya recortada por el margen seguro). `strip_insets` son los píxeles
+## que la franja de la partida ocupa arriba (x) y abajo (y) de esa área.
+## `solo` quita la etiqueta y el aviso de caído. `delay` escalona la entrada
+## entre jugadores.
+func setup(slot: int, body: Node, health: Health, area: Rect2,
+		strip_insets: Vector2, solo: bool, delay: float = 0.0) -> void:
 	_slot = slot
-	anchor_left = cell.position.x
-	anchor_top = cell.position.y
-	anchor_right = cell.end.x
-	anchor_bottom = cell.end.y
+	_solo = solo
+	anchor_left = area.position.x
+	anchor_top = area.position.y
+	anchor_right = area.end.x
+	anchor_bottom = area.end.y
 	offset_left = 0.0
-	offset_top = 0.0
+	offset_top = strip_insets.x
 	offset_right = 0.0
-	offset_bottom = 0.0
-	# Se suma al margen de la escena, nunca lo reemplaza.
-	_block.offset_top += seam_inset
-	_block.offset_bottom += seam_inset
+	offset_bottom = -strip_insets.y
 	UiTheme.style_badge(_tag, UiTheme.INK, MapDraw.player_color(slot))
 	_tag.text = tag_format % (slot + 1)
+	_tag.visible = not solo
 	_hp_bar.bind(health)
 	# Un golpe llega por damaged, una cura o el rescate por hp_changed.
 	health.hp_changed.connect(_on_hp_changed)
@@ -123,6 +127,11 @@ func show_loot(title: String, description: String, color: Color) -> void:
 	_loot_toast.show_loot(title, description, color, _slot)
 
 
+## Color de la barra de vida para esa vida (la rampa de su HpGauge).
+func hp_color(current: float, max_hp: float) -> Color:
+	return _hp_bar.color_for(current, max_hp)
+
+
 ## Las fichas que la prueba del HUD llena con su caso extremo.
 func build_strip() -> LoadoutStrip:
 	return _build_strip
@@ -141,6 +150,8 @@ func _on_damaged(_amount: float, current: float) -> void:
 
 
 func _set_down(down: bool) -> void:
+	if _solo:
+		return
 	_tag.text = (knocked_out_format if down else tag_format) % (_slot + 1)
 	_tag.modulate = knocked_out_tint if down else Color.WHITE
 	if down != _down:
@@ -163,6 +174,7 @@ func _refresh_items() -> void:
 		for item_id: String in _bag.carried_ids():
 			total += _bag.count(item_id)
 	_items.text = items_format % total
+	_items.visible = total > 0
 
 
 ## El bloque sube y aparece una vez, al empezar la partida.

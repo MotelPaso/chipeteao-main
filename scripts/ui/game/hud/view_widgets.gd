@@ -7,9 +7,11 @@ extends Node
 ## Todos muestran UN solo MapDraw, que este nodo crea y refresca: la niebla y
 ## los marcadores se miran una vez por refresco, no una vez por widget.
 ## El rectángulo del minimapa es el del hijo MinimapSlot (anclado arriba a la
-## derecha de la ventana): su tamaño y su margen derecho se repiten en la
-## esquina superior derecha de cada celda; en co-op el margen de arriba es
-## coop_top_margin, más la franja de la partida en las vistas de abajo.
+## derecha de la ventana): su tamaño y sus márgenes de arriba y derecho se
+## repiten en la esquina superior derecha del área segura de cada celda
+## (CoopHud.safe_area), más la franja de la partida en las vistas de abajo.
+## En co-op el minimapa se achica (coop_size_scale) y sigue ahí: muestra
+## dónde están los compañeros.
 
 ## Precargado y no por class_name: así lo resuelven también las corridas
 ## headless que no construyeron la caché de clases del editor.
@@ -18,14 +20,9 @@ const MINIMAP_SCENE := preload("res://scenes/ui/maps/Minimap.tscn")
 const OVERLAY_SCENE := preload("res://scenes/ui/maps/MapOverlay.tscn")
 
 @export_group("Minimapa")
-## Margen superior del minimapa en co-op, en píxeles, medido desde el borde de
-## arriba de su vista; en las vistas de abajo se suma lo que ocupa la franja de
-## la partida. En solitario manda el de MinimapSlot, que deja libre la columna
-## de bajas y FPS.
-@export var coop_top_margin: float = 14.0
 ## Tamaño del minimapa en co-op, como fracción del de MinimapSlot: cada celda
 ## de pantalla dividida es más chica que la ventana.
-@export_range(0.3, 1.0) var coop_size_scale: float = 0.8
+@export_range(0.3, 1.0) var coop_size_scale: float = 0.6
 @export_group("Mapa")
 ## Segundos entre refrescos del mapa compartido (niebla y marcadores). La
 ## vista de cada minimapa sigue a su jugador en cada cuadro; esto es cada
@@ -41,10 +38,11 @@ var _map: MapDraw = null
 var _refresh_left: float = 0.0
 var _minimaps: Array[Minimap] = []
 var _overlays: Array[MapOverlay] = []
-## Las dos razones para esconder los mapas: una cinemática en curso y el
-## equipo fuera del mapa de la etapa.
+## Las razones para esconder los mapas: una cinemática en curso, el equipo
+## fuera del mapa de la etapa y una capa modal abierta (carta, pausa, fin).
 var _cinematic: bool = false
 var _away: bool = false
+var _modal: bool = false
 
 @onready var _slot: Control = $MinimapSlot
 
@@ -61,10 +59,10 @@ func _process(delta: float) -> void:
 	_map.refresh()
 
 
-## Crea los mapas de cada vista; solo la primera llamada hace algo.
-## `seam_inset` devuelve, para la celda de una vista, los píxeles que la franja
-## de la partida ocupa en su borde de arriba (CoopHud.seam_inset_for).
-func build(player_count: int, seam_inset: Callable = Callable()) -> void:
+## Crea los mapas de cada vista; solo la primera llamada hace algo. `layout`
+## da el área segura de cada celda y lo que ocupa en ella la franja de la
+## partida (null: la celda entera, sin franja).
+func build(player_count: int, layout: CoopHud = null) -> void:
 	if not _minimaps.is_empty():
 		return
 	_map = MapDraw.new(get_tree())
@@ -72,8 +70,9 @@ func build(player_count: int, seam_inset: Callable = Callable()) -> void:
 	var count := maxi(player_count, 1)
 	for slot in count:
 		var cell := SplitScreenView.cell_rect(slot, count)
-		var inset := float(seam_inset.call(cell)) if seam_inset.is_valid() else 0.0
-		var minimap := _add_minimap(slot, cell, count > 1, inset)
+		var area := layout.safe_area(cell) if layout != null else cell
+		var inset := layout.strip_insets(cell).x if layout != null else 0.0
+		var minimap := _add_minimap(slot, area, count > 1, inset)
 		var overlay := _add_overlay(slot, cell)
 		# Con su mapa de Tab abierto, el minimapa de ese jugador sobra y se
 		# transparenta bajo los paneles. Por `modulate` y no por `visible`,
@@ -108,10 +107,17 @@ func set_away(away: bool) -> void:
 	_apply_hidden()
 
 
-## Minimapas a la vista y mapas de Tab disponibles solo sin cinemática y con
-## el equipo en el mapa de la etapa.
+## Con una capa modal abierta (el HUD la reenvía desde ModalWatch) los
+## minimapas se ocultan con el resto del HUD y los mapas de Tab se cierran.
+func set_modal(open: bool) -> void:
+	_modal = open
+	_apply_hidden()
+
+
+## Minimapas a la vista y mapas de Tab disponibles solo sin cinemática, sin
+## capa modal y con el equipo en el mapa de la etapa.
 func _apply_hidden() -> void:
-	var hidden := _cinematic or _away
+	var hidden := _cinematic or _away or _modal
 	for minimap: Minimap in _minimaps:
 		if is_instance_valid(minimap):
 			minimap.visible = not hidden
@@ -133,10 +139,10 @@ func _anchor_to_cell(control: Control, cell: Rect2) -> void:
 	control.offset_bottom = 0.0
 
 
-## El minimapa de `slot`: no llena su celda, cuelga de su esquina superior
-## derecha con el tamaño y el margen derecho de MinimapSlot. `inset` son los
-## píxeles de franja de la partida sobre el borde de arriba de la celda.
-func _add_minimap(slot: int, cell: Rect2, coop: bool, inset: float) -> Minimap:
+## El minimapa de `slot`: no llena su área, cuelga de su esquina superior
+## derecha con el tamaño y los márgenes de MinimapSlot. `inset` son los
+## píxeles de franja de la partida sobre el borde de arriba del área.
+func _add_minimap(slot: int, area: Rect2, coop: bool, inset: float) -> Minimap:
 	var minimap_size := Vector2(_slot.offset_right - _slot.offset_left,
 			_slot.offset_bottom - _slot.offset_top)
 	if coop:
@@ -144,13 +150,13 @@ func _add_minimap(slot: int, cell: Rect2, coop: bool, inset: float) -> Minimap:
 	var minimap: Minimap = MINIMAP_SCENE.instantiate()
 	minimap.slot = slot
 	minimap.set_map(_map)
-	minimap.anchor_left = cell.position.x + cell.size.x
-	minimap.anchor_right = cell.position.x + cell.size.x
-	minimap.anchor_top = cell.position.y
-	minimap.anchor_bottom = cell.position.y
+	minimap.anchor_left = area.end.x
+	minimap.anchor_right = area.end.x
+	minimap.anchor_top = area.position.y
+	minimap.anchor_bottom = area.position.y
 	minimap.offset_right = _slot.offset_right
 	minimap.offset_left = _slot.offset_right - minimap_size.x
-	var top := coop_top_margin + inset if coop else _slot.offset_top
+	var top := _slot.offset_top + inset
 	minimap.offset_top = top
 	minimap.offset_bottom = top + minimap_size.y
 	add_child(minimap)

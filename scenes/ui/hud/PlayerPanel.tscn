@@ -18,7 +18,7 @@ script = ExtResource("1_panel")
 
 [node name="Block" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
-editor_description = "Bloque del jugador, arriba a la izquierda de su vista. Sus márgenes son offset_left y offset_top; en las vistas de abajo se le suma lo que ocupa la franja de la partida."
+editor_description = "Bloque del jugador, arriba a la izquierda de su vista. Sus márgenes son offset_left y offset_top, medidos desde el margen seguro de TV y desde la franja de la partida (CoopHud ya los descuenta)."
 layout_mode = 0
 offset_left = 12.0
 offset_top = 10.0
@@ -94,7 +94,7 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 15
-text = "Objetos 0"
+text = "Objetos 1"
 vertical_alignment = 1
 
 [node name="PowerUpRow" type="HBoxContainer" parent="Block"]
@@ -106,7 +106,7 @@ script = ExtResource("4_powerups")
 
 [node name="LootToast" parent="." instance=ExtResource("5_loot")]
 unique_name_in_owner = true
-editor_description = "Tarjeta de botín de este jugador, al pie de su vista. offset_bottom deja libre la franja de la partida en las vistas de arriba."
+editor_description = "Tarjeta de botín de este jugador, al pie de su vista (sobre la franja de la partida, que CoopHud ya descuenta). offset_bottom es el aire que queda debajo."
 layout_mode = 1
 offset_top = -88.0
 offset_bottom = -24.0
