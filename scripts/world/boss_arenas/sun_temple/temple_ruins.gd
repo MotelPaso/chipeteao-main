@@ -156,6 +156,7 @@ func _ready() -> void:
 		if not _meshes[sector].is_empty():
 			_triangles += _meshes[sector].face_count()
 			add_child(_meshes[sector].instance(SECTOR_NAMES[sector]))
+	TempleKit.dress_stone(self)
 
 
 ## Triángulos de las tres mallas (para quien mide el costo de la arena).

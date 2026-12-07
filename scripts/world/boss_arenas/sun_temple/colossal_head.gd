@@ -127,6 +127,7 @@ func _ready() -> void:
 	var view := mesh.instance("Head")
 	view.transform = frame
 	add_child(view)
+	TempleKit.dress_stone(self)
 
 
 ## Inclina `solid`, lo centra en planta y arma las cajas; devuelve dónde va la malla.

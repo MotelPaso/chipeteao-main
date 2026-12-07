@@ -174,6 +174,8 @@ var _particles: HellEmbers = HellEmbers.new()
 ## El cielo que había al empezar (puede traer el tinte de un clima).
 var _from_sky: HellSky.Palette = null
 var _sound: HellSound = HellSound.new()
+## El infierno propio de la arena, si trae uno (sus cielos reemplazan a los de aquí).
+var _arena_look: HellLook = null
 ## Punto que sigue la primera nube de brasas durante la cinemática (INF = el raider).
 var _focus: Vector3 = Vector3.INF
 
@@ -231,6 +233,7 @@ func begin(origin: Vector3, seconds: float, front_delay: float = 0.0) -> void:
 	_ignite_t = 0.0
 	_front_from = clampf(front_delay / maxf(seconds, 0.01), 0.0, 0.95)
 	var arena := RunRoot.stage_parent(get_tree()) as Node3D
+	_arena_look = HellLook.of(arena)
 	if arena != null:
 		_dressing.dress(get_tree(), arena, prop_material, grass_flame_amount)
 		_sky.collect(get_tree(), arena, _hell_sky())
@@ -383,19 +386,22 @@ func _own_sky(look: HellSky.Palette) -> void:
 
 
 func _hell_sky() -> HellSky.Palette:
-	return HellSky.Palette.make(hell_sky_top, hell_sky_horizon, hell_ground_horizon,
+	return HellLook.pick(_arena_look.hell if _arena_look != null else null,
+			HellSky.Palette.make(hell_sky_top, hell_sky_horizon, hell_ground_horizon,
 			hell_ground_bottom, hell_sun_color, hell_sun_energy, hell_ambient_color,
-			hell_ambient_energy, hell_fog_color, hell_fog_density)
+			hell_ambient_energy, hell_fog_color, hell_fog_density))
 
 
 func _reborn_sky() -> HellSky.Palette:
-	return HellSky.Palette.make(reborn_sky_top, reborn_sky_horizon, reborn_ground_horizon,
+	return HellLook.pick(_arena_look.reborn if _arena_look != null else null,
+			HellSky.Palette.make(reborn_sky_top, reborn_sky_horizon, reborn_ground_horizon,
 			reborn_ground_bottom, reborn_sun_color, reborn_sun_energy, reborn_ambient_color,
-			reborn_ambient_energy, reborn_fog_color, reborn_fog_density)
+			reborn_ambient_energy, reborn_fog_color, reborn_fog_density))
 
 
 func _charred_sky() -> HellSky.Palette:
-	return HellSky.Palette.make(charred_sky_top, charred_sky_horizon,
+	return HellLook.pick(_arena_look.charred if _arena_look != null else null,
+			HellSky.Palette.make(charred_sky_top, charred_sky_horizon,
 			charred_ground_horizon, charred_ground_bottom, charred_sun_color,
 			charred_sun_energy, charred_ambient_color, charred_ambient_energy,
-			charred_fog_color, charred_fog_density)
+			charred_fog_color, charred_fog_density))

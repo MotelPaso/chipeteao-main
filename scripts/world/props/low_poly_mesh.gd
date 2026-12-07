@@ -15,6 +15,11 @@ const MATERIAL: StandardMaterial3D = preload("res://assets/materials/vertex_pain
 ## Cuánto varía el brillo de una cara a la siguiente (0 = todas iguales).
 const FACE_SHADE: float = 0.09
 
+## Papel de las caras que se agreguen desde ahora, para un material que sepa
+## leerlo: va en el alfa de su color de vértice (1 = lo de siempre). El
+## material compartido lo ignora; el del Templo del sol lo usa (TempleKit).
+var role: float = 1.0
+
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -150,7 +155,7 @@ func blob(center: Vector3, radii: Vector3, color: Color, segments: int = 7, ring
 ## `color` con el brillo al azar de una cara.
 func _shade(color: Color) -> Color:
 	var shaded := color * (1.0 + _rng.randf_range(-FACE_SHADE, FACE_SHADE))
-	shaded.a = 1.0
+	shaded.a = role
 	return shaded
 
 

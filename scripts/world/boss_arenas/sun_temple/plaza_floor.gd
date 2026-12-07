@@ -120,6 +120,7 @@ func _ready() -> void:
 	var view := mesh.instance("Paving")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
+	TempleKit.dress_stone(self)
 
 
 ## Triángulos de la malla (para quien mide el costo de la arena).
@@ -196,6 +197,12 @@ func _ground_is_flat() -> bool:
 ## La capa oscura de las juntas, bajo las losas: un disco si el suelo es
 ## plano; si no, anillos que siguen el suelo.
 func _build_joints(mesh: LowPolyMesh) -> void:
+	mesh.role = TempleKit.ROLE_CHANNEL
+	_lay_joints(mesh)
+	mesh.role = TempleKit.ROLE_PLAIN
+
+
+func _lay_joints(mesh: LowPolyMesh) -> void:
 	var lift := _stone_floor() * 0.5
 	var reach := radius + 0.05
 	if _flat:

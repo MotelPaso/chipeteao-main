@@ -114,6 +114,7 @@ func rebuild() -> void:
 	_view = mesh.instance("Lianas")
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
+	TempleKit.dress_jungle(self)
 
 
 ## Triángulos de todas las lianas (para medir su costo).

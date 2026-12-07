@@ -34,6 +34,10 @@ const PORTAL_POINT_NAME: String = "PortalPoint"
 ## Camino (Path3D) por el que vuela la cámara que trae al equipo al empezar la cinemática en esta arena (vacío = ninguno).
 @export var arrival_flight_path: NodePath
 
+@export_group("Infierno del jefe")
+## El infierno propio de esta arena: los cielos con que arde cuando su jefe la quema (vacío = los del jefe, que son los del bosque).
+@export var hell_look: HellLook
+
 
 func _ready() -> void:
 	# Sin super(): Arena._ready le entrega la arena al WorldDirector, y esta no

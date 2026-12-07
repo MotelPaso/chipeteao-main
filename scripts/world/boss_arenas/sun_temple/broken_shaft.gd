@@ -132,6 +132,7 @@ func _ready() -> void:
 	var view := mesh.instance("Column")
 	view.transform = Transform3D(_fall, _shift)
 	add_child(view)
+	TempleKit.dress_stone(self)
 
 
 ## Ubica el fuste: su panza toca el borde de arriba del muñón (lado +X) y el

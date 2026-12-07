@@ -121,6 +121,7 @@ func _ready() -> void:
 	_build_pedestal(stone)
 	var fire_y := _build_bowl(stone, embers, rng)
 	add_child(stone.instance("Stone"))
+	TempleKit.dress_stone(self)
 	_embers = embers.instance("Embers")
 	_embers.material_override = ShrineKit.glow_material()
 	_embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

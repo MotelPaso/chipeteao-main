@@ -27,6 +27,8 @@ const BURN_UNIFORM: StringName = &"burn_origin"
 var _materials: Array[ShaderMaterial] = []
 ## Copias de prop_material ya hechas, por tipo de superficie.
 var _prop_copies: Dictionary[String, ShaderMaterial] = {}
+## Copias de los materiales que saben arder solos, por material de origen.
+var _own_copies: Dictionary[int, ShaderMaterial] = {}
 var _props_dressed: int = 0
 var _prop_material: ShaderMaterial = null
 var _grass_flame_amount: float = 0.0
@@ -123,13 +125,18 @@ static func burns_by_itself(material: Material) -> bool:
 
 
 ## Una copia propia de `source` si su shader sabe arder por sí mismo, o null:
-## arde con su dibujo y recibe el mismo frente que las demás copias.
+## arde con su dibujo y recibe el mismo frente que las demás copias. Una
+## copia por material de origen: las mallas que lo comparten (toda la piedra
+## del Templo del sol) comparten también la copia.
 func _own_copy(source: Material) -> ShaderMaterial:
 	if not burns_by_itself(source):
 		return null
-	var copy := source.duplicate() as ShaderMaterial
-	_materials.append(copy)
-	return copy
+	var key := source.get_instance_id()
+	if not _own_copies.has(key):
+		var copy := source.duplicate() as ShaderMaterial
+		_own_copies[key] = copy
+		_materials.append(copy)
+	return _own_copies[key]
 
 
 ## La copia de prop_material para una superficie como `source`, o null si no

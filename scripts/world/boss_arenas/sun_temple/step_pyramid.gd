@@ -151,6 +151,7 @@ func _ready() -> void:
 			ember_color, eye_color).build()
 	_triangles = stone.face_count() + glow.face_count()
 	ShrineKit.hang(self, stone, glow)
+	TempleKit.dress_stone(self)
 
 
 ## Punto de mundo de la coronilla del ídolo: donde se posa Mythos. La cresta

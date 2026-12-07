@@ -148,6 +148,7 @@ func _ready() -> void:
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(view)
+	TempleKit.dress_jungle(self)
 
 
 ## Plantas puestas (para medir su costo).

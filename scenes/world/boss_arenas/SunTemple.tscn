@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_lianas.gd" id="16_lianas"]
 [ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_undergrowth.gd" id="17_undergrowth"]
 [ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_waterfall.gd" id="18_waterfall"]
+[ext_resource type="Resource" path="res://assets/world/sun_temple_hell.tres" id="19_hell"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_jungle"]
 sky_top_color = Color(0.3, 0.52, 0.72, 1)
@@ -57,6 +58,7 @@ point_count = 4
 script = ExtResource("1_arena")
 perch_path = NodePath("Temple/Pyramid")
 arrival_flight_path = NodePath("Cinematic/ArrivalFlight")
+hell_look = ExtResource("19_hell")
 map_id = "sun_temple"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2098950409]

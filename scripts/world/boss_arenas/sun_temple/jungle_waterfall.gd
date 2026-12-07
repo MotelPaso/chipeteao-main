@@ -142,6 +142,7 @@ func _ready() -> void:
 	var cliff := rocks.instance("Cliff")
 	cliff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(cliff)
+	TempleKit.dress_stone(self)
 	var shader := load(WATER_SHADER_PATH) as Shader
 	_fall = _water("Fall", WaterfallWater.fall_mesh(self), shader, false, fall_speed)
 	_pool = _water("Pool", WaterfallWater.pool_mesh(self), shader, true, ripple_speed)

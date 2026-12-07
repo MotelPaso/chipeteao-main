@@ -126,6 +126,7 @@ func _ready() -> void:
 	var view := mesh.instance("Drums")
 	view.position = _shift
 	add_child(view)
+	TempleKit.dress_stone(self)
 
 
 ## Elige lo que sale al azar y ubica el tambor volcado: su cara de adentro

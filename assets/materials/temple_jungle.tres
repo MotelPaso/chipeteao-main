@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/temple_surface.gdshader" id="1_surface"]
+
+[resource]
+shader = ExtResource("1_surface")
+shader_parameter/foliage = 1.0
+shader_parameter/grain_amount = 0.1
+shader_parameter/streak_amount = 0.0
+shader_parameter/crack_amount = 0.6
+shader_parameter/crack_glow = 1.4
+shader_parameter/flame_lick = 0.8

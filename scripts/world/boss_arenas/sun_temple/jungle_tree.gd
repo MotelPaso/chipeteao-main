@@ -125,6 +125,7 @@ func _ready() -> void:
 	var view := mesh.instance("Tree")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(view)
+	TempleKit.dress_jungle(self)
 
 
 ## Puntos bajo las puntas de las ramas, en coordenadas de mundo: de ahí
