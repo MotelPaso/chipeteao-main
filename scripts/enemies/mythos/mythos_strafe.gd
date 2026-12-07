@@ -2,8 +2,9 @@ class_name MythosStrafe
 extends MythosMove
 ## Pasada de fuego: se aleja, marca una línea que cruza por donde va el
 ## raider y la recorre en vuelo rasante. Golpea a quien pille en la línea y
-## deja una pared de fuego que parte la arena. Con agresividad da una segunda
-## pasada, cruzada sobre la primera.
+## deja una pared de fuego que parte la arena. Puede dar varias pasadas
+## seguidas (extra_passes) y, con agresividad, una más: cada una cruzada sobre
+## la anterior.
 ## Cada zona de la línea avisa desde que se marca y se enciende justo cuando
 ## Mythos pasa por encima.
 
@@ -43,6 +44,10 @@ enum Step { APPROACH, RUN, REST }
 ## Daño por segundo de cada zona (valor base).
 @export var zone_dps: float = 22.0
 
+@export_group("Pasadas seguidas")
+## Pasadas que da siempre además de la primera, cada una cruzada sobre la anterior.
+@export var extra_passes: int = 0
+
 @export_group("Segunda pasada")
 ## Agresividad (0-1) desde la que da una segunda pasada.
 @export_range(0.0, 1.0) var second_pass_aggression: float = 0.6
@@ -74,7 +79,8 @@ func scale_damage(multiplier: float) -> void:
 
 func begin(target: Node3D) -> void:
 	_target = target
-	_passes_left = 2 if boss.aggression >= second_pass_aggression else 1
+	_passes_left = 1 + maxi(extra_passes, 0) \
+			+ (1 if boss.aggression >= second_pass_aggression else 0)
 	var to_target := target.global_position - boss.global_position
 	to_target.y = 0.0
 	var heading := to_target.normalized() if to_target.length_squared() > 0.01 \

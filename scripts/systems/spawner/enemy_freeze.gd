@@ -101,6 +101,9 @@ func _freeze_new_bodies() -> void:
 	# Grupo que agrega el script de EnemyBolt (contrato por nombre).
 	for node: Node in tree.get_nodes_in_group(&"enemy_projectiles"):
 		node.set("frozen", true)
+	# Los campos de proyectiles de un jefe quedan colgados igual.
+	for node: Node in tree.get_nodes_in_group(BulletField.FREEZE_GROUP):
+		node.set("frozen", true)
 
 
 ## Suelta a los congelados que ya no están en ningún grupo de pelea: no les
@@ -148,5 +151,7 @@ func _thaw_all() -> void:
 	_frozen_layer.clear()
 	var tree := _spawner.get_tree()
 	for node: Node in tree.get_nodes_in_group(&"enemy_projectiles"):
+		node.set("frozen", false)
+	for node: Node in tree.get_nodes_in_group(BulletField.FREEZE_GROUP):
 		node.set("frozen", false)
 	tree.call_group("hud", "announce", _spawner.time_stop_end_text)

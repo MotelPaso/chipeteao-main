@@ -12,6 +12,9 @@ const AttackFloor := preload("res://scripts/fx/attack_floor.gd")
 ## Metros sobre el punto desde los que se busca el tope de una cobertura cuando
 ## un ataque lo lleva por encima de ella (más alto que cualquier cobertura).
 const COVER_CLEAR_HEIGHT: float = 12.0
+## Radio, en metros, del lugar donde pelea cuando no está en el campo de un
+## jefe (un mapa): hasta ahí llegan sus ataques de patrón.
+const OPEN_FIELD_RADIUS: float = 34.0
 
 ## Agresividad actual (0-1); la leen los ataques.
 var aggression: float = 0.0
@@ -128,6 +131,26 @@ func glide_to(point: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
+## El centro del lugar donde pelea, a ras de suelo: el del claro de una arena
+## de jefe (BossField) o, en un mapa, `around`. Lo piden los ataques que
+## llenan la arena entera.
+func fight_center(around: Vector3) -> Vector3:
+	var field := _bounds as BossField
+	var at := field.global_position if field != null else around
+	return floor_point(Vector3(at.x, around.y, at.z))
+
+
+## El radio de ese lugar, en metros.
+func fight_radius() -> float:
+	var field := _bounds as BossField
+	return field.clearing_radius if field != null else OPEN_FIELD_RADIUS
+
+
+## Su campo de proyectiles (orbes y dardos de los ataques de patrón).
+func bullets() -> BulletField:
+	return BulletField.of(self)
+
+
 ## Hace que mire hacia `direction` mientras dura el ataque (ZERO = al raider).
 func face_along(direction: Vector3) -> void:
 	_face_along = Vector3(direction.x, 0.0, direction.z)
@@ -181,6 +204,10 @@ func _clear_hazards() -> void:
 		var bolt := node as EnemyBolt
 		if bolt != null and bolt.launcher == self:
 			bolt.fizzle()
+	for node: Node in tree.get_nodes_in_group(BulletField.GROUP):
+		var field := node as BulletField
+		if field != null and field.launcher == self:
+			field.clear()
 
 
 ## Además de lo que deja BossBase, un suelo alto que un raider pisa (el

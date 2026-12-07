@@ -1,4 +1,4 @@
-[gd_scene load_steps=82 format=3]
+[gd_scene load_steps=88 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/mythos.gd" id="1_mythos"]
 [ext_resource type="Script" path="res://scripts/enemies/boss/guarded_health.gd" id="2_health"]
@@ -37,6 +37,12 @@
 [ext_resource type="Shader" path="res://assets/shaders/dread_vignette.gdshader" id="35_dread"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_breath.gd" id="36_breath"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_presence.gd" id="37_presence"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_corona.gd" id="38_corona"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_curtain.gd" id="39_curtain"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_spiral.gd" id="40_spiral"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_sunbeam.gd" id="41_sunbeam"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_judgement.gd" id="42_judgement"]
+[ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_harass.gd" id="43_harass"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flight"]
 shader = ExtResource("13_plumage")
@@ -1995,6 +2001,7 @@ cooldown = 14.0
 first_use_fraction = 0.6
 call_sfx = &"phoenix_dive"
 burn_seconds = 2.5
+extra_passes = 1
 second_pass_aggression = 1.0
 
 [node name="Tornados" type="Node" parent="Moves"]
@@ -2039,6 +2046,7 @@ unlock_life = 2
 cooldown = 15.0
 first_use_fraction = 0.3
 call_sfx = &"phoenix_dive"
+extra_passes = 1
 chain_to = &"Deluge"
 chain_from_life = 2
 chain_chance = 0.5
@@ -2122,6 +2130,49 @@ unlock_life = 2
 cooldown = 24.0
 first_use_fraction = 0.4
 call_sfx = &"phoenix_screech"
+
+[node name="Corona" type="Node" parent="Moves"]
+script = ExtResource("38_corona")
+cooldown = 17.0
+first_use_fraction = 0.3
+max_range = 45.0
+call_sfx = &"phoenix_cry"
+flight_factor = 0.2
+
+[node name="Curtain" type="Node" parent="Moves"]
+script = ExtResource("39_curtain")
+cooldown = 21.0
+first_use_fraction = 0.55
+max_range = 60.0
+call_sfx = &"phoenix_dive"
+
+[node name="Spiral" type="Node" parent="Moves"]
+script = ExtResource("40_spiral")
+unlock_life = 2
+cooldown = 19.0
+first_use_fraction = 0.2
+max_range = 45.0
+call_sfx = &"phoenix_cry"
+flight_factor = 0.2
+
+[node name="Sunbeam" type="Node" parent="Moves"]
+script = ExtResource("41_sunbeam")
+unlock_life = 2
+cooldown = 26.0
+first_use_fraction = 0.5
+max_range = 45.0
+call_sfx = &"phoenix_call"
+
+[node name="Judgement" type="Node" parent="Moves"]
+script = ExtResource("42_judgement")
+unlock_life = 2
+cooldown = 34.0
+first_use_fraction = 0.7
+max_range = 60.0
+call_sfx = &"phoenix_cry"
+
+[node name="Harass" type="Node" parent="Moves"]
+script = ExtResource("43_harass")
 
 [node name="Claws" type="Node" parent="Moves"]
 script = ExtResource("10_claws")

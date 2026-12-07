@@ -42,7 +42,7 @@ const GAZE_HEIGHT: float = 1.2
 
 @export_group("Ritmo de ataques")
 ## Segundos de pausa entre un ataque y el siguiente, con agresividad 0.
-@export var attack_pause: float = 1.2
+@export var attack_pause: float = 0.65
 ## Multiplicador de esa pausa con agresividad 1.
 @export var attack_pause_at_full_aggression: float = 0.35
 ## Multiplicador de la pausa mientras está posado en tierra (de cerca ataca más seguido).
