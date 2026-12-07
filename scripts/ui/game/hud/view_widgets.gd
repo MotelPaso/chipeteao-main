@@ -7,11 +7,12 @@ extends Node
 ## Todos muestran UN solo MapDraw, que este nodo crea y refresca: la niebla y
 ## los marcadores se miran una vez por refresco, no una vez por widget.
 ## El rectángulo del minimapa es el del hijo MinimapSlot (anclado arriba a la
-## derecha de la ventana): su tamaño y sus márgenes de arriba y derecho se
+## derecha de la ventana): en solitario va tal cual, debajo de las bajas. En
+## co-op su tamaño (achicado por coop_size_scale) y su margen derecho se
 ## repiten en la esquina superior derecha del área segura de cada celda
-## (CoopHud.safe_area), más la franja de la partida en las vistas de abajo.
-## En co-op el minimapa se achica (coop_size_scale) y sigue ahí: muestra
-## dónde están los compañeros.
+## (CoopHud.safe_area); el margen de arriba es coop_top_margin, más la franja
+## de la partida en las vistas de abajo. En co-op el minimapa sigue ahí:
+## muestra dónde están los compañeros.
 
 ## Precargado y no por class_name: así lo resuelven también las corridas
 ## headless que no construyeron la caché de clases del editor.
@@ -20,6 +21,11 @@ const MINIMAP_SCENE := preload("res://scenes/ui/maps/Minimap.tscn")
 const OVERLAY_SCENE := preload("res://scenes/ui/maps/MapOverlay.tscn")
 
 @export_group("Minimapa")
+## Margen superior del minimapa en co-op, en píxeles, medido desde el borde de
+## arriba del área segura de su vista; en las vistas de abajo se suma lo que
+## ocupa la franja de la partida. En solitario manda el de MinimapSlot, que
+## deja libre la columna de bajas y FPS.
+@export var coop_top_margin: float = 14.0
 ## Tamaño del minimapa en co-op, como fracción del de MinimapSlot: cada celda
 ## de pantalla dividida es más chica que la ventana.
 @export_range(0.3, 1.0) var coop_size_scale: float = 0.6
@@ -60,8 +66,8 @@ func _process(delta: float) -> void:
 
 
 ## Crea los mapas de cada vista; solo la primera llamada hace algo. `layout`
-## da el área segura de cada celda y lo que ocupa en ella la franja de la
-## partida (null: la celda entera, sin franja).
+## da, en co-op, el área segura de cada celda y lo que ocupa en ella la franja
+## de la partida (null en solitario: la ventana entera, sin franja).
 func build(player_count: int, layout: CoopHud = null) -> void:
 	if not _minimaps.is_empty():
 		return
@@ -140,8 +146,9 @@ func _anchor_to_cell(control: Control, cell: Rect2) -> void:
 
 
 ## El minimapa de `slot`: no llena su área, cuelga de su esquina superior
-## derecha con el tamaño y los márgenes de MinimapSlot. `inset` son los
-## píxeles de franja de la partida sobre el borde de arriba del área.
+## derecha con el tamaño y el margen derecho de MinimapSlot (el de arriba, en
+## co-op, es coop_top_margin). `inset` son los píxeles de franja de la partida
+## sobre el borde de arriba del área.
 func _add_minimap(slot: int, area: Rect2, coop: bool, inset: float) -> Minimap:
 	var minimap_size := Vector2(_slot.offset_right - _slot.offset_left,
 			_slot.offset_bottom - _slot.offset_top)
@@ -156,7 +163,7 @@ func _add_minimap(slot: int, area: Rect2, coop: bool, inset: float) -> Minimap:
 	minimap.anchor_bottom = area.position.y
 	minimap.offset_right = _slot.offset_right
 	minimap.offset_left = _slot.offset_right - minimap_size.x
-	var top := _slot.offset_top + inset
+	var top := (coop_top_margin if coop else _slot.offset_top) + inset
 	minimap.offset_top = top
 	minimap.offset_bottom = top + minimap_size.y
 	add_child(minimap)

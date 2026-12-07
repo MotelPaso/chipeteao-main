@@ -1,17 +1,16 @@
 class_name SeamStrip
 extends Panel
-## Franja de la partida (HUD.tscn > SeamStrip): una banda de tinta con lo que
-## es de todo el grupo, una sola vez. A la izquierda nivel, reloj, etapa,
-## dificultad y clima; a la derecha la barra del jefe, las bajas y, si está
-## activado, los FPS; abajo, de borde a borde, la XP. En co-op va sobre la
-## costura horizontal entre las vistas y lleva además, al centro, los avisos
-## (cartel, lista de eventos y tarjeta de aviso) y la racha. En solitario va
-## al pie de la pantalla, dentro del margen seguro, y los avisos y la racha se
-## quedan grandes donde están en HUD.tscn.
+## Franja de la partida en co-op (HUD.tscn > SeamStrip): una banda de tinta
+## sobre la costura horizontal entre las vistas, con lo que es de todo el
+## grupo, una sola vez. A la izquierda nivel, reloj, etapa, dificultad y clima;
+## al centro los avisos (cartel, lista de eventos y tarjeta de aviso); a la
+## derecha la barra del jefe, la racha, las bajas y, si está activado, los
+## FPS; abajo, de borde a borde, la XP compartida. En solitario queda oculta y
+## esos nodos se quedan donde están en HUD.tscn.
 ## open() toma los nodos del HUD (reparent) y les pide su modo compacto: cada
 ## uno decide cómo se ve en una sola línea. Su alto es el de este nodo en
 ## HUD.tscn (offset_top y offset_bottom); CoopHud lo usa para que los bloques
-## y los minimapas no queden debajo.
+## y los minimapas de las vistas de abajo empiecen debajo.
 
 @export_group("Aspecto")
 ## Color de la banda.
@@ -47,7 +46,7 @@ extends Panel
 @export var event_burst: EventBurst
 
 var _notice_tween: Tween = null
-## Alto de la franja según HUD.tscn, leído antes de moverla.
+## Alto de la franja según HUD.tscn.
 var _height: float = 0.0
 
 @onready var _row: HBoxContainer = $Row
@@ -67,30 +66,21 @@ func _ready() -> void:
 	_notice.visible = false
 
 
-## Muestra la franja y se lleva a ella las partes compartidas del HUD. En
-## solitario (`solo`) va al pie de la pantalla; en co-op, sobre la costura.
+## Muestra la franja y se lleva a ella las partes compartidas del HUD.
 ## `safe_margin` es la fracción de la ventana que queda libre en cada borde.
-func open(solo: bool, safe_margin: float) -> void:
+func open(safe_margin: float) -> void:
 	if visible:
 		return
-	_adopt_row(solo)
-	if solo:
-		_dock_bottom(safe_margin)
-	else:
-		_adopt_center()
-		# La banda va de borde a borde; su contenido, dentro del margen seguro.
-		_row.anchor_left = safe_margin
-		_row.anchor_right = 1.0 - safe_margin
+	_adopt_row()
+	_adopt_center()
+	# La banda va de borde a borde; su contenido, dentro del margen seguro.
+	_row.anchor_left = safe_margin
+	_row.anchor_right = 1.0 - safe_margin
 	_adopt_xp()
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, enter_time) \
 			.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
-
-
-## Alto de la franja, en píxeles.
-func height() -> float:
-	return _height
 
 
 ## Píxeles que la franja ocupa a cada lado de la costura.
@@ -110,7 +100,7 @@ func hide_notice() -> void:
 	_notice.visible = false
 
 
-func _adopt_row(solo: bool) -> void:
+func _adopt_row() -> void:
 	for label: Label in [level_label, kills_label, fps_badge]:
 		label.add_theme_font_size_override("font_size", label_font_size)
 	for child: Node in run_info.get_children():
@@ -130,25 +120,9 @@ func _adopt_row(solo: bool) -> void:
 	fps_badge.reparent(_right, false)
 	for control: Control in [level_label, run_info, boss_bar, kills_label, fps_badge]:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_streak_slot.visible = not solo
-	if solo:
-		return
 	streak.reparent(_streak_slot, false)
 	_fill(streak)
 	streak.set_compact()
-
-
-## Solitario: la franja deja la costura y va al pie del área segura, del
-## mismo alto.
-func _dock_bottom(safe_margin: float) -> void:
-	anchor_left = safe_margin
-	anchor_right = 1.0 - safe_margin
-	anchor_top = 1.0 - safe_margin
-	anchor_bottom = 1.0 - safe_margin
-	offset_left = 0.0
-	offset_right = 0.0
-	offset_top = -_height
-	offset_bottom = 0.0
 
 
 func _adopt_center() -> void:
