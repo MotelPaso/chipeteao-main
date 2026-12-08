@@ -101,6 +101,12 @@ func _facing_direction(steer: Vector3, seek: Vector3) -> Vector3:
 	return seek if seek.length_squared() > 0.0001 else steer
 
 
+## Mientras apunta o dispara no se salta ticks del ritmo lejano (EnemyFarTick):
+## la línea y el rayo llegan hasta el raider, que sí está en pantalla.
+func _far_tick_allowed() -> bool:
+	return _state == State.SKITTER
+
+
 func _combat_tick(player: Node3D, distance: float) -> void:
 	if _state != State.SKITTER or _cooldown_timer > 0.0:
 		return

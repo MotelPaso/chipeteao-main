@@ -35,6 +35,12 @@ const SUN_SHADOW_DISTANCE_BY_QUALITY: Array[float] = [-1.0, 60.0, 0.0]
 ## Cortes de sombra de Media: la mitad de las pasadas de los cuatro
 ## originales; a 60 m la cascada más lejana ya está bajo la niebla.
 const REDUCED_SUN_SHADOW_MODE := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+## MSAA del 3D del viewport raíz por calidad; -1 deja el del proyecto
+## (Proyecto > Renderizado > Antialiasing, hoy 4x). El MSAA multiplica la
+## memoria y el ancho de banda de cada píxel, lo más caro para una gráfica
+## integrada, y bajo la escala nativa FSR 1 ya suaviza los bordes. Las vistas
+## de pantalla dividida no llevan MSAA en ninguna calidad.
+const MSAA_BY_QUALITY: Array[int] = [-1, Viewport.MSAA_2X, Viewport.MSAA_DISABLED]
 ## SubViewports por las que una partida en pantalla dividida dibuja el
 ## mundo. La escala 3D del viewport raíz no llega a ellas, así que
 ## SplitScreen.build mete cada una en este grupo y la calidad se aplica
@@ -153,6 +159,15 @@ static func apply_render_scale(viewport: Viewport) -> void:
 			else Viewport.SCALING_3D_MODE_BILINEAR
 
 
+## El MSAA 3D del viewport raíz en la calidad actual (el del proyecto en Alta).
+static func msaa_3d() -> int:
+	var msaa: int = MSAA_BY_QUALITY[clampi(SaveData.graphics_quality, 0,
+			MSAA_BY_QUALITY.size() - 1)]
+	if msaa < 0:
+		msaa = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0))
+	return msaa
+
+
 ## Gancho de cierre del panel / salida al menú: guarda ya cualquier cambio
 ## pendiente.
 func flush_save() -> void:
@@ -182,6 +197,7 @@ static func _apply_bus_volume(bus_name: StringName, value: float) -> void:
 ## después de que este autoload ya aplicó el del jugador.
 func apply_graphics() -> void:
 	apply_render_scale(get_tree().root)
+	get_tree().root.msaa_3d = msaa_3d() as Viewport.MSAA
 	for node: Node in get_tree().get_nodes_in_group(WORLD_VIEW_GROUP):
 		apply_render_scale(node as Viewport)
 	_apply_sun_shadows()
@@ -201,9 +217,10 @@ func _apply_sun_shadows() -> void:
 	# busca para probar que la calidad llegó a su arena. La escala se lee del
 	# viewport raíz y no de la tabla, así la línea dice lo que de verdad se
 	# está dibujando.
-	print("Graphics: quality=%d scale=%.2f suns=%d views=%d" % [
+	print("Graphics: quality=%d scale=%.2f suns=%d views=%d msaa=%d" % [
 			SaveData.graphics_quality, get_tree().root.scaling_3d_scale, suns.size(),
-			get_tree().get_node_count_in_group(WORLD_VIEW_GROUP)])
+			get_tree().get_node_count_in_group(WORLD_VIEW_GROUP),
+			get_tree().root.msaa_3d])
 	for node: Node in suns:
 		var sun := node as DirectionalLight3D
 		if not sun.has_meta(SUN_AUTHORED_META):
