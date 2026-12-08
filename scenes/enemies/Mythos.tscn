@@ -2189,6 +2189,7 @@ cooldown = 75.0
 first_use_fraction = 0.3
 max_range = 60.0
 call_sfx = &"phoenix_cry"
+takes_priority = true
 
 [node name="Claws" type="Node" parent="Moves"]
 script = ExtResource("10_claws")

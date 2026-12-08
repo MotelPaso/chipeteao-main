@@ -244,6 +244,11 @@ func _behavior_tick(delta: float) -> void:
 			_end_move()
 
 
+func _facing_direction(steer: Vector3, seek: Vector3) -> Vector3:
+	# Aturdido no sigue a nadie con el cuerpo: queda mirando adonde cayó.
+	return Vector3.ZERO if stagger.is_stunned() else super(steer, seek)
+
+
 func _flight_share() -> float:
 	if stagger.is_stunned():
 		return 0.0

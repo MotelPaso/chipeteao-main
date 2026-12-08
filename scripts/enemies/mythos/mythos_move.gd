@@ -35,6 +35,8 @@ enum Stance { AIR, GROUND, ANY }
 @export var call_sfx: StringName = &""
 ## Fracción de su vuelo que mantiene mientras hace este ataque (0 = se queda quieto en el aire, 1 = sigue girando igual de rápido).
 @export_range(0.0, 1.0) var flight_factor: float = 0.0
+## True = sale antes que cualquier otro en cuanto está listo: un momento fijo de la pelea, no uno más de la rotación.
+@export var takes_priority: bool = false
 
 @export_group("Combo")
 ## Ataque (nombre de un nodo hermano) que sale pegado a este, sin pausa entre los dos (vacío = ninguno).
