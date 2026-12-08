@@ -957,6 +957,10 @@ fi  # mythos
 # tiene que cruzar el portal después. BONK_MINI_BOSS_AT deja a la Langosta
 # Azul fuera de este soak (su viaje del minuto 5 se llevaba al equipo justo
 # cuando iba hacia el portal); la mide el soak del minijefe.
+# BONK_LUCKY_REWARD=points: los dos bloques de la suerte que suelta Mythos
+# pagan puntos. Con la tabla al azar, uno de cada diez despierta a un jefe,
+# que detiene el reloj de etapa mientras vive: el raider no alcanza a matarlo
+# y la puerta no se abre dentro del soak.
 if corre mythos_bosque; then
 MYTHOS_SECS=450
 MYTHOS_FRAMES=$(( MYTHOS_SECS * 60 ))
@@ -965,7 +969,7 @@ fase
 MYTHOS_LOG="$LOGDIR/soak_mythos_bosque.log"
 BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
-	BONK_ARENA_OFF=mythos \
+	BONK_ARENA_OFF=mythos BONK_LUCKY_REWARD=points \
 	BONK_SAVE_PATH="$(save_path_for mythos_bosque)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
 	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
