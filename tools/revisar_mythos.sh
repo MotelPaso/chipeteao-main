@@ -3,10 +3,10 @@
 # VIAJE de Mythos a su arena, de punta a punta: el presagio rojo, la
 # cinemática entera con el mundo congelado (del bosque a la plaza del
 # templo), el botín del bosque, un solo mundo mientras el equipo está fuera,
-# la pelea en el Templo del sol con su infierno, el portal que no se cierra,
-# los relojes quietos mientras espera y el cruce a la etapa siguiente. Suma un
-# fallo por cada cosa que falte: no hay ramas que se salten una comprobación
-# porque falte su línea de guarda.
+# la pelea en el Templo del sol con su infierno y su Rito del sol, el portal
+# que no se cierra, los relojes quietos mientras espera y el cruce a la etapa
+# siguiente. Suma un fallo por cada cosa que falte: no hay ramas que se salten
+# una comprobación porque falte su línea de guarda.
 #
 # No se corre sola: tools/verificar.sh la carga (paso `mythos`) y también la
 # corre sobre un log ya escrito: tools/verificar.sh --revisar-mythos <log>.
@@ -176,6 +176,15 @@ revisar_mythos() {
 		| awk 'NF == 1 { n++; if ($1 + 0 > 3.0) bad = 1 } END { exit (n == 1 && !bad) ? 0 : 1 }'; then
 		echo "  FALLO (mythos): Mythos pasó más de 3 s seguidos fuera del claro"
 		grep -n '^Probe trip field: ' "$log" | head -2
+		FALLOS=$((FALLOS + 1))
+	fi
+	# El Rito del sol sale al menos una vez en la pelea, con sus sellos, y
+	# ninguno termina más veces de las que empezó (un golpe solar puede cortarlo).
+	local ritos finales
+	ritos=$(grep -cE '^Mythos rite: seals=[1-9][0-9]* charge=[0-9.]+s at [0-9.]+s$' "$log")
+	finales=$(grep -cE '^Mythos rite: result=(broken|nova) lit=[0-9]+/[1-9][0-9]* ' "$log")
+	if [ "$ritos" -lt 1 ] || [ "$finales" -gt "$ritos" ]; then
+		echo "  FALLO (mythos): el Rito del sol no salió, o terminó más veces de las que empezó (ritos=$ritos finales=$finales)"
 		FALLOS=$((FALLOS + 1))
 	fi
 	# Al menos dos vidas: la de llegada y la del renacer.
