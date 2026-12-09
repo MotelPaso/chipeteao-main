@@ -13,10 +13,17 @@ uniform vec4 outline_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float width = 0.035;
 
 void vertex() {
-	vec3 view_normal = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view_position.xyz += view_normal * width;
-	POSITION = PROJECTION_MATRIX * view_position;
+	if (IN_SHADOW_PASS) {
+		// El borde no proyecta sombra: el casco inflado engordaría la sombra
+		// del cuerpo y se dibujaría otra vez en cada corte del sol. Un punto
+		// fuera de la vista descarta todos sus triángulos.
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	} else {
+		vec3 view_normal = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+		view_position.xyz += view_normal * width;
+		POSITION = PROJECTION_MATRIX * view_position;
+	}
 }
 
 void fragment() {

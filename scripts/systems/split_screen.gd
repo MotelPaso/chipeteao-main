@@ -11,7 +11,7 @@ extends Control
 ## celda vacía. Va en la capa de canvas por defecto, así
 ## toda UI en CanvasLayer (HUD 5, cartas, pausa 30) se dibuja encima.
 ## Cada vista se dibuja a los píxeles reales de su celda, con tope de 1080p
-## (_fit_views), y con el antialiasing del proyecto.
+## (_fit_views), y con el MSAA de la calidad gráfica (Settings.msaa_3d).
 ## Las cámaras origen también entran a Juice.FEEL_CAMERA_GROUP: así la
 ## sacudida y el empujón de FOV llegan a la pantalla dividida, donde el
 ## viewport raíz no tiene cámara activa. view_anchors() le dice a Juice en qué
@@ -93,14 +93,14 @@ static func build(players: Array) -> SplitScreen:
 		# cámara es local a esta vista.
 		viewport.handle_input_locally = false
 		# Una SubViewport no hereda el antialiasing ni el atlas de sombras del
-		# proyecto: sin esto el co-op se ve dentado frente a jugar solo.
-		viewport.msaa_3d = ProjectSettings.get_setting(
-				"rendering/anti_aliasing/quality/msaa_3d") as Viewport.MSAA
+		# proyecto: toma el MSAA de la calidad actual (el mismo que el raíz)
+		# y el atlas del proyecto, o el co-op se ve dentado frente a jugar solo.
+		viewport.msaa_3d = Settings.msaa_3d() as Viewport.MSAA
 		viewport.positional_shadow_atlas_size = ProjectSettings.get_setting(
 				"rendering/lights_and_shadows/positional_shadow/atlas_size")
-		# La escala 3D de la calidad gráfica vive en cada viewport, y la del
-		# raíz no llega a una SubViewport: entra al grupo que recorre Settings
-		# cuando cambia la calidad, y toma la actual ahora.
+		# La escala 3D y el MSAA de la calidad gráfica viven en cada viewport,
+		# y los del raíz no llegan a una SubViewport: entra al grupo que
+		# recorre Settings cuando cambia la calidad, y toma la escala actual.
 		viewport.add_to_group(Settings.WORLD_VIEW_GROUP)
 		Settings.apply_render_scale(viewport)
 		container.add_child(viewport)
