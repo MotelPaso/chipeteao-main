@@ -155,6 +155,12 @@ func set_art(texture: Texture2D) -> void:
 			.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
 
+## Tamaño en píxeles reales de pantalla del hueco del dibujo (para pedir una
+## foto a su medida, como la del raider de Cacería).
+func art_pixels() -> Vector2i:
+	return PhotoTake.pixel_size(_art)
+
+
 ## Entrada: la tarjeta sube desde abajo y aparece, tras `delay`
 ## segundos. Decorativa: el foco y los clics funcionan desde el primer frame.
 func play_entrance(delay: float) -> void:

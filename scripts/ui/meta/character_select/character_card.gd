@@ -189,6 +189,13 @@ func set_face(face: Texture2D) -> void:
 	fade.tween_property(_face, "modulate:a", 1.0, face_fade_time)
 
 
+## Tamaño en píxeles reales de la cara en el retrato (lo que se le pide a
+## PortraitStudio). Vector2i.ZERO si el retrato está oculto (carta bloqueada).
+func face_pixels() -> Vector2i:
+	var portrait := _face.get_parent() as Control
+	return PhotoTake.pixel_size(_face) if portrait.is_visible_in_tree() else Vector2i.ZERO
+
+
 ## Entrada al abrir el selector: tras `delay` segundos, la carta funde y crece
 ## desde entrance_start_scale hasta su pose de reposo. Es decorativa: usar la
 ## carta antes de que termine la corta y la deja en su pose.

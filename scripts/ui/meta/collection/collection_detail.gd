@@ -5,18 +5,13 @@ extends DetailPanel
 ## descripción y sus estadísticas (cada una con su icono). Las cartas de la
 ## cuadrícula son compactas; el texto largo vive aquí.
 ##
-## El dibujo grande es un CollectionArt. Encima puede ir UN retrato 3D
-## giratorio: el CharacterPortrait del selector para un raider desbloqueado, o
-## un EnemyPortrait para un enemigo descubierto. Se crea solo cuando hace
-## falta, así nunca hay más de un SubViewport vivo.
+## El dibujo grande es un CollectionArt. La foto de un raider o de un enemigo
+## llega de su estudio sacada al tamaño real de ese dibujo (photo_pixels),
+## distinta de la foto chica de la carta.
 ##
-## La pantalla solo pasa la entrada de CollectionEntries (show_entry); el
-## panel decide cómo se ve y cómo entra.
+## La pantalla solo pasa la entrada de CollectionEntries (show_entry) y la
+## foto; el panel decide cómo se ve y cómo entra.
 
-const RAIDER_PORTRAIT_SCENE: PackedScene = preload(
-		"res://scenes/ui/meta/character_select/CharacterPortrait.tscn")
-const ENEMY_PORTRAIT_SCENE: PackedScene = preload(
-		"res://scenes/ui/meta/collection/EnemyPortrait.tscn")
 const STAT_CHIP_SCENE: PackedScene = preload("res://scenes/ui/meta/StatIconChip.tscn")
 
 @export_group("Líneas")
@@ -35,11 +30,7 @@ const STAT_CHIP_SCENE: PackedScene = preload("res://scenes/ui/meta/StatIconChip.
 ## Id de la entrada que muestra el panel.
 var entry_id: String = ""
 
-var _raider_portrait: CharacterPortrait = null
-var _enemy_portrait: EnemyPortrait = null
-
 @onready var _art: CollectionArt = %Art
-@onready var _live_slot: Control = %LiveSlot
 @onready var _name: Label = %Name
 @onready var _caption: Label = %Caption
 @onready var _text: Label = %Text
@@ -70,22 +61,21 @@ func show_entry(entry: Dictionary, animate: bool = true) -> void:
 		return
 	_art.show_entry(entry)
 	_fill_lines(entry.get("lines", []))
-	_show_live(entry)
 	if animate and not first:
 		_play_swap()
 
 
-## Pone en el dibujo grande la foto de la entrada que se muestra (la misma de
-## su carta). Se ignora si la foto es de otra entrada.
+## Pone en el dibujo grande la foto de la entrada que se muestra. Se ignora
+## si la foto es de otra entrada (llegó tarde, el jugador ya se movió).
 func set_photo(photo_entry_id: String, photo: Texture2D) -> void:
 	if photo_entry_id == entry_id:
 		_art.set_photo(photo)
 
 
-## True mientras hay un retrato 3D vivo (para los arneses de prueba).
-func shows_live_model() -> bool:
-	return (_raider_portrait != null and _raider_portrait.visible) \
-			or (_enemy_portrait != null and _enemy_portrait.visible)
+## Tamaño en píxeles reales de la foto del dibujo grande (lo que se le pide
+## al estudio).
+func photo_pixels() -> Vector2i:
+	return _art.photo_pixels()
 
 
 func _fill_lines(lines: Array) -> void:
@@ -125,30 +115,3 @@ func _fill_lines(lines: Array) -> void:
 	# frame; se vuelve a ajustar cuando el layout ya se asentó, o Content
 	# quedaría con el alto de un estado intermedio.
 	_fit_content.call_deferred()
-
-
-## El retrato 3D giratorio, cuando la entrada tiene modelo y está descubierta.
-## Un retrato que no aplica se oculta (un SubViewport oculto no dibuja).
-func _show_live(entry: Dictionary) -> void:
-	var art := String(entry.get("art", ""))
-	var open := not bool(entry.get("locked", false))
-	var raider := open and art == CollectionEntries.ART_RAIDER and entry.has("row")
-	var enemy := open and art == CollectionEntries.ART_ENEMY \
-			and not String(entry.get("scene", "")).is_empty()
-	if raider:
-		if _raider_portrait == null:
-			_raider_portrait = RAIDER_PORTRAIT_SCENE.instantiate() as CharacterPortrait
-			_live_slot.add_child(_raider_portrait)
-			_raider_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_raider_portrait.show_character(entry.row as Dictionary)
-	if _raider_portrait != null:
-		_raider_portrait.visible = raider
-		_raider_portrait.process_mode = Node.PROCESS_MODE_INHERIT if raider \
-				else Node.PROCESS_MODE_DISABLED
-	if enemy:
-		if _enemy_portrait == null:
-			_enemy_portrait = ENEMY_PORTRAIT_SCENE.instantiate() as EnemyPortrait
-			_live_slot.add_child(_enemy_portrait)
-		_enemy_portrait.show_enemy(String(entry.scene))
-	elif _enemy_portrait != null:
-		_enemy_portrait.clear()

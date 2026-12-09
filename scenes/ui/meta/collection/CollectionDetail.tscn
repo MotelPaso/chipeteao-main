@@ -20,7 +20,7 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 
 [node name="ArtSlot" type="Control" parent="Body/Content"]
-editor_description = "El dibujo grande. Abajo el marco (Art); encima, cuando hay modelo, el retrato 3D giratorio que collection_detail.gd agrega en LiveSlot."
+editor_description = "El dibujo grande (Art). La foto de un raider o un enemigo se saca al tamaño real de este hueco (collection_detail.gd, photo_pixels)."
 custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 size_flags_vertical = 3
@@ -32,14 +32,6 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-
-[node name="LiveSlot" type="Control" parent="Body/Content/ArtSlot"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
 
 [node name="Info" type="VBoxContainer" parent="Body/Content"]
 editor_description = "Su alto mínimo alcanza para el caso más largo (descripción de tres líneas y cuatro estadísticas), así el dibujo no cambia de tamaño al pasar de una entrada a otra."

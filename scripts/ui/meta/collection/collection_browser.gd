@@ -79,7 +79,9 @@ func _ready() -> void:
 	_build_cards()
 	_scroll.resized.connect(_update_grid_columns)
 	_update_grid_columns()
-	_request_photos()
+	var studio := _studio()
+	if studio != null:
+		studio.sizes_changed.connect(_request_photos)
 	var start := _resume_card()
 	if start != null:
 		_detail.show_entry(_by_id[start.entry_id], false)
@@ -132,34 +134,33 @@ func _update_grid_columns() -> void:
 	CollectionFocus.link(_cards, _cards_grid.columns, _back_button, _resume_card())
 
 
-## Fotos de las cartas: las que ya están en memoria se ponen al instante; las
-## que faltan las saca el estudio de a una y avisan con su señal.
+## Fotos de las cartas y del detalle, cada una al tamaño real de su recuadro
+## (lo vuelve a pedir el estudio con sizes_changed cuando la ventana cambia).
+## Las ya sacadas llegan al instante; las demás, de a una.
 func _request_photos() -> void:
+	for card: CollectionCard in _cards:
+		_request_photo(card.entry_id, card.photo_pixels(), _on_card_photo, false)
+	_show_detail_photo(_detail.entry_id)
+
+
+## Pide al estudio de la categoría la foto de esa entrada para un recuadro de
+## `pixels`. Las categorías sin fotos no hacen nada.
+func _request_photo(entry_id: String, pixels: Vector2i, done: Callable,
+		urgent: bool) -> void:
+	if not _by_id.has(entry_id):
+		return
+	var entry := _by_id[entry_id]
 	match category:
 		CollectionEntries.RAIDERS:
-			var rows: Array[Dictionary] = []
-			for entry: Dictionary in _entries:
-				var face := PortraitStudio.cached_face(String(entry.id))
-				if face != null:
-					_card_for(String(entry.id)).set_photo(face)
-				else:
-					rows.append(entry.row as Dictionary)
-			_raider_studio.face_ready.connect(_on_photo_ready)
-			_raider_studio.shoot_rows(rows)
+			_raider_studio.request(entry.row as Dictionary, pixels, done, urgent)
 		CollectionEntries.ENEMIES:
-			for entry: Dictionary in _entries:
-				var photo := EnemyStudio.cached_photo(String(entry.id))
-				if photo != null:
-					_card_for(String(entry.id)).set_photo(photo)
-			_enemy_studio.photo_ready.connect(_on_photo_ready)
-			_enemy_studio.shoot_entries(_entries)
+			_enemy_studio.request(entry, pixels, done, urgent)
 
 
-func _on_photo_ready(entry_id: String, photo: Texture2D) -> void:
+func _on_card_photo(entry_id: String, photo: Texture2D) -> void:
 	var card := _card_for(entry_id)
 	if card != null:
 		card.set_photo(photo)
-	_detail.set_photo(entry_id, photo)
 
 
 func _on_card_highlighted(entry_id: String) -> void:
@@ -171,15 +172,25 @@ func _on_card_highlighted(entry_id: String) -> void:
 	_back_button.focus_neighbor_bottom = _back_button.get_path_to(_card_for(entry_id))
 
 
-## La foto ya sacada de esa entrada, para el dibujo grande del detalle.
+## La foto del detalle, sacada a su tamaño y antes que las de las cartas.
+## Mientras llega se ve la de la carta, achicada y suave (mipmaps).
 func _show_detail_photo(entry_id: String) -> void:
-	var photo: Texture2D = null
+	var studio := _studio()
+	var card := _card_for(entry_id)
+	if studio == null or card == null:
+		return
+	_detail.set_photo(entry_id, studio.cached(entry_id, card.photo_pixels()))
+	_request_photo(entry_id, _detail.photo_pixels(), _detail.set_photo, true)
+
+
+## El estudio de la categoría, o null si sus entradas no llevan foto.
+func _studio() -> PhotoStudio:
 	match category:
 		CollectionEntries.RAIDERS:
-			photo = PortraitStudio.cached_face(entry_id)
+			return _raider_studio
 		CollectionEntries.ENEMIES:
-			photo = EnemyStudio.cached_photo(entry_id)
-	_detail.set_photo(entry_id, photo)
+			return _enemy_studio
+	return null
 
 
 func _card_for(entry_id: String) -> CollectionCard:

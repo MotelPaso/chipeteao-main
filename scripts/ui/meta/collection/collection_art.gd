@@ -84,7 +84,8 @@ func show_entry(entry: Dictionary) -> void:
 
 
 ## Pone la foto de un raider o de un enemigo (de PortraitStudio o
-## EnemyStudio). Sin descubrir se ve como silueta. Con null no cambia nada.
+## EnemyStudio, a la medida de photo_pixels). Sin descubrir se ve como
+## silueta. Con null no cambia nada.
 func set_photo(photo: Texture2D) -> void:
 	if photo == null or not _uses_photo():
 		return
@@ -101,6 +102,12 @@ func set_photo(photo: Texture2D) -> void:
 	fade.set_ignore_time_scale(true)
 	fade.tween_property(_photo, "modulate:a", 1.0, photo_fade_time) \
 			.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+
+
+## Tamaño en píxeles reales de pantalla del hueco de la foto: el estudio la
+## saca a esa medida y con ese aspecto, así nunca se estira.
+func photo_pixels() -> Vector2i:
+	return PhotoTake.pixel_size(_photo)
 
 
 func _uses_photo() -> bool:

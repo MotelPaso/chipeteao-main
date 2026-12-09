@@ -123,9 +123,7 @@ func _ready() -> void:
 		card.unhighlighted.connect(_on_card_unhighlighted)
 		card.unlock_confirmed.connect(_on_unlock_confirmed)
 		_cards_by_id[character_id] = card
-		card.set_face(PortraitStudio.cached_face(character_id))
-	_studio.face_ready.connect(_on_face_ready)
-	_studio.shoot_rows(CharacterCatalog.CHARACTER_LIBRARY)
+	_studio.sizes_changed.connect(_request_faces)
 	_detail.preload_rows(CharacterCatalog.CHARACTER_LIBRARY)
 	_update_grid_columns()
 	_scroll.resized.connect(_update_grid_columns)
@@ -369,6 +367,19 @@ func _card_selected(character_id: String) -> bool:
 
 
 ## --- Panel de detalle -------------------------------------------------------
+
+## Caras de las cartas al tamaño real de su retrato. Todas las cartas miden
+## lo mismo; una bloqueada esconde el suyo, así que se toma el de la primera
+## que lo muestra. Las ya sacadas llegan al instante.
+func _request_faces() -> void:
+	var pixels := Vector2i.ZERO
+	for card: CharacterCard in _cards_by_id.values():
+		pixels = card.face_pixels()
+		if pixels != Vector2i.ZERO:
+			break
+	for row: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
+		_studio.request(row, pixels, _on_face_ready)
+
 
 func _on_face_ready(character_id: String, face: Texture2D) -> void:
 	var card := _cards_by_id.get(character_id) as CharacterCard

@@ -100,6 +100,11 @@ func set_photo(photo: Texture2D) -> void:
 	_art.set_photo(photo)
 
 
+## Tamaño en píxeles reales de la foto de la carta (lo que se le pide al estudio).
+func photo_pixels() -> Vector2i:
+	return _art.photo_pixels()
+
+
 ## Lleva la carta a su pose: escala y anillo según el foco y el mouse. Un solo
 ## tween por carta guardado en la metadata, así las pulsaciones rápidas lo
 ## redirigen en vez de apilar animaciones.

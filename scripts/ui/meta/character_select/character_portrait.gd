@@ -1,10 +1,14 @@
 class_name CharacterPortrait
 extends Control
 ## Retrato del raider en el panel de detalle del selector
-## (CharacterPortrait.tscn): su cuerpo 3D girando lento dentro de UN
-## SubViewport, sobre un fondo teñido con su color. El cuerpo lo arma el mismo
-## SealRig de la partida (modelo de la fila, foca por defecto, tinte), así que
-## el retrato es lo que se va a jugar.
+## (CharacterPortrait.tscn): su cuerpo 3D en pose dentro de UN SubViewport,
+## sobre un fondo teñido con su color. El cuerpo lo arma el mismo SealRig de
+## la partida (modelo de la fila, foca por defecto, tinte), así que el retrato
+## es lo que se va a jugar.
+##
+## El SubViewport mide los píxeles reales del retrato en pantalla (con tope,
+## sin cambiar el aspecto) y solo dibuja al mostrar un raider o cambiar de
+## tamaño (UPDATE_ONCE): nada por frame.
 ##
 ## Si la fila nombra un model_scene que no existe, o el modelo no carga, queda
 ## la inicial del raider sobre el fondo y no se registra ningún error. Los
@@ -12,18 +16,17 @@ extends Control
 
 ## Cuerpo de las filas sin model_scene, el mismo respaldo de la partida.
 const SEAL_SCENE := SealRig.DEFAULT_MODEL_SCENE
-## Tope del lado del SubViewport (píxeles), para pantallas muy grandes.
+## Tope del lado largo del SubViewport (píxeles), para pantallas 4K y Retina.
 const MAX_VIEWPORT_SIDE := 1400
-## Frames tras mostrar un cuerpo en que se vuelve a encuadrar (ver _reframe_in).
+## Frames tras mostrar un cuerpo en que se vuelve a encuadrar y dibujar (ver
+## _reframe_in).
 const REFRAME_FRAMES := 3
 
 @export_group("Modelo")
 ## Las filas sin model_scene muestran la foca teñida (su cuerpo en la
 ## partida). Apagado, muestran la inicial.
 @export var seal_for_rows_without_model: bool = true
-## Velocidad del giro, en grados por segundo.
-@export var spin_speed: float = 28.0
-## Ángulo (grados) con que aparece cada raider: 0 = de frente a la cámara.
+## Ángulo (grados) del cuerpo en el retrato: 0 = de frente a la cámara.
 @export var start_angle: float = -24.0
 ## Aire alrededor del cuerpo: 1.0 lo ajusta justo al borde del retrato.
 @export var framing_margin: float = 1.22
@@ -85,15 +88,15 @@ func _ready() -> void:
 	_fit_viewport()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	_poll_loading()
-	if _shown_path.is_empty():
-		return
-	_pivot.rotate_y(deg_to_rad(spin_speed) * delta)
 	if _reframe_in > 0:
 		_reframe_in -= 1
-		if _reframe_in == 0:
+		if _reframe_in == 0 and not _shown_path.is_empty():
 			_frame_camera()
+			_render()
+	if _loading.is_empty() and _reframe_in == 0:
+		set_process(false)
 
 
 ## Empieza a cargar en segundo plano los modelos de esas filas, para que el
@@ -116,6 +119,7 @@ func show_character(row: Dictionary) -> void:
 			tint.darkened(monogram_outline_darken))
 	var path := _model_path(row)
 	_request(path)
+	set_process(true)
 	if _scenes.has(path):
 		_show_model(path)
 	else:
@@ -182,7 +186,9 @@ func _show_model(path: String) -> void:
 	_monogram.visible = false
 	_pivot.rotation = Vector3(0.0, deg_to_rad(start_angle), 0.0)
 	_frame_camera()
+	_render()
 	_reframe_in = REFRAME_FRAMES
+	set_process(true)
 	_kill_fade()
 	_view.modulate.a = 0.0
 	_fade_tween = create_tween()
@@ -198,7 +204,8 @@ func _kill_fade() -> void:
 
 
 ## Aleja la cámara lo justo para que el cuerpo entre en el retrato, mida lo
-## que mida su modelo. El ancho usa el radio de giro, así no se sale al rotar.
+## que mida su modelo. El ancho usa el radio de giro alrededor del pivote,
+## así cualquier ángulo de pose entra.
 func _frame_camera() -> void:
 	var bounds := BodyBounds.of(_rig, _pivot, skin_padding)
 	if bounds.size.is_zero_approx():
@@ -217,11 +224,18 @@ func _frame_camera() -> void:
 
 
 ## El SubViewport dibuja a la resolución real de pantalla del retrato (el
-## lienzo de la UI se estira con la ventana), así el cuerpo no se ve borroso.
+## lienzo de la UI se estira con la ventana), con el mismo aspecto: el cuerpo
+## no se ve borroso ni estirado. El tope achica los dos lados por igual.
 func _fit_viewport() -> void:
-	var pixels := size * get_viewport().get_final_transform().get_scale()
-	_viewport.size = Vector2i(
-			clampi(roundi(pixels.x), 2, MAX_VIEWPORT_SIDE),
-			clampi(roundi(pixels.y), 2, MAX_VIEWPORT_SIDE))
+	var pixels := PhotoTake.pixel_size(self)
+	if pixels == Vector2i.ZERO:
+		return
+	_viewport.size = PhotoTake.capped(pixels, MAX_VIEWPORT_SIDE)
 	if not _shown_path.is_empty():
 		_frame_camera()
+		_render()
+
+
+## Dibuja el retrato una vez con la pose y el encuadre actuales.
+func _render() -> void:
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

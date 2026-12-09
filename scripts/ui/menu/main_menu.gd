@@ -95,21 +95,25 @@ func _refresh_stats() -> void:
 
 ## La tarjeta Cacería muestra al raider elegido en esta sesión (al abrir el
 ## juego, el inicial). Si su modelo no existe, muestra al inicial. La foto la
-## saca PortraitStudio; si ya la sacó el selector, se usa esa sin repetirla.
+## saca PortraitStudio al tamaño real del dibujo de la tarjeta, cuando ya
+## tiene tamaño y otra vez si la ventana cambia (sizes_changed); una que ya
+## estaba en la caché se pone sin fundido.
 func _show_hunt_raider() -> void:
 	var row := CharacterCatalog.by_id_or_default(GameConfig.selected_character_id)
 	var model := String(row.get("model_scene", ""))
 	if not model.is_empty() and not ResourceLoader.exists(model, "PackedScene"):
 		row = CharacterCatalog.by_id(CharacterCatalog.DEFAULT_ID)
-	var raider_id := String(row.id)
-	var face := PortraitStudio.cached_face(raider_id)
-	if face != null:
-		_hunt.art_texture = face
-		return
-	_studio.face_ready.connect(func(character_id: String, photo: Texture2D) -> void:
-		if character_id == raider_id:
-			_hunt.set_art(photo))
-	_studio.shoot_rows([row] as Array[Dictionary])
+	_studio.sizes_changed.connect(func() -> void:
+		var pixels := _hunt.art_pixels()
+		var face := _studio.cached(String(row.id), pixels)
+		if face != null:
+			_hunt.art_texture = face
+			return
+		_studio.request(row, pixels, func(_id: String, photo: Texture2D) -> void:
+			if _hunt.art_texture != null:
+				_hunt.art_texture = photo
+			else:
+				_hunt.set_art(photo)))
 
 
 ## Las tarjetas entran una tras otra, de izquierda a derecha (solo al abrir
