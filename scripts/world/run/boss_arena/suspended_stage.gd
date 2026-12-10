@@ -22,11 +22,20 @@ const RIVAL_DAMAGE_FACTOR: float = 10.0
 ## Los reproductores de sonido de la arena y si sonaban al salir: [nodo, bool].
 var _sounds: Array[Array] = []
 var _arena: Node3D = null
+## El EnemySpawner de la arena guardada (el que cuelga directo de ella), o null.
+var _spawner: EnemySpawner = null
 
 
 ## La arena guardada, o null si no hay ninguna.
 func arena() -> Node3D:
 	return _arena if is_instance_valid(_arena) else null
+
+
+## El EnemySpawner de la arena guardada, o null: con el equipo en la arena de
+## un jefe, el que responde al grupo es el de esa arena, que no trae jefes
+## (RunManager le pregunta a este por la mitad del jefe de la puerta).
+func spawner() -> EnemySpawner:
+	return _spawner if arena() != null and is_instance_valid(_spawner) else null
 
 
 ## Saca `stage` del árbol y la guarda. `root` deja de tener arena viva.
@@ -37,6 +46,10 @@ func suspend(root: RunRoot, stage: Node3D) -> void:
 	tree.call_group("hud", "set_maps_away", true)
 	_sounds = _sounds_under(stage)
 	_free_weapon_effects(stage)
+	_spawner = null
+	for child: Node in stage.get_children():
+		if child is EnemySpawner:
+			_spawner = child as EnemySpawner
 	root.arena_host().remove_child(stage)
 	root.set_live_arena(null)
 	_arena = stage
@@ -47,6 +60,7 @@ func suspend(root: RunRoot, stage: Node3D) -> void:
 func restore(root: RunRoot) -> Node3D:
 	var stage := arena()
 	_arena = null
+	_spawner = null
 	if stage == null:
 		return null
 	var tree := root.get_tree()
@@ -81,6 +95,7 @@ func restore(root: RunRoot) -> Node3D:
 func discard() -> void:
 	var stage := arena()
 	_arena = null
+	_spawner = null
 	_sounds.clear()
 	if stage == null or stage.is_inside_tree():
 		return

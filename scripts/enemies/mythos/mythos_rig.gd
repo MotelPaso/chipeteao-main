@@ -27,8 +27,9 @@ extends Node3D
 
 ## FLY, WINDUP, CAST, GLIDE, NOVA y HUNT (se le viene encima al raider) son
 ## poses de vuelo; PERCH, REAR, SLASH y PROWL (lo acecha a pie), de tierra;
-## DIVE es la caída de una a otra y ASHES la brasa entre vidas.
-enum Pose { FLY, WINDUP, DIVE, PERCH, CAST, ASHES, REAR, SLASH, GLIDE, NOVA, HUNT, PROWL }
+## DIVE es la caída de una a otra, ASHES la brasa entre vidas y STUN cuando
+## le rompen la guardia.
+enum Pose { FLY, WINDUP, DIVE, PERCH, CAST, ASHES, REAR, SLASH, GLIDE, NOVA, HUNT, PROWL, STUN }
 
 ## Shaders del fénix que saben mezclar hacia la forma renacida.
 const ASCEND_SHADERS: Array[String] = ["phoenix_plumage.gdshader", "phoenix_body.gdshader"]
@@ -52,10 +53,17 @@ const ASCEND_SHADERS: Array[String] = ["phoenix_plumage.gdshader", "phoenix_body
 @export var windup_rise: float = 1.1
 ## Metros que el cuerpo sube y baja con cada aleteo.
 @export var bob_amplitude: float = 0.3
-## Rapidez con que pasa de una pose a otra (por segundo).
+## Rapidez con que pasa de una pose a otra (por segundo): el aleteo, la escala y el pico.
 @export var pose_speed: float = 6.0
 ## Rapidez con que entra a las poses de golpe (zarpazo y picada), por segundo.
 @export var strike_pose_speed: float = 16.0
+## Dureza del resorte con que el cuerpo y las alas toman una pose (más alto = llega antes).
+@export var pose_stiffness: float = 170.0
+## Freno de ese resorte (más bajo = se pasa más de la pose antes de asentarse).
+@export var pose_damping: float = 15.5
+## Dureza y freno del resorte en las poses de golpe (zarpazo y picada).
+@export var strike_pose_stiffness: float = 620.0
+@export var strike_pose_damping: float = 40.0
 ## Metros que baja en el vuelo rasante de la Pasada de fuego.
 @export var glide_drop: float = 1.6
 ## Inclinación en el vuelo rasante, en grados.
@@ -145,6 +153,8 @@ var _want: MythosPoseTarget = MythosPoseTarget.new()
 var _time: float = 0.0
 ## Lo que se ve ahora: persigue en cada frame a lo que pide la pose.
 var _now: MythosPoseTarget = MythosPoseTarget.new()
+## La velocidad con que cambia la postura (el resorte de MythosPoseTarget.spring).
+var _pose_rates: MythosPoseTarget = MythosPoseTarget.new()
 ## Vuelo dirigido (fly_at): dónde va el modelo y cómo se orienta, en el mundo.
 var _directed: bool = false
 var _fly_point: Vector3 = Vector3.ZERO
@@ -202,7 +212,8 @@ func _process(delta: float) -> void:
 	# resto de lo que el movimiento le hace al cuerpo.
 	_gestures.tick(delta, velocity.dot(global_basis.x))
 	_motion.tick(delta, velocity, _hover.global_transform, _head.global_position,
-			_pose == Pose.PERCH or _pose == Pose.PROWL, _pose == Pose.FLY or _pose == Pose.PERCH)
+			_pose == Pose.PERCH or _pose == Pose.PROWL or _pose == Pose.STUN,
+			_pose == Pose.FLY or _pose == Pose.PERCH)
 	_apply(delta)
 
 
@@ -300,8 +311,15 @@ func _size() -> float:
 func _apply(delta: float) -> void:
 	MythosPoses.fill(_want, self, _pose, lerpf(hover_height, ascended_hover_height, _ascend),
 			_size(), _nova.charge_amount)
-	var speed := strike_pose_speed if _pose == Pose.SLASH or _pose == Pose.DIVE else pose_speed
-	_now.approach(_want, Juice.damp(speed, delta) if delta > 0.0 else 1.0)
+	var strike := _pose == Pose.SLASH or _pose == Pose.DIVE
+	if delta <= 0.0:
+		_now.approach(_want, 1.0)
+		_pose_rates.still()
+	else:
+		# Un tirón de frames no debe disparar el resorte.
+		_now.spring(_want, _pose_rates, strike_pose_stiffness if strike else pose_stiffness,
+				strike_pose_damping if strike else pose_damping, minf(delta, 1.0 / 30.0),
+				Juice.damp(strike_pose_speed if strike else pose_speed, delta))
 	flap_phase = fmod(flap_phase + delta * _motion.flap_rate * TAU / maxf(_now.period, 0.01), TAU)
 	_place_body()
 	_place_wings()
@@ -339,7 +357,7 @@ func _place_body() -> void:
 	# El cuello y la cabeza se reparten la mirada; la cabeza cabecea apenas
 	# con el aleteo y es la que se ladea.
 	var look := Vector2(deg_to_rad(_motion.head_pitch), deg_to_rad(_motion.head_yaw)) * 0.5
-	_neck.rotation.x = -pitch * level * 0.55 + deg_to_rad(_gestures.neck) + look.x
+	_neck.rotation.x = -pitch * level * 0.55 + deg_to_rad(_gestures.neck + _now.neck) + look.x
 	_neck.rotation.y = look.y
 	_head.rotation.x = -pitch * level * 0.45 + deg_to_rad(2.5) * sin(flap_phase - 0.6) + look.x
 	_head.rotation.y = look.y

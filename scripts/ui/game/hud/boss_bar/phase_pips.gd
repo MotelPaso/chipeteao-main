@@ -62,6 +62,15 @@ func unbind() -> void:
 	_lives_total = 0
 
 
+## Píxeles que la fila de rombos ocupa bajo el borde inferior de la barra,
+## contorno incluido: 0 sin fila o en la franja (allí van dentro de la barra).
+## BossBar pone las plumas de carga debajo.
+func depth_below() -> float:
+	if _compact or _lives_total <= 1:
+		return 0.0
+	return pip_drop + pip_size + OUTLINE
+
+
 ## Dibuja los rombos en `canvas` (la barra) alrededor de `frame`, su marco.
 ## `fill` es el color de una fase viva; `border_width`, el marco de la barra.
 func draw(canvas: CanvasItem, frame: Rect2, fill: Color, border_width: float) -> void:

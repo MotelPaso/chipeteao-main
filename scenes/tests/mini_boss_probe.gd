@@ -376,10 +376,12 @@ func _print_hazards() -> void:
 
 ## La cinemática de minijefe que está en curso, o null. Es la del viaje a su
 ## arena (cuelga de BossArenaHost): la del jefe de etapa está en el mismo
-## grupo y es asunto de StageBossProbe.
+## grupo y es asunto de StageBossProbe (o de BossTripProbe, si viaja).
 func _cinematic() -> Node:
 	for node: Node in _tree.get_nodes_in_group(&"boss_cinematic"):
-		if node.get_parent() is BossArenaHost and node.has_method(&"is_calm_active") \
+		var host := node.get_parent() as BossArenaHost
+		# Un viaje sin vuelta (el del jefe de etapa) es de BossTripProbe.
+		if host != null and not host.is_one_way() and node.has_method(&"is_calm_active") \
 				and bool(node.call(&"is_calm_active")):
 			return node
 	return null

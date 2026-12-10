@@ -20,6 +20,16 @@ extends RefCounted
 ##   BONK_BOSS_HURT_AT=a,b  en esos segundos le da al jefe de etapa un golpe
 ##                          que agota la vida que esté peleando (si está
 ##                          peleando): para llegar rápido a su segunda fase
+##   BONK_DOWN_AT=<evento>+<s> derriba a los raiders que no son el slot 0 en
+##                          ese momento del viaje (con el reloj de partida
+##                          quieto, BONK_DOWN_NOW no puede caer ahí)
+##   BONK_PORTAL_TAKE_AT=<evento>+<s> el raider del slot 0 toma ahí el portal
+##                          de la arena del jefe (como si interactuara en su
+##                          anillo): junto con BONK_DOWN_AT prueba que el
+##                          portal se lleva también a los caídos
+##   BONK_QUIT_AT=<s>       cierra el juego a ese segundo, como --quit-after
+##                          (get_tree().quit()): la salida de quien cierra la
+##                          ventana en plena cinemática o con el portal abierto
 ##   BONK_UI_DISMISS=1      cierra por código la ruleta o el vendedor que
 ##                          lleve más de 3 s abierto. Sin ventana se resuelven
 ##                          solos; con ventana esperan a alguien, y una
@@ -27,6 +37,14 @@ extends RefCounted
 ## Esos segundos son del RELOJ DEL PROBE (frames de física / 60) y no de
 ## RunState.run_time, que se detiene durante la calma: con run_time no se
 ## podría caer en medio de una cinemática.
+## BONK_PAUSE_AT, BONK_EXTRACT_AT, BONK_WIPE_AT, BONK_ADVANCE_AT y BONK_QUIT_AT aceptan
+## también <evento>+<segundos de juego>, contados desde la primera vez que
+## pasa ese evento del jefe de etapa: omen (empieza su presagio), trip
+## (empieza la cinemática de su viaje), plaza (el viaje llega a la arena),
+## fight (empieza la pelea), ashes (parece morir), rebirth (empieza el acto
+## del renacer), reborn (renació) y portal (se abrió el portal de su arena).
+## Así una salida cae siempre en el mismo momento del viaje, aunque el soak
+## llegue a él a otra hora.
 
 const SKIP_ENV := "BONK_CINEMATIC_SKIP"
 const PAUSE_AT_ENV := "BONK_PAUSE_AT"
@@ -37,12 +55,17 @@ const WEATHER_ID_ENV := "BONK_WEATHER_NOW"
 const DISMISS_ENV := "BONK_UI_DISMISS"
 const ADVANCE_AT_ENV := "BONK_ADVANCE_AT"
 const BOSS_HURT_AT_ENV := "BONK_BOSS_HURT_AT"
+const QUIT_AT_ENV := "BONK_QUIT_AT"
+const DOWN_AT_ENV := "BONK_DOWN_AT"
+const PORTAL_TAKE_AT_ENV := "BONK_PORTAL_TAKE_AT"
 const DEFAULT_WEATHER := "blood_moon"
 
 ## Segundos que el menú de pausa queda abierto.
 const PAUSE_HOLD: float = 3.0
 ## Segundos que un panel cerrable puede tener la pausa antes de cerrarlo.
 const DISMISS_AFTER: float = 3.0
+## Golpes letales que BONK_WIPE_AT le da a cada raider (cada uno topado por max_hit_fraction).
+const WIPE_HITS: int = 8
 ## Valores (0-100) que prueba el slider de Música con la pausa abierta.
 const MUSIC_SLIDER_VALUES: Array[float] = [35.0, 80.0]
 
@@ -59,11 +82,20 @@ var _pause_left: float = 0.0
 var _pause_calm: float = 0.0
 var _extract_at: float = -1.0
 var _wipe_at: float = -1.0
+var _quit_at: float = -1.0
+var _down_at: float = -1.0
+var _portal_take_at: float = -1.0
 var _exit_done: bool = false
 var _weather_times: Array[float] = []
 var _weather_id: String = DEFAULT_WEATHER
 var _advance_times: Array[float] = []
 var _boss_hurt_times: Array[float] = []
+## Los pedidos <evento>+<segundos> que esperan su evento: {env, event, offset}.
+var _pending: Array[Dictionary] = []
+## Segundos de juego del probe (la suma de los delta de física) y en qué
+## segundo pasó cada evento la primera vez.
+var _clock: float = 0.0
+var _events: Dictionary[String, float] = {}
 var _dismiss: bool = false
 var _blocked_for: float = 0.0
 ## Acciones globales que hay que soltar en el frame siguiente a apretarlas.
@@ -76,8 +108,15 @@ func _init(host: Node) -> void:
 	_pause_at = _env_seconds(PAUSE_AT_ENV)
 	_extract_at = _env_seconds(EXTRACT_AT_ENV)
 	_wipe_at = _env_seconds(WIPE_AT_ENV)
+	_quit_at = _env_seconds(QUIT_AT_ENV)
 	_weather_times = _env_times(WEATHER_AT_ENV)
 	_advance_times = _env_times(ADVANCE_AT_ENV)
+	for env: String in [PAUSE_AT_ENV, EXTRACT_AT_ENV, WIPE_AT_ENV, ADVANCE_AT_ENV, QUIT_AT_ENV,
+			DOWN_AT_ENV, PORTAL_TAKE_AT_ENV]:
+		for entry: String in OS.get_environment(env).split(",", false):
+			var parts := entry.strip_edges().split("+", false)
+			if parts.size() == 2 and not parts[0].is_valid_float() and parts[1].is_valid_float():
+				_pending.append({"env": env, "event": parts[0], "offset": parts[1].to_float()})
 	_boss_hurt_times = _env_times(BOSS_HURT_AT_ENV)
 	_dismiss = OS.get_environment(DISMISS_ENV) == "1"
 	var weather := OS.get_environment(WEATHER_ID_ENV)
@@ -94,6 +133,9 @@ func owns_weather_timing() -> bool:
 ## fight_state() del jefe de etapa ("" si no hay).
 func tick(delta: float, now: float, boss_state: StringName) -> void:
 	_now = now
+	_clock += delta
+	_watch_events(boss_state)
+	_resolve_pending()
 	for action: StringName in _release_next:
 		_send_global(action, false)
 	_release_next.clear()
@@ -104,6 +146,70 @@ func tick(delta: float, now: float, boss_state: StringName) -> void:
 	_tick_advance(boss_state)
 	_tick_boss_hurt(boss_state)
 	_tick_dismiss(delta)
+
+
+## Anota la primera vez que pasa cada evento del jefe de etapa.
+func _watch_events(boss_state: StringName) -> void:
+	var host := BossArenaHost.find(_tree)
+	if host != null:
+		for child: Node in host.get_children():
+			if child is BossOmen:
+				_mark("omen")
+	var cinematic := _cinematic()
+	if cinematic != null and cinematic.has_method(&"act_name"):
+		var act := String(cinematic.call(&"act_name"))
+		if act == "forest":
+			_mark("trip")
+		elif act == "plaza":
+			_mark("plaza")
+	if boss_state == &"flight" or boss_state == &"move":
+		_mark("fight")
+		if _events.has("ashes"):
+			_mark("reborn")
+	elif boss_state == &"ashes":
+		_mark("ashes")
+		if cinematic != null:
+			_mark("rebirth")
+	if _tree.get_first_node_in_group(BossArenaPortal.GROUP) != null:
+		_mark("portal")
+
+
+func _mark(event: String) -> void:
+	if not _events.has(event):
+		_events[event] = _clock
+
+
+## Los pedidos <evento>+<segundos> cuyo evento ya pasó se vuelven segundos
+## del reloj del probe, como si se hubieran pedido así.
+func _resolve_pending() -> void:
+	for index: int in range(_pending.size() - 1, -1, -1):
+		var entry := _pending[index]
+		var event := String(entry["event"])
+		if not _events.has(event):
+			continue
+		_pending.remove_at(index)
+		# El reloj del probe corre con los frames de física / 60: lo que falta,
+		# en segundos de juego, se lleva a esa escala.
+		var scale := float(Engine.physics_ticks_per_second) / 60.0
+		var at := _now + (float(_events[event]) + float(entry["offset"]) - _clock) * scale
+		print("Probe switch: %s at %s+%.1f -> %.2fs" % [String(entry["env"]), event,
+				float(entry["offset"]), at])
+		match String(entry["env"]):
+			PAUSE_AT_ENV:
+				_pause_at = at
+			EXTRACT_AT_ENV:
+				_extract_at = at
+			WIPE_AT_ENV:
+				_wipe_at = at
+			QUIT_AT_ENV:
+				_quit_at = at
+			DOWN_AT_ENV:
+				_down_at = at
+			PORTAL_TAKE_AT_ENV:
+				_portal_take_at = at
+			ADVANCE_AT_ENV:
+				_advance_times.append(at)
+				_advance_times.sort()
 
 
 func _cinematic() -> Node:
@@ -206,7 +312,19 @@ func _test_music_slider() -> void:
 
 
 ## BONK_EXTRACT_AT y BONK_WIPE_AT: las dos salidas que terminan la partida.
+## BONK_QUIT_AT: la que cierra el juego sin terminarla.
 func _tick_exits(boss_state: StringName) -> void:
+	if _down_at >= 0.0 and _now >= _down_at:
+		_down_at = -1.0
+		_down_followers(boss_state)
+	if _portal_take_at >= 0.0 and _now >= _portal_take_at:
+		_portal_take_at = -1.0
+		_take_portal()
+	if _quit_at >= 0.0 and _now >= _quit_at:
+		_quit_at = -1.0
+		print("Probe exit: quit at %.1fs state=%s" % [_now, boss_state])
+		_tree.quit()
+		return
 	if _exit_done:
 		return
 	if _extract_at >= 0.0 and _now >= _extract_at:
@@ -219,9 +337,46 @@ func _tick_exits(boss_state: StringName) -> void:
 		for group: StringName in [&"player", &"downed_players"]:
 			for node: Node in _tree.get_nodes_in_group(group):
 				var health := Health.find_in(node)
-				if health != null and not health.is_dead:
-					health.invulnerable = false
+				if health == null:
+					continue
+				health.invulnerable = false
+				# Un golpe solo quita hasta max_hit_fraction de la vida: se repite
+				# hasta derribarlo.
+				for _hit: int in WIPE_HITS:
+					if health.is_dead:
+						break
 					health.take_damage(health.max_hp * 10.0 + 1000.0)
+
+
+## BONK_DOWN_AT: golpes letales a cada raider en pie que no es el slot 0.
+func _down_followers(boss_state: StringName) -> void:
+	var downed := 0
+	for node: Node in _tree.get_nodes_in_group(&"player"):
+		if int(node.get("player_index")) == 0:
+			continue
+		var health := Health.find_in(node)
+		if health == null:
+			continue
+		health.invulnerable = false
+		for _hit: int in WIPE_HITS:
+			if health.is_dead:
+				break
+			health.take_damage(health.max_hp * 10.0 + 1000.0)
+		downed += 1
+	print("Probe down: %d raider(s) at %.1fs state=%s" % [downed, _now, boss_state])
+
+
+## BONK_PORTAL_TAKE_AT: el slot 0 toma el portal abierto de la arena del jefe.
+func _take_portal() -> void:
+	var portal := _tree.get_first_node_in_group(BossArenaPortal.GROUP) as BossArenaPortal
+	var lead: Node = null
+	for node: Node in _tree.get_nodes_in_group(&"player"):
+		if int(node.get("player_index")) == 0:
+			lead = node
+	print("Probe portal take: portal=%s lead=%s downed=%d at %.1fs" % [portal != null,
+			lead != null, _tree.get_node_count_in_group(&"downed_players"), _now])
+	if portal != null and lead != null:
+		portal.call(&"_interact", lead)
 
 
 ## BONK_WEATHER_AT: fuerza el clima en cada segundo pedido.

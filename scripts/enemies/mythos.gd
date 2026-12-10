@@ -24,11 +24,14 @@ extends MythosBody
 ## Nada en la primera fase avisa que tiene otra: al agotarla parece morir
 ## (su barra se va, la música se apaga, nadie le apunta) y recién después
 ## renace.
-## Contratos por nombre: bar_visible_changed / bar_title / bar_color
-## (BossBar), fight_state (arena_probe), finish_calm y finish_rebirth (la
-## cinemática o el nodo Arrival, al terminar cada acto) y las líneas
-## "<título> scaling:", "life over:", "fight started:", "fight over:" y
-## "move:" que leen los soaks.
+## Lo que el equipo puede HACERLE: juntar las plumas solares que suelta
+## (nodo Feathers) para el golpe solar, y romperle el Rito del sol (ataque
+## Rite) para dejarlo aturdido; las dos cosas las cobra el nodo Stagger.
+## Contratos por nombre: bar_visible_changed / bar_title / bar_color /
+## charge_source (BossBar), fight_state (arena_probe), finish_calm y
+## finish_rebirth (la cinemática o el nodo Arrival, al terminar cada acto) y
+## las líneas "<título> scaling:", "life over:", "fight started:",
+## "fight over:" y "move:" que leen los soaks.
 
 ## Su barra de vida tiene que irse (parece muerto) o volver (renació).
 signal bar_visible_changed(shown: bool)
@@ -42,11 +45,14 @@ const GAZE_HEIGHT: float = 1.2
 
 @export_group("Ritmo de ataques")
 ## Segundos de pausa entre un ataque y el siguiente, con agresividad 0.
-@export var attack_pause: float = 1.2
+@export var attack_pause: float = 0.65
 ## Multiplicador de esa pausa con agresividad 1.
 @export var attack_pause_at_full_aggression: float = 0.35
 ## Multiplicador de la pausa mientras está posado en tierra (de cerca ataca más seguido).
 @export var ground_pause_factor: float = 0.5
+
+## El golpe solar y el aturdimiento: lo que le hacen las plumas y el Rito del sol.
+@onready var stagger: MythosStagger = $Stagger
 
 var _phase: Phase = Phase.ARRIVAL
 var _guard: GuardedHealth = null
@@ -76,6 +82,7 @@ var _power_damage_applied: float = 1.0
 @onready var _burnout: BossBurnout = $Burnout
 @onready var _moveset: MythosMoveset = $Moves
 @onready var _voice: MythosVoice = $Voice
+@onready var _feathers: MythosSunFeathers = $Feathers
 
 
 func _ready() -> void:
@@ -133,6 +140,24 @@ func bar_color() -> Color:
 ## Su nombre en la forma renacida (el cartel del renacer).
 func reborn_title() -> String:
 	return _reborn.ascended_title
+
+
+## Quién lleva la cuenta de plumas solares: BossBar le lee charge_changed,
+## charge_have y charge_need.
+func charge_source() -> Node:
+	return _feathers
+
+
+## Le corta el ataque en curso, barre sus proyectiles y lo deja `pause`
+## segundos sin empezar otro.
+func interrupt(pause: float) -> void:
+	if _move != null:
+		_move.start_cooldown()
+	_cancel_move()
+	bullets().clear()
+	if is_fighting():
+		_phase = Phase.FLIGHT
+		_pause_left = maxf(_pause_left, pause)
 
 
 ## Termina el renacer que llevaba la cinemática: `elapsed` son los segundos
@@ -200,17 +225,33 @@ func _behavior_tick(delta: float) -> void:
 	if not is_fighting():
 		# El desgaste acaba de agotar esta vida.
 		return
+	_feathers.tick(delta)
+	if not is_fighting() or stagger.tick(delta):
+		# El golpe solar agotó esta vida, o está aturdido en el suelo.
+		return
 	_flight.tick(delta, _phase == Phase.MOVE)
 	if _voice.tick(delta):
 		rig.gesture(&"screech")
 	_moveset.tick(delta, _life)
 	if _phase == Phase.FLIGHT:
 		_pause_left = maxf(_pause_left - delta, 0.0)
-	elif _move == null or _move.tick(delta):
+	elif _move == null:
 		_end_move()
+	else:
+		# Un ataque puede cortarse a sí mismo (el Rito roto): ahí no termina dos veces.
+		var running := _move
+		if running.tick(delta) and _move == running:
+			_end_move()
+
+
+func _facing_direction(steer: Vector3, seek: Vector3) -> Vector3:
+	# Aturdido no sigue a nadie con el cuerpo: queda mirando adonde cayó.
+	return Vector3.ZERO if stagger.is_stunned() else super(steer, seek)
 
 
 func _flight_share() -> float:
+	if stagger.is_stunned():
+		return 0.0
 	if _phase == Phase.FLIGHT:
 		return 1.0
 	# En medio de un ataque sigue volando lo que ese ataque le deje.
@@ -218,7 +259,7 @@ func _flight_share() -> float:
 
 
 func _combat_tick(player: Node3D, distance: float) -> void:
-	if not is_fighting():
+	if not is_fighting() or stagger.is_stunned():
 		return
 	# No le saca los ojos de encima al raider que tiene de blanco.
 	rig.gaze_at(player.global_position + Vector3.UP * GAZE_HEIGHT)
@@ -275,16 +316,13 @@ func _on_life_spent() -> void:
 	print("%s life over: life=%d took=%.1fs" % [boss_title, _life, _life_clock])
 	_cancel_move()
 	_clear_hazards()
+	stagger.cancel()
+	_feathers.clear()
 	_flight.take_off()
 	_health.invulnerable = true
 	_phase = Phase.ASHES
 	_ashes_left = _reborn.rebirth_seconds
-	# Cae girando sobre sí mismo.
-	rig.gaze_ahead()
-	rig.gesture(&"spin")
-	rig.set_pose(MythosRig.Pose.ASHES)
-	rig.burst()
-	# Parece su muerte: grita, estalla, su barra se va y la música se apaga.
+	# Parece su muerte: cae, grita, estalla, su barra se va y la música se apaga.
 	_ashes_staged = false
 	_fakeout_left = _reborn.fall(self)
 	_voice.died()
@@ -311,19 +349,9 @@ func _rebirth() -> void:
 	_life_clock = 0.0
 	_life_damage = 0.0
 	_apply_plan(plan)
-	rig.ascend(_is_ascended())
 	_flight.reborn = _is_ascended()
-	rig.set_nova(-1.0)
-	rig.set_pose(MythosRig.Pose.FLY)
-	if _is_ascended():
-		telegraph_color = _reborn.ascended_telegraph_color
-		impact_color = _reborn.ascended_impact_color
-	if _ashes_staged:
-		_ashes_staged = false
-	else:
-		# Sin cinemática, el estallido del renacer pasa en plena pelea.
-		rig.gesture(&"roar")
-		_reborn.burst(self)
+	_reborn.rise(self, _is_ascended(), _ashes_staged)
+	_ashes_staged = false
 	_health.invulnerable = false
 	_phase = Phase.FLIGHT
 	_pause_left = _reborn.post_rebirth_pause
@@ -337,6 +365,8 @@ func _on_final_death() -> void:
 	print("%s life over: life=%d took=%.1fs" % [boss_title, _life, _life_clock])
 	print("%s fight over: took=%.1fs lives=%d" % [boss_title, _fight_clock, _lives_total])
 	_cancel_move()
+	stagger.cancel()
+	_feathers.clear()
 	_phase = Phase.DEAD
 	rig.gaze_ahead()
 	_clear_hazards()
@@ -354,9 +384,11 @@ func _is_ascended() -> bool:
 ## Suma el daño de la party a la vida actual (el del desgaste no cuenta) y
 ## se sacude si el golpe le dolió.
 func _on_damaged(amount: float, _current: float) -> void:
-	if _burnout.draining:
+	# El desgaste y los premios de las mecánicas no son daño del equipo.
+	if _burnout.draining or stagger.is_bonus_damage():
 		return
 	_life_damage += amount
+	stagger.echo(amount)
 	if _voice.hurt(amount, _health.max_hp):
 		rig.gesture(&"flinch")
 
@@ -374,6 +406,7 @@ func _end_move() -> void:
 	var done := _move
 	if done != null:
 		done.start_cooldown()
+		_feathers.attack_ended(done)
 	_move = null
 	_face_along = Vector3.ZERO
 	rig.lift = 0.0

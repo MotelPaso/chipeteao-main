@@ -4,15 +4,19 @@ extends Node
 ## (MAX_SLOTS armas y tomos, BAG_ITEMS objetos, power-ups, dificultad, etapa
 ## con vuelta, puntos altos y una tarjeta de botín) y revisa:
 ##   - que nada salga de la pantalla;
-##   - en solitario, con la barra del jefe a la vista, que ningún elemento
-##     toque a otro: información de partida, bajas, barra del jefe, muelle de
-##     equipo, power-ups, tarjeta de botín, nivel, vida, puntos, XP y
-##     minimapa; y que la bolsa respete su tope ("+N");
-##   - en co-op, con la barra del jefe, un cartel, una tarjeta de aviso y un
-##     jugador caído a la vista: que el bloque, la tarjeta de botín, el aviso
-##     de caído y el minimapa de cada jugador queden dentro de SU vista y del
-##     margen seguro de TV, que la franja de la partida no toque a ninguno y
-##     que lo de la franja quepa en ella sin pisarse.
+##   - en solitario, con la barra del jefe a la vista (con rombos de fase y
+##     plumas de carga, de un jefe de mentira que lleva las dos cuentas), que
+##     ningún elemento toque a otro: información de partida, bajas, barra del
+##     jefe, sus rombos, sus plumas, muelle de equipo, power-ups, tarjeta de
+##     botín, nivel, vida, puntos, XP y minimapa; y que la bolsa respete su
+##     tope ("+N");
+##   - en co-op, con la barra del jefe y sus plumas, un cartel y un jugador
+##     caído a la vista: que el bloque, la tarjeta de botín, el aviso de caído
+##     y el minimapa de cada jugador queden dentro de SU vista y del margen
+##     seguro de TV, que la franja de la partida no toque a ninguno y que lo de
+##     la franja quepa en ella sin pisarse. Después, sin plumas, lo mismo en la
+##     franja con la tarjeta de aviso: en una partida no salen juntas (el
+##     presagio llega antes que el jefe y el portal cuando ya murió).
 ## También mide el costo por frame del HUD lleno.
 ##
 ## No es parte de tools/verificar.sh. Se corre a mano:
@@ -48,15 +52,22 @@ const PERF_FRAMES: int = 120
 const SLACK: float = 0.75
 const SHOT_DIR_ENV := "BONK_SHOT_DIR"
 ## Elementos del HUD de solitario que no deben tocarse entre sí, por nombre de nodo.
-const PARTS: Array[String] = ["RunInfo", "KillsLabel", "BossBar", "LoadoutDock",
-	"PowerUpRow", "LootToast", "LevelLabel", "HpBar", "PointsLabel", "XpBar"]
+const PARTS: Array[String] = ["RunInfo", "KillsLabel", "BossBar", "BossChargePips",
+	"LoadoutDock", "PowerUpRow", "LootToast", "LevelLabel", "HpBar", "PointsLabel", "XpBar"]
 ## Lo que va en una sola línea dentro de la franja de co-op y no debe pisarse.
-const STRIP_ROW: Array[String] = ["LevelLabel", "RunInfo", "BossBar", "StreakSlot",
-	"KillsLabel"]
+const STRIP_ROW: Array[String] = ["LevelLabel", "RunInfo", "BossBar", "BossChargePips",
+	"StreakSlot", "KillsLabel"]
 ## Lo que va al centro de la franja (se muestra de a uno).
 const STRIP_CENTER: Array[String] = ["AnnounceLabel", "Notice"]
 ## Nombre del jefe del caso extremo: largo, para que se note si no cabe.
 const BOSS_NAME := "Mythos renacido"
+## Fases del jefe de mentira (rombos) y cuántas le quedan.
+const BOSS_LIVES: int = 3
+const BOSS_LIVES_LEFT: int = 2
+## Plumas de carga del jefe de mentira: las de Mythos (5 y 2 más por cada
+## raider además del primero), la mitad juntadas.
+const BOSS_CHARGE_BASE: int = 5
+const BOSS_CHARGE_PER_PLAYER: int = 2
 
 
 ## Jugador de mentira: lo justo para que el HUD lo una (ranura, billetera y un
@@ -67,9 +78,40 @@ class FakeRaider extends Node3D:
 	var points: int = 0
 
 
+## Jefe de mentira con las dos cuentas que dibuja BossBar: fases (rombos) y
+## carga (plumas, en su hijo FakeCharge). Un Health hijo para que BossBar lo siga.
+class FakeBoss extends Node3D:
+	signal lives_changed(left: int, total: int)
+	var lives: int = 0
+	var lives_now: int = 0
+	var charge: FakeCharge = null
+
+	func lives_left() -> int:
+		return lives_now
+
+	func lives_total() -> int:
+		return lives
+
+	func charge_source() -> Node:
+		return charge
+
+
+class FakeCharge extends Node:
+	signal charge_changed(have: int, need: int)
+	var have: int = 0
+	var need: int = 0
+
+	func charge_have() -> int:
+		return have
+
+	func charge_need() -> int:
+		return need
+
+
 var _failed: bool = false
 var _hud: CanvasLayer = null
 var _raiders: Array[FakeRaider] = []
+var _boss: FakeBoss = null
 
 
 func _ready() -> void:
@@ -113,6 +155,8 @@ func _probe_case(window: Vector2i, players: int) -> void:
 		_check_views(where, screen, players)
 	var frame_ms := await _measure()
 	await _shoot("hud_%dx%d_p%d" % [window.x, window.y, players])
+	if players > 1:
+		await _check_notice(where)
 	if not _failed:
 		var block := _rect("LoadoutDock") if players == 1 \
 				else _coop().panel_for(0).get_node("%Block").get_global_rect() as Rect2
@@ -121,6 +165,9 @@ func _probe_case(window: Vector2i, players: int) -> void:
 				int(block.size.x), int(block.size.y), frame_ms])
 	_hud.queue_free()
 	_hud = null
+	if _boss != null:
+		_boss.queue_free()
+		_boss = null
 	for raider: FakeRaider in _raiders:
 		raider.queue_free()
 	_raiders.clear()
@@ -162,8 +209,9 @@ func _fill_solo() -> void:
 	_show_boss()
 
 
-## Co-op: el equipo extremo en cada bloque, la barra del jefe, un cartel largo,
-## una tarjeta de aviso y el jugador 2 caído.
+## Co-op: el equipo extremo en cada bloque, la barra del jefe con sus plumas,
+## un cartel largo y el jugador 2 caído. La tarjeta de aviso va aparte
+## (_check_notice).
 func _fill_panels() -> void:
 	for raider: FakeRaider in _raiders:
 		var panel := _coop().panel_for(raider.player_index)
@@ -174,15 +222,22 @@ func _fill_panels() -> void:
 		items.text = String(panel.items_format) % BAG_ITEMS
 		items.visible = true
 	_show_boss()
-	get_tree().call_group("hud", "show_seam_notice", "Portal de regreso", "se cierra en 20 s")
 	get_tree().call_group("hud", "announce", "Una presencia monstruosa se acerca...")
 	var downed := Health.find_in(_raiders[1])
 	downed.take_damage(downed.max_hp * 10.0)
 
 
 func _show_boss() -> void:
-	(_node("BossBar") as BossBar).visible = true
-	(_node("BossNameLabel") as Label).text = BOSS_NAME
+	_boss = FakeBoss.new()
+	_boss.lives = BOSS_LIVES
+	_boss.lives_now = BOSS_LIVES_LEFT
+	_boss.add_child(Health.new())
+	_boss.charge = FakeCharge.new()
+	_boss.charge.need = BOSS_CHARGE_BASE + BOSS_CHARGE_PER_PLAYER * (_raiders.size() - 1)
+	_boss.charge.have = floori(_boss.charge.need * 0.5)
+	_boss.add_child(_boss.charge)
+	add_child(_boss)
+	(_node("BossBar") as BossBar).track(_boss, BOSS_NAME)
 
 
 func _build_entries(strip: LoadoutStrip) -> Array[Dictionary]:
@@ -244,6 +299,7 @@ func _check(where: String, screen: Rect2) -> void:
 	var rects: Dictionary[String, Rect2] = {}
 	for node_name: String in PARTS:
 		rects[node_name] = _rect(node_name)
+	rects["BossPhaseRow"] = _phase_row_rect()
 	var minimaps := _node("ViewWidgets").find_children("*", "Minimap", false, false)
 	for i in minimaps.size():
 		rects["Minimap%d" % i] = (minimaps[i] as Control).get_global_rect()
@@ -309,10 +365,24 @@ func _check_views(where: String, screen: Rect2, players: int) -> void:
 		_fail(where, "DifficultyChip hidden with difficulty set")
 
 
+## Co-op, segundo estado de la franja: el jefe sin plumas y la tarjeta de
+## aviso a la vista (lo que dura el portal de regreso o un presagio).
+func _check_notice(where: String) -> void:
+	_boss.charge.need = 0
+	_boss.charge.charge_changed.emit(0, 0)
+	get_tree().call_group("hud", "show_seam_notice", "Portal de regreso", "se cierra en 20 s")
+	await _frames(SETTLE_FRAMES)
+	var row: Array[String] = STRIP_ROW.duplicate()
+	row.erase("BossChargePips")
+	_check_strip(where + " notice", _rect("SeamStrip"), row)
+	if not (_node("Notice") as Control).visible:
+		_fail(where, "Notice hidden after show_seam_notice")
+
+
 ## Lo de la franja cabe en su alto y no se pisa; el centro va entre ambos lados.
-func _check_strip(where: String, strip: Rect2) -> void:
+func _check_strip(where: String, strip: Rect2, row_names: Array[String] = STRIP_ROW) -> void:
 	var row: Array[Rect2] = []
-	for node_name: String in STRIP_ROW:
+	for node_name: String in row_names:
 		var rect := _rect(node_name)
 		if not rect.has_area():
 			_fail(where, "%s is not in the strip" % node_name)
@@ -331,6 +401,16 @@ func _check_strip(where: String, strip: Rect2) -> void:
 		var rect := _rect(node_name)
 		if rect.has_area() and not center.grow(SLACK).encloses(rect):
 			_fail(where, "%s %s leaves the strip center %s" % [node_name, rect, center])
+
+
+## La fila de rombos de fase bajo la barra del jefe (no es un Control: la
+## dibuja BossBar), a lo ancho de la barra.
+func _phase_row_rect() -> Rect2:
+	var bar := _rect("BossBar")
+	var depth := (_node("BossBar").get_node("PhasePips") as BossPhasePips).depth_below()
+	if not bar.has_area() or depth <= 0.0:
+		return Rect2()
+	return Rect2(bar.position.x, bar.end.y, bar.size.x, depth)
 
 
 func _touch(a: Rect2, b: Rect2) -> bool:

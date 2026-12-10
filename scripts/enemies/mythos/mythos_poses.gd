@@ -35,6 +35,21 @@ const PROWL_FOLD: float = 26.0
 ## Grados que lleva el pico abierto mientras acecha.
 const PROWL_JAW: float = 9.0
 
+# --- Edita aquí: cómo se ve aturdido, con la guardia rota -------------------------
+## Parte de su altura de posado a la que queda caído (0-1).
+const STUN_CROUCH: float = 0.6
+## Inclinación del cuerpo en grados (negativo = el pecho contra el suelo).
+const STUN_PITCH: float = -8.0
+## Grados que le cuelgan las alas, abiertas sobre el suelo, y las manos.
+const STUN_WING: float = -26.0
+const STUN_HAND: float = -36.0
+## Grados que le cuelga la cabeza y que lleva el pico abierto, jadeando.
+const STUN_NECK: float = -34.0
+const STUN_JAW: float = 20.0
+## Su aleteo, un temblor: parte del aleteo de posado y cuántas veces más lento.
+const STUN_FLAP: float = 0.6
+const STUN_PERIOD: float = 3.2
+
 
 ## Rellena `want` con lo que pide `pose`. `fly_height` es la altura de vuelo
 ## de ahora, `size` el tamaño del modelo y `nova_charge` la carga del
@@ -48,7 +63,7 @@ static func fill(want: MythosPoseTarget, rig: MythosRig, pose: MythosRig.Pose,
 				MythosRig.Pose.HUNT:
 			_in_air(want, rig, pose, nova_charge)
 		MythosRig.Pose.DIVE, MythosRig.Pose.PERCH, MythosRig.Pose.REAR, MythosRig.Pose.SLASH, \
-				MythosRig.Pose.PROWL:
+				MythosRig.Pose.PROWL, MythosRig.Pose.STUN:
 			_on_ground(want, rig, pose, size)
 		MythosRig.Pose.ASHES:
 			want.height = rig.ashes_height
@@ -163,6 +178,8 @@ static func _on_ground(want: MythosPoseTarget, rig: MythosRig, pose: MythosRig.P
 			want.legs = -PROWL_PITCH
 			want.period = rig.flap_period * 1.6
 			want.jaw = PROWL_JAW
+		MythosRig.Pose.STUN:
+			_stunned(want, rig)
 		MythosRig.Pose.REAR:
 			# Erguido y con las alas en alto: el aviso de un golpe en tierra.
 			want.height += rig.rear_rise
@@ -182,3 +199,20 @@ static func _on_ground(want: MythosPoseTarget, rig: MythosRig, pose: MythosRig.P
 			want.flap = 0.0
 			want.hand_flap = 0.0
 			want.legs = rig.dive_legs_degrees
+
+
+## Aturdido: caído sobre el pecho, las alas abiertas en el suelo y la cabeza
+## colgando, con un temblor lento. `want` ya trae la altura de posado.
+static func _stunned(want: MythosPoseTarget, rig: MythosRig) -> void:
+	want.height *= STUN_CROUCH
+	want.pitch = STUN_PITCH
+	want.wing = STUN_WING
+	want.hand = STUN_HAND
+	want.sweep = rig.swept_degrees * 0.2
+	want.fold = rig.folded_degrees * 0.15
+	want.flap = rig.perch_flap_degrees * STUN_FLAP
+	want.hand_flap = rig.perch_flap_degrees * STUN_FLAP
+	want.legs = -STUN_PITCH
+	want.period = rig.flap_period * STUN_PERIOD
+	want.neck = STUN_NECK
+	want.jaw = STUN_JAW

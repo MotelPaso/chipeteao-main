@@ -17,11 +17,19 @@ extends Node3D
 ## golpe solo saca de la vista a la horda congelada (MythosHordeVeil), que
 ## vuelve al terminar la calma.
 ## Los tiempos son fracciones de la calma (0-1) y van en el orden de arriba.
+## Si la arena tiene una PERCHA (el ídolo del templo), el anillo gira
+## alrededor del centro de la arena, golpea la percha, se queda arriba hasta el
+## grito y al final PLANEA hasta donde pelea (MythosEntrancePerch). Los efectos
+## del golpe los arma MythosEntranceFx.
 
 ## Pide un temblor de cámara: `strength` en metros de pantalla, durante `seconds`.
 signal shake_requested(strength: float, seconds: float)
 ## Pide un destello a pantalla completa de opacidad `alpha` (0-1).
 signal flash_requested(alpha: float)
+
+## Los braseros de la arena (grupo TempleBrazier.GROUP) se encienden cuando
+## la onda del golpe los alcanza. Una arena sin braseros no tiene ninguno.
+const BRAZIER_GROUP: StringName = TempleBrazier.GROUP
 
 
 ## Un momento de la entrada: en qué fracción de la calma pasa y qué hace.
@@ -155,8 +163,17 @@ class Beat:
 ## Temblor de cámara del grito, en metros de pantalla.
 @export var roar_shake: float = 0.3
 
+@export_group("Percha")
+## Fracción de la calma (0-1) en que deja la percha y planea hasta donde pelea (solo con percha).
+@export_range(0.0, 1.0) var glide_fraction: float = 0.915
+## Metros que sube el arco del planeo sobre la recta de la percha a la pelea.
+@export var glide_arc: float = 7.0
+## Curva de la bajada del cometa con percha: más baja que la de siempre, para que pase alto sobre la jungla y caiga en picada al anillo.
+@export var perch_comet_drop_curve: float = 0.5
+
 var _boss: Mythos = null
 var _path: MythosEntrancePath = MythosEntrancePath.new()
+## Donde golpea: donde pelea, o la percha de la arena.
 var _center: Vector3 = Vector3.ZERO
 var _seconds: float = 8.0
 var _live: bool = false
@@ -166,6 +183,7 @@ var _bird: Vector3 = Vector3.ZERO
 var _beats: Array[Beat] = []
 var _next_beat: int = 0
 var _veil: MythosHordeVeil = MythosHordeVeil.new()
+var _perch: MythosEntrancePerch = MythosEntrancePerch.new()
 
 @onready var _ring: MythosFireRing = $Ring
 @onready var _trail: CPUParticles3D = $CometTrail
@@ -180,18 +198,22 @@ func ring_radius_for(party_distance: float) -> float:
 	return maxf(ring_radius, party_distance + ring_party_margin)
 
 
-## Empieza la entrada: Mythos aterriza en `center`, la cámara lo filma desde
-## el lado `toward`, el anillo tiene `radius` metros y la calma dura
-## `calm_seconds`.
+## Empieza la entrada: el anillo gira alrededor de `center`, la cámara lo
+## filma desde el lado `toward`, el anillo tiene `radius` metros y la calma
+## dura `calm_seconds`. Golpea en `perch` (Vector3.INF: donde pelea, en
+## `center`) y desde una percha planea hasta su cuerpo.
 func begin(boss: Mythos, center: Vector3, toward: Vector3, radius: float,
-		calm_seconds: float) -> void:
+		calm_seconds: float, perch: Vector3 = Vector3.INF) -> void:
 	_boss = boss
-	_center = center
 	_seconds = maxf(calm_seconds, 0.01)
 	_live = true
 	_grounded = false
 	var rig := boss.rig
-	_path.setup(self, center, toward, radius, _seconds, rig.perch_height * rig.body_scale)
+	_perch.setup(rig, perch if perch.is_finite() else boss.global_position, boss.global_position,
+			glide_fraction, glide_arc)
+	_center = _perch.landing() if perch.is_finite() else center
+	_path.setup(self, center, toward, radius, _seconds, rig.perch_height * rig.body_scale,
+			_center)
 	_ring.lay(center, radius, toward)
 	_plan_beats()
 	rig.set_pose(MythosRig.Pose.DIVE)
@@ -210,7 +232,8 @@ func advance(progress: float) -> void:
 		_beats[_next_beat - 1].run.call()
 	if _grounded:
 		var since := (progress - impact_fraction) * _seconds
-		_bird = _center + Vector3.UP * _boss.rig.body_height()
+		_bird = _perch.advance(progress, _boss.rig.body_height()) if _perch.is_active() \
+				else _center + Vector3.UP * _boss.rig.body_height()
 		_ring.fade_out(since)
 		# La onda del golpe se lleva de la vista a la horda que alcanza.
 		_veil.sweep(get_tree(), _center, wave_start_radius + wave_speed * since, _boss)
@@ -237,6 +260,7 @@ func stop() -> void:
 	_trail.emitting = false
 	_ring.clear()
 	_veil.lift()
+	_perch.stop()
 	for child: Node in get_children():
 		if child.is_inside_tree() and child.has_method(&"dissipate"):
 			child.call(&"dissipate")
@@ -312,6 +336,7 @@ func _on_impact() -> void:
 	_trail.emitting = false
 	var rig := _boss.rig
 	rig.stop_flying()
+	_perch.land()
 	rig.set_trail(false)
 	rig.burst()
 	rig.pop_nova(impact_flash_radius, impact_flash_seconds)
@@ -320,7 +345,9 @@ func _on_impact() -> void:
 	_debris.emitting = true
 	if waves > 0:
 		_send_wave()
-	_raise_pillar()
+	MythosEntranceFx.raise_pillar(self, _center,
+			(reveal_fraction - impact_fraction) * _seconds - pillar_form_seconds)
+	MythosEntranceFx.light_braziers(get_tree(), _center, wave_start_radius, wave_speed)
 	Sfx.play(impact_sfx)
 	shake_requested.emit(impact_shake, impact_shake_seconds)
 	flash_requested.emit(impact_flash_alpha)
@@ -359,33 +386,11 @@ func _forward(at: MythosEntrancePath.Sample) -> Vector3:
 	return Vector3(-sin(at.yaw) * cos(pitch), sin(pitch), -cos(at.yaw) * cos(pitch))
 
 
+## Enciende ya los braseros de la arena (la cinemática se saltó antes del golpe).
+func light_braziers_now() -> void:
+	MythosEntranceFx.light_braziers_now(get_tree())
+
+
 ## Una onda de fuego que no daña, desde el punto del golpe.
 func _send_wave() -> void:
-	var node := _spawn(wave_scene)
-	var wave := node as FireWave
-	if wave != null:
-		wave.open(_center, wave_start_radius, wave_radius, wave_speed, 0.0, 0.0, 0.0, null)
-	elif node != null:
-		node.queue_free()
-
-
-## La columna de fuego: dura hasta que abre las alas; no quema ni se mueve.
-func _raise_pillar() -> void:
-	var node := _spawn(pillar_scene)
-	var pillar := node as FireTornado
-	if pillar != null:
-		var life := (reveal_fraction - impact_fraction) * _seconds - pillar_form_seconds
-		pillar.start(_center, pillar_radius, pillar_form_seconds, maxf(life, 0.1), 0.0, 0.0,
-				false)
-	elif node != null:
-		node.queue_free()
-
-
-## Una instancia propia de `scene`, colgada de este nodo. No sale del pool:
-## lo del pool cuelga de la arena, que está congelada durante la calma.
-func _spawn(scene: PackedScene) -> Node:
-	if scene == null:
-		return null
-	var node := scene.instantiate()
-	add_child(node)
-	return node
+	MythosEntranceFx.send_wave(self, _center)

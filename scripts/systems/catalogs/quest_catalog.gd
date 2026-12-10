@@ -149,9 +149,9 @@ const QUEST_LIBRARY: Array[Dictionary] = [
 	},
 	# Por personaje.
 	{
-		"id": "rook_win", "display_name": "La prueba de Rook",
-		"description": "Gana una incursión con Rook.",
-		"stat": "wins_as_rook", "target": 1, "reward": 40,
+		"id": "rook_win", "display_name": "La prueba del Backyardigan",
+		"description": "Gana una incursión con el Backyardigan.",
+		"stat": "wins_as_backyardigan", "target": 1, "reward": 40,
 	},
 	# Por mapa.
 	{

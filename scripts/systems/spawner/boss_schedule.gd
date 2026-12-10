@@ -22,10 +22,14 @@ extends RefCounted
 ## deja la arena: dos llegadas a la vez pisarían sus cinemáticas. Si pelea
 ## solo (mini_boss_fights_alone), mientras vive tampoco sale ningún enemigo
 ## normal, igual que con el jefe de etapa.
-## Un minijefe con ARENA PROPIA (una fila en BossArenaCatalog) no aparece en
-## el mapa: omen_seconds antes de su hora empieza su presagio y a su hora el
-## equipo viaja a su arena (BossArenaHost). El hueco se gasta solo si el viaje
-## arrancó, y desde el presagio hasta la vuelta los demás jefes esperan.
+## Un jefe con ARENA PROPIA (una fila en BossArenaCatalog), en el hueco del
+## minijefe o en el del jefe de etapa, no aparece en el mapa: omen_seconds
+## antes de su hora empieza su presagio y a su hora el equipo viaja a su
+## arena (BossArenaHost). El hueco se gasta solo si el viaje arrancó, y desde
+## el presagio hasta el fin del viaje los demás jefes esperan. El presagio o
+## el viaje de uno detiene el del otro. Un viaje del jefe de etapa que se
+## rinde antes de que nazca el jefe lo deja llegar al mapa una vez, por el
+## camino de un jefe sin fila.
 
 ## Interruptor del harness: BONK_STAGE_BOSS_AT=<segundos> trae al jefe de
 ## etapa en ese segundo de la etapa y no en elder_spawn_minute. Solo
@@ -68,13 +72,6 @@ var _mini_boss: BossBase = null
 var _mini_boss_at: float = -1.0
 ## True mientras vive un minijefe que pelea solo (mini_boss_fights_alone).
 var _mini_boss_alone: bool = false
-## Viaje a la arena del minijefe: si su presagio ya empezó, si el equipo está
-## en camino o allá, y su fila de BossArenaCatalog (vacía = llega al mapa),
-## leída una sola vez.
-var _mini_omen_started: bool = false
-var _mini_boss_away: bool = false
-var _mini_encounter: Dictionary = {}
-var _mini_encounter_read: bool = false
 ## Segundos tras la vuelta en que el harness pide otro viaje (-1 = no).
 var _mini_boss_again: float = -1.0
 ## El jefe de etapa que abre la puerta, desde que llega hasta que muere.
@@ -82,10 +79,13 @@ var _mini_boss_again: float = -1.0
 ## como null.
 var _stage_boss: BossBase = null
 var _stage_boss_watched: bool = false
+## Los viajes de los dos huecos a la arena propia de su jefe (BossTrips).
+var _trips: BossTrips = null
 
 
 func _init(spawner: EnemySpawner) -> void:
 	_spawner = spawner
+	_trips = BossTrips.new(spawner)
 	var forced := OS.get_environment(STAGE_BOSS_AT_ENV)
 	if forced.is_valid_float():
 		_stage_boss_at = maxf(forced.to_float(), 0.0)
@@ -138,7 +138,7 @@ func tick() -> void:
 	var spawner := _spawner
 	# Un minijefe que se fue sin morir (algo lo liberó) no deja la arena sin
 	# enemigos para siempre.
-	if _mini_boss_alone and not _mini_boss_away and not _mini_boss_alive():
+	if _mini_boss_alone and not _trips.is_away(BossTrips.Slot.MINI) and not _mini_boss_alive():
 		_on_mini_boss_died()
 	# Lo mismo con el jefe de etapa: si se fue sin morir, su hueco vuelve a
 	# abrirse (los spawns no quedan cortados y la puerta todavía puede abrirse).
@@ -152,12 +152,8 @@ func tick() -> void:
 	if not _boss_spawned and not spawns_held() and not _mini_boss_holds_boss() \
 			and RunState.stage_time >= spawner.boss_spawn_minute * 60.0:
 		_boss_spawned = spawn_boss(1.0) != null
-	if not _elder_spawned and not _mini_boss_holds_stage_boss() \
-			and RunState.stage_time >= _stage_boss_due():
-		var elder := _spawn_stage_boss()
-		_elder_spawned = elder != null
-		if elder != null:
-			_watch_stage_boss(elder)
+	if not _elder_spawned and not _mini_boss_holds_stage_boss():
+		_tick_stage_boss()
 	# Después del jefe de etapa los jefes siguen volviendo, cada uno más fuerte.
 	if _elder_spawned and not _repeats_held() and spawner.boss_repeat_minutes > 0.0 \
 			and RunState.stage_time >= _next_repeat_not_before:
@@ -244,15 +240,18 @@ func _enlist_boss(boss: BossBase, stat_multiplier: float, warn: bool) -> void:
 
 ## El minijefe de la arena: llega una vez por etapa y sin aviso. Como el
 ## jefe del bioma, espera mientras un jefe de etapa pelea solo. Con arena
-## propia no llega al mapa: el equipo viaja a ella (_tick_mini_boss_trip).
+## propia no llega al mapa: el equipo viaja a ella (BossTrips.tick).
 func _tick_mini_boss() -> void:
 	var spawner := _spawner
-	if spawner.mini_boss_scene == null or _mini_boss_spawned or spawns_held():
+	if spawner.mini_boss_scene == null or _mini_boss_spawned or spawns_held() \
+			or _stage_boss_holds_mini_boss():
 		return
-	var encounter := _mini_boss_encounter()
+	var encounter := _trips.encounter(BossTrips.Slot.MINI)
 	var host := BossArenaHost.find(spawner.get_tree()) if not encounter.is_empty() else null
 	if host != null:
-		_tick_mini_boss_trip(encounter, host)
+		if _trips.tick(BossTrips.Slot.MINI, host, self, _mini_boss_due()):
+			_mini_boss_spawned = true
+			_hold_for_mini_boss()
 		return
 	if RunState.stage_time < _mini_boss_due():
 		return
@@ -262,24 +261,6 @@ func _tick_mini_boss() -> void:
 	_mini_boss_spawned = true
 	_hold_for_mini_boss()
 	_watch_mini_boss(boss)
-
-
-## El minijefe con arena propia: su presagio empieza omen_seconds antes de su
-## hora (con menos tiempo por delante, dura lo que quede: nunca se salta) y a
-## su hora empieza el viaje. Si el viaje no puede empezar (toda la party
-## derribada, un fundido en curso), se reintenta en el próximo tick.
-func _tick_mini_boss_trip(encounter: Dictionary, host: BossArenaHost) -> void:
-	var due := _mini_boss_due()
-	if not _mini_omen_started:
-		if RunState.stage_time < due - _mini_boss_lead():
-			return
-		_mini_omen_started = true
-		host.begin_omen(encounter, maxf(due - RunState.stage_time, 0.0))
-	if RunState.stage_time < due or not host.begin_trip(encounter, self):
-		return
-	_mini_boss_spawned = true
-	_mini_boss_away = true
-	_hold_for_mini_boss()
 
 
 ## Desde que al minijefe le toca, si pelea solo, el mapa no saca a nadie más.
@@ -306,21 +287,28 @@ func _watch_mini_boss(boss: BossBase) -> void:
 ## BossArenaHost: el jefe del viaje ya está en su arena. Lleva el mismo
 ## grado, los mismos contadores y la misma línea de log que uno que llega al
 ## mapa (ver _enlist_boss); el spawner de este horario está fuera del árbol.
+## El jefe de etapa queda además atado a la puerta de etapa, como en el mapa.
 func on_trip_boss(boss: BossBase) -> void:
 	_enlist_boss(boss, 1.0, false)
-	_watch_mini_boss(boss)
+	if _trips.slot() == BossTrips.Slot.STAGE:
+		_watch_stage_boss(boss)
+	else:
+		_watch_mini_boss(boss)
 
 
-## BossArenaHost: el viaje terminó y el equipo está otra vez en este mapa.
+## BossArenaHost: el viaje terminó sin cambiar de etapa (el equipo volvió a
+## este mapa, la partida terminó o el viaje se rindió).
 func on_trip_over() -> void:
-	_mini_boss_away = false
+	if _trips.trip_over() == BossTrips.Slot.STAGE:
+		_on_stage_trip_over()
+		return
 	if _mini_boss_again < 0.0:
 		return
 	# Interruptor del harness: el hueco se abre una vez más.
 	_mini_boss_at = RunState.stage_time + _mini_boss_again
 	_mini_boss_again = -1.0
 	_mini_boss_spawned = false
-	_mini_omen_started = false
+	_trips.reset_mini()
 	_mini_boss = null
 	print("BossSchedule: mini boss comes again at %.0fs" % _mini_boss_at)
 
@@ -330,20 +318,6 @@ func _mini_boss_due() -> float:
 	return _mini_boss_at if _mini_boss_at >= 0.0 else _spawner.mini_boss_spawn_minute * 60.0
 
 
-## Segundos de presagio del minijefe: los de su fila en BossArenaCatalog, o
-## 0 si no tiene arena propia. Durante el presagio los demás jefes esperan.
-func _mini_boss_lead() -> float:
-	return maxf(float(_mini_boss_encounter().get("omen_seconds", 0.0)), 0.0)
-
-
-## La fila de BossArenaCatalog del minijefe (vacía = sin arena propia).
-func _mini_boss_encounter() -> Dictionary:
-	if not _mini_encounter_read:
-		_mini_encounter_read = true
-		_mini_encounter = BossArenaCatalog.for_boss(_spawner.mini_boss_scene)
-	return _mini_encounter
-
-
 ## True mientras el jefe del bioma tiene que esperar al minijefe: ya le toca
 ## llegar (o ya corre su presagio) y todavía no llegó, el equipo está en su
 ## arena, sigue vivo, o corre el respiro tras su muerte.
@@ -351,8 +325,8 @@ func _mini_boss_holds_boss() -> bool:
 	if _spawner.mini_boss_scene == null:
 		return false
 	if not _mini_boss_spawned:
-		return RunState.stage_time >= _mini_boss_due() - _mini_boss_lead()
-	return _mini_boss_away or _mini_boss_alive() or _relief_timer > 0.0
+		return RunState.stage_time >= _mini_boss_due() - _trips.lead(BossTrips.Slot.MINI)
+	return _trips.is_away(BossTrips.Slot.MINI) or _mini_boss_alive() or _relief_timer > 0.0
 
 
 ## True mientras el jefe de etapa tiene que esperar al minijefe: ya le toca
@@ -363,8 +337,12 @@ func _mini_boss_holds_stage_boss() -> bool:
 	if _spawner.mini_boss_scene == null:
 		return false
 	if not _mini_boss_spawned:
-		return RunState.stage_time >= _mini_boss_due() - _mini_boss_lead()
-	return _mini_boss_away or _in_arena(_mini_boss)
+		# Si el presagio del jefe de etapa ya empezó, llegó primero: es el
+		# minijefe el que espera (_stage_boss_holds_mini_boss).
+		if _trips.omen_started(BossTrips.Slot.STAGE):
+			return false
+		return RunState.stage_time >= _mini_boss_due() - _trips.lead(BossTrips.Slot.MINI)
+	return _trips.is_away(BossTrips.Slot.MINI) or _in_arena(_mini_boss)
 
 
 ## True mientras `boss` sigue en la arena, vivo o en su caída. Sin tipo a
@@ -397,6 +375,43 @@ func _mini_boss_alive() -> bool:
 ## Segundo de etapa en que llega el jefe de etapa.
 func _stage_boss_due() -> float:
 	return _stage_boss_at if _stage_boss_at >= 0.0 else _spawner.elder_spawn_minute * 60.0
+
+
+## El jefe de etapa, a su hora. Con arena propia viaja (BossTrips.tick); sin
+## ella, o si su viaje se rindió antes de que naciera, llega al mapa.
+func _tick_stage_boss() -> void:
+	var encounter := _trips.encounter(BossTrips.Slot.STAGE)
+	var host := BossArenaHost.find(_spawner.get_tree()) if not encounter.is_empty() else null
+	if host != null:
+		if _trips.tick(BossTrips.Slot.STAGE, host, self, _stage_boss_due()):
+			_elder_spawned = true
+		return
+	if RunState.stage_time < _stage_boss_due():
+		return
+	var elder := _spawn_stage_boss()
+	_elder_spawned = elder != null
+	if elder != null:
+		_watch_stage_boss(elder)
+
+
+## El viaje del jefe de etapa terminó sin cambiar de etapa. Si el jefe nunca
+## nació (el viaje se rindió), su hueco se abre otra vez por el camino de un
+## jefe sin fila: llega al mapa una vez. Con el jefe ya nacido, un viaje solo
+## termina así con la partida.
+func _on_stage_trip_over() -> void:
+	if _stage_boss_watched or RunState.stage_boss_dead:
+		return
+	_trips.give_up_stage()
+	_elder_spawned = false
+
+
+## True mientras el minijefe tiene que esperar al jefe de etapa con arena
+## propia: desde que empieza su presagio hasta que su viaje termina (si su
+## salida lleva a la etapa siguiente, eso es el fin de la etapa). Si el viaje
+## se rindió, hasta que llega al mapa; desde ahí lo detiene spawns_held().
+func _stage_boss_holds_mini_boss() -> bool:
+	return (_trips.omen_started(BossTrips.Slot.STAGE) and not _elder_spawned) \
+			or _trips.is_away(BossTrips.Slot.STAGE)
 
 
 ## El jefe de etapa: el propio de la arena si trae uno (con su título y sin

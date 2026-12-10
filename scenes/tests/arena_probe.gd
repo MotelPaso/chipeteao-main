@@ -298,6 +298,9 @@ var _relief: ReliefProbe = null
 var _mini_probe: MiniBossProbe = null
 ## Lo que se observa de un viaje a la arena de un jefe (boss_arena_probe.gd).
 var _trip: BossArenaProbe = null
+## Lo propio de un viaje sin vuelta: la calma entera, el botín del mapa, la
+## espera del portal y lo que queda tras el cambio de etapa (boss_trip_probe.gd).
+var _one_way: BossTripProbe = null
 ## Medidor del costo por frame: una línea `Perf` cada 10 s de juego y un
 ## `Perf summary` al salir. Siempre activo: solo lee el reloj.
 var _perf: PerfMeter = null
@@ -555,6 +558,7 @@ func _ready() -> void:
 	_relief = ReliefProbe.new(get_tree())
 	_mini_probe = MiniBossProbe.new(self, _camera)
 	_trip = BossArenaProbe.new(self)
+	_one_way = BossTripProbe.new(self, _boss_probe)
 	_perf = PerfMeter.new(get_tree())
 	# Nunca mezclar un soak con el guardado real: SaveData apunta a un archivo
 	# temporal (valores por defecto) antes de arrancar la arena. BONK_SAVE_PATH
@@ -744,6 +748,7 @@ func _on_stage_changed(stage_index: int, map_id: String) -> void:
 	_boss_probe.on_stage_changed()
 	_relief.on_stage_changed(_frames)
 	_mini_probe.on_stage_changed()
+	_one_way.on_stage_changed()
 	print("ArenaProbe: stage %d is %s" % [stage_index + 1, map_id])
 	# El mundo ya está construido y vestido: RunRoot emite stage_changed
 	# después del add_child de la arena y de colocar al equipo.
@@ -1049,6 +1054,8 @@ func _process(_delta: float) -> void:
 	_perf.tick()
 	if _mini_probe != null:
 		_mini_probe.frame()
+	if _one_way != null:
+		_one_way.frame()
 
 
 func _physics_process(delta: float) -> void:
@@ -1083,6 +1090,7 @@ func _physics_process(delta: float) -> void:
 	_boss_probe.tick(delta, _frames)
 	_mini_probe.tick(delta, _frames)
 	_trip.tick(_frames)
+	_one_way.tick(delta, _frames)
 	if _frames % 120 == 0:
 		# Solo se le AGREGAN campos al final, nunca se reordena: verificar.sh lee
 		# level= de la última de estas líneas.

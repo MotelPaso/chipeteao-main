@@ -129,6 +129,11 @@ func interlude_seconds(staged: bool) -> float:
 func fall(boss: Mythos) -> float:
 	_boss = boss
 	_origin = boss.global_position
+	# Cae girando sobre sí mismo.
+	boss.rig.gaze_ahead()
+	boss.rig.gesture(&"spin")
+	boss.rig.set_pose(MythosRig.Pose.ASHES)
+	boss.rig.burst()
 	Juice.boss_died(_origin + Vector3.UP * 1.5, boss.death_burst_color())
 	var count := ash_orbs + ash_orbs_per_extra_player * maxi(Coop.player_count - 1, 0)
 	var start := randf() * TAU
@@ -170,6 +175,21 @@ func burst(boss: Mythos) -> void:
 
 
 ## Corta la puesta en escena (Mythos murió o se fue con la arena).
+## Renace: el rig toma la forma de esta vida (`ascended` = la renacida, con
+## sus colores de aviso) y, si no lo llevó una cinemática (`staged`), el
+## estallido pasa aquí, en plena pelea.
+func rise(boss: Mythos, ascended: bool, staged: bool) -> void:
+	boss.rig.ascend(ascended)
+	boss.rig.set_nova(-1.0)
+	boss.rig.set_pose(MythosRig.Pose.FLY)
+	if ascended:
+		boss.telegraph_color = ascended_telegraph_color
+		boss.impact_color = ascended_impact_color
+	if not staged:
+		boss.rig.gesture(&"roar")
+		burst(boss)
+
+
 func cancel() -> void:
 	_waves_left = 0
 	set_physics_process(false)

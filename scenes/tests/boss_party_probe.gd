@@ -3,11 +3,14 @@ extends RefCounted
 ## Lo que ArenaProbe observa del EQUIPO en un viaje a la arena de un jefe (la
 ## mitad de BossArenaProbe que mira a los raiders): que nadie pierda nada de
 ## lo que llevaba al partir y que cada uno vuelva a donde lo tomaron.
-## Imprime:
-##   Probe mini party:  at=arrived|fight|back … lo que lleva cada raider
-##                      contra lo que llevaba al partir; en "fight", además,
-##                      que cada power-up que corría siga con lo que le quedaba
-##   Probe mini party lost: una línea por cosa perdida
+## Imprime, con `label` "mini" en un viaje que vuelve y "trip" en uno sin
+## vuelta (BossArenaProbe lo elige):
+##   Probe <label> party:  at=abduction|arrived|fight|back … lo que lleva cada
+##                      raider contra lo que llevaba al partir; en "fight",
+##                      además, que cada power-up que corría siga con lo que
+##                      le quedaba. Con "trip" la línea suma, por raider, lo
+##                      que lleva (detail=)
+##   Probe <label> party lost: una línea por cosa perdida
 ##   Probe mini spots:  dónde quedó cada raider al volver
 
 ## Segundos que puede diferir lo que le queda a un power-up al empezar la pelea.
@@ -16,6 +19,9 @@ const POWERUP_TOLERANCE: float = 0.1
 const SPOT_TOLERANCE: float = 1.0
 ## Metros que puede quedar del suelo que pisaba (si no va volando).
 const FLOOR_TOLERANCE: float = 0.15
+
+## "mini" (un viaje que vuelve) o "trip" (sin vuelta): el prefijo de sus líneas.
+var label: String = "mini"
 
 var _tree: SceneTree = null
 ## Lo que llevaba cada raider al partir y dónde estaba, por id de instancia.
@@ -109,10 +115,32 @@ func print_party(at: String) -> void:
 						("%.2fs" % float(after[id])) if after.has(id) else "gone"])
 	if RunState.level < _level_before:
 		lost.append("level %d -> %d" % [_level_before, RunState.level])
-	print("Probe mini party: at=%s raiders=%d lost=%d powerups=%s" % [
-			at, _party().size(), lost.size(), powerups])
-	for line: String in lost:
-		print("Probe mini party lost: %s" % line)
+	var line := "Probe %s party: at=%s raiders=%d lost=%d powerups=%s" % [
+			label, at, _party().size(), lost.size(), powerups]
+	if label != "mini":
+		line += " detail=%s" % _detail()
+	print(line)
+	for entry: String in lost:
+		print("Probe %s party lost: %s" % [label, entry])
+
+
+## Lo que lleva cada raider ahora, en una palabra por raider:
+## p<slot>[weapons=… tomes=… items=… points=… pet=… powerups=id:segundos,…].
+func _detail() -> String:
+	var parts := PackedStringArray()
+	for body: Node3D in _party():
+		var now := _carry_of(body)
+		var running := PackedStringArray()
+		var powerups: Dictionary = now["powerups"]
+		for id: Variant in powerups:
+			running.append("%s:%.2fs" % [id, float(powerups[id])])
+		parts.append("p%d[weapons=%d tomes=%d items=%d points=%d pet=%s powerups=%s downed=%s]" % [
+				int(body.get("player_index")), int(now["weapons"]), int(now["tomes"]),
+				int(now["items"]), int(now["points"]),
+				String(now["pet"]) if not String(now["pet"]).is_empty() else "none",
+				",".join(running) if not running.is_empty() else "none",
+				body.is_in_group(&"downed_players")])
+	return "".join(parts)
 
 
 ## El primer frame de la pelea: los power-ups que corrían al partir siguen igual.

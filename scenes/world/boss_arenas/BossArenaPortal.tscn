@@ -4,15 +4,19 @@
 [ext_resource type="PackedScene" path="res://scenes/world/director/PortalVisual.tscn" id="2_visual"]
 [ext_resource type="PackedScene" path="res://scenes/ui/StickerNotice.tscn" id="3_notice"]
 
-[node name="BossArenaPortal" type="Area3D"]
+[node name="BossArenaPortal" type="Area3D" unique_id=1105524562]
 collision_layer = 0
-collision_mask = 1
 monitorable = false
 script = ExtResource("1_portal")
+portal_color = Color(0.45, 0.9, 1, 1)
+close_seconds = 45.0
+notice_text = "Portal de regreso"
+countdown_text = "Se cierra en %d s"
+open_sfx = &"return_portal"
 prompt_text = "[E] Volver al mapa"
 prompt_height = 4.2
 
-[node name="Visual" parent="." instance=ExtResource("2_visual")]
+[node name="Visual" parent="." unique_id=1416452730 instance=ExtResource("2_visual")]
 ring_half_thickness = 0.16
 ring_height = 0.07
 ring_alpha = 0.95
@@ -32,6 +36,6 @@ frame_height_max = 3.4
 frame_width = 0.75
 frame_lintels = true
 
-[node name="Notice" parent="." instance=ExtResource("3_notice")]
+[node name="Notice" parent="." unique_id=244074596 instance=ExtResource("3_notice")]
 card_color = Color(1, 0.823529, 0.247059, 1)
 card_tilt_degrees = -1.5

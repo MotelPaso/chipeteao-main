@@ -7,7 +7,9 @@ extends ProgressBar
 ## con sombra dura, el relleno con su franja de brillo, el RASTRO del daño
 ## reciente (queda un momento y después se achica), marcas cada décimo y, si
 ## el jefe tiene fases, un rombo por fase debajo (los dibuja el hijo
-## PhasePips, BossPhasePips, que tiene sus tamaños y colores). Al aparecer y en cada fase
+## PhasePips, BossPhasePips, que tiene sus tamaños y colores) y, si lleva una
+## cuenta de carga, una fila de plumas bajo los rombos (BossChargePips; en
+## co-op va al lado de la barra, en la franja). Al aparecer y en cada fase
 ## nueva se llena desde cero; si el jefe solo cambia cuánta vida hay detrás
 ## de la misma barra (otra vida máxima con la misma proporción, como la
 ## recalcula LobsterLife), se reescala sin moverse. Un cambio de vida que llega
@@ -21,6 +23,8 @@ extends ProgressBar
 ##   bar_color() -> el color del relleno (ídem)
 ##   bar_visible_changed(shown) -> la barra se va (el jefe parece muerto) o
 ##       vuelve llenándose desde cero, con su nombre y su color de ahora
+##   charge_source() -> el nodo que lleva la cuenta de carga del jefe; la fila
+##       de plumas la dibuja su hijo BossChargePips
 ## Cuando el jefe seguido muere o se va, la barra pasa a otro jefe vivo
 ## (primero el de etapa) en vez de ocultarse.
 
@@ -112,6 +116,7 @@ var _frame_box: StyleBoxFlat = null
 var _fill_box: StyleBoxFlat = null
 @onready var _name_label: Label = %BossNameLabel
 @onready var _pips: BossPhasePips = $PhasePips
+@onready var _charge: BossChargePips = %BossChargePips
 
 
 func _ready() -> void:
@@ -137,12 +142,19 @@ func set_compact() -> void:
 	shadow_offset = compact_shadow_offset
 	corner_radius = compact_corner_radius
 	_pips.set_compact()
+	_charge.set_compact(self)
 	custom_minimum_size = compact_size
 	_build_boxes()
 	_name_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_name_label.add_theme_font_size_override("font_size", compact_name_font_size)
 	_name_label.add_theme_constant_override("outline_size", compact_name_outline_size)
 	pivot_offset = compact_size * 0.5
+
+
+## La fila de plumas de carga (BossChargePips): SeamStrip la pone al lado de
+## la barra en la franja de co-op.
+func charge_pips() -> BossChargePips:
+	return _charge
 
 
 func _process(delta: float) -> void:
@@ -227,6 +239,8 @@ func track(boss: Node3D, title: String) -> void:
 	visible = true
 	set_process(true)
 	_pips.bind(boss)
+	_charge.bind(boss)
+	_place_charge()
 	_read_look(boss)
 	max_value = boss_health.max_hp
 	_known_hp = boss_health.current_hp
@@ -300,13 +314,22 @@ func _untrack() -> void:
 	_pips.unbind()
 	_boss_health = null
 	_tracked_boss = null
+	_charge.bind(null)
 
 
 ## Las fases cambiaron (BossPhasePips.changed): el jefe puede traer otro
-## nombre y otro color para la fase nueva.
+## nombre y otro color para la fase nueva, y la fila de rombos puede haber
+## aparecido o desaparecido.
 func _on_pips_changed() -> void:
+	_place_charge()
 	if _tracked_boss != null:
 		_read_look(_tracked_boss)
+
+
+## Las plumas de carga van bajo los rombos de fase, si los hay, para que las
+## dos filas no se encimen.
+func _place_charge() -> void:
+	_charge.place_below(_pips.depth_below())
 
 
 ## El jefe pide que su barra se vaya o vuelva sin dejar de seguirlo. Al

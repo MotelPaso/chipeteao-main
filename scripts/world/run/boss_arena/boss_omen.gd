@@ -11,47 +11,50 @@ extends Node
 ## ESTE cielo; al soltarlo vuelve al de antes, y si hay un clima en curso su
 ## tinte vuelve con él.
 ## La tarjeta es el nodo Notice (StickerNotice): cómo se ve vive ahí.
+## Cada escena de presagio (LobsterOmen.tscn, MythosOmen.tscn) guarda sus
+## propios colores, textos y sonido; los de aquí son neutros, de punto de
+## partida para una escena nueva.
 ## Contratos por nombre: begin, release y la línea "Boss omen:".
 
 @export_group("Cielo")
 ## Color de lo alto del cielo con el presagio a pleno.
-@export var sky_top: Color = Color(0.02, 0.1, 0.3)
+@export var sky_top: Color = Color(0.22, 0.22, 0.26)
 ## Color del cielo en el horizonte con el presagio a pleno.
-@export var sky_horizon: Color = Color(0.1, 0.38, 0.66)
+@export var sky_horizon: Color = Color(0.5, 0.5, 0.54)
 ## Color de la mitad de abajo del cielo, junto al horizonte, con el presagio a pleno.
-@export var ground_horizon: Color = Color(0.06, 0.26, 0.48)
+@export var ground_horizon: Color = Color(0.36, 0.36, 0.4)
 ## Color de lo más bajo del cielo con el presagio a pleno.
-@export var ground_bottom: Color = Color(0.01, 0.05, 0.15)
+@export var ground_bottom: Color = Color(0.08, 0.08, 0.1)
 ## Color del sol con el presagio a pleno.
-@export var sun_color: Color = Color(0.62, 0.82, 1.0)
+@export var sun_color: Color = Color(0.8, 0.8, 0.84)
 ## Fuerza del sol con el presagio a pleno (energía de la luz; 1 = la normal).
-@export var sun_energy: float = 1.0
+@export var sun_energy: float = 0.9
 ## Color de la luz ambiente con el presagio a pleno.
-@export var ambient_color: Color = Color(0.36, 0.52, 0.96)
+@export var ambient_color: Color = Color(0.55, 0.55, 0.6)
 ## Fuerza de la luz ambiente con el presagio a pleno (1 = la normal).
-@export var ambient_energy: float = 1.15
+@export var ambient_energy: float = 1.0
 ## Color de la niebla con el presagio a pleno.
-@export var fog_color: Color = Color(0.08, 0.32, 0.62)
+@export var fog_color: Color = Color(0.36, 0.36, 0.4)
 ## Espesor de la niebla con el presagio a pleno (densidad de la niebla del Environment).
-@export var fog_density: float = 0.016
+@export var fog_density: float = 0.012
 ## Color del suelo lejano con el presagio a pleno.
-@export var backdrop_ground: Color = Color(0.05, 0.2, 0.38)
+@export var backdrop_ground: Color = Color(0.2, 0.2, 0.22)
 ## Color de las colinas del horizonte con el presagio a pleno.
-@export var backdrop_hills: Color = Color(0.07, 0.27, 0.5)
+@export var backdrop_hills: Color = Color(0.26, 0.26, 0.3)
 ## Cuánto de ese cielo toma el mapa (0 = nada, 1 = entero).
-@export_range(0.0, 1.0) var strength: float = 0.85
+@export_range(0.0, 1.0) var strength: float = 0.75
 ## Segundos que tarda el mapa en teñirse (si el presagio dura menos, lo que dure).
-@export var tint_seconds: float = 12.0
+@export var tint_seconds: float = 10.0
 
 @export_group("Aviso")
 ## Título de la tarjeta; %s es el nombre del jefe.
-@export var notice_text: String = "Se acerca la %s"
+@export var notice_text: String = "Se acerca un jefe: %s"
 ## Segunda línea de la tarjeta; %d son los segundos que faltan.
-@export var countdown_text: String = "La marea sube · %d s"
+@export var countdown_text: String = "Llega en %d s"
 ## Segunda línea cuando la cuenta llegó a cero y el viaje todavía no empieza.
-@export var arriving_text: String = "La marea llegó"
+@export var arriving_text: String = "¡Ya llega!"
 ## Sonido con que empieza el presagio (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
-@export var begin_sfx: StringName = &"omen_swell"
+@export var begin_sfx: StringName = &""
 
 var _sky: HellSky = null
 ## El cielo de antes (sin el tinte de un clima), el que se veía al empezar y

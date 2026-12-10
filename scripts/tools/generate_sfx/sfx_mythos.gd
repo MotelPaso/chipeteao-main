@@ -11,6 +11,12 @@ extends RefCounted
 ## Cuánto se aprieta la mezcla de un golpe antes de darle cola (1 = nada; más
 ## alto = más lleno y más sucio).
 const GLUE_DRIVE: float = 1.6
+## Corte (Hz) del pasa-altos que limpia lo que nadie oye bajo el grave: el
+## ruido muy filtrado deriva y deja la onda corrida del cero.
+const DC_CUT_HZ: float = 20.0
+## Rampa de entrada (segundos) del chasquido: sin ella la muestra 0 salta del
+## silencio a medio pico y suena un clic.
+const CRACK_RAMP: float = 0.001
 
 
 # --- Ataques de tierra y de vuelo ---------------------------------------------------
@@ -64,12 +70,12 @@ static func dive_fall() -> PackedFloat32Array:
 ## Aletazo del despegue: un golpe de aire grande que barre hacia afuera.
 static func wing_blast() -> PackedFloat32Array:
 	var out := SfxDsp.silence(1.1)
-	_layer(out, _thump(0.5, 110.0, 38.0, 0.12), 0.0, 0.9)
+	_layer(out, _thump(0.7, 95.0, 32.0, 0.18), 0.0, 1.0)
 	var gust := _whoosh(1.0, 741, 350.0, 1500.0, 300.0, 0.9)
 	SfxDsp.fade_in(gust, 0.03)
 	SfxDsp.exp_decay(gust, 0.22)
-	_layer(out, gust, 0.0, 1.0)
-	_layer(out, _boom(0.5, 742, 2200.0, 300.0, 0.1, 1.0), 0.0, 0.6)
+	_layer(out, gust, 0.0, 0.85)
+	_layer(out, _boom(0.5, 742, 1600.0, 250.0, 0.1, 1.0), 0.0, 0.5)
 	return _finish(out, 0.6, 0.22, 0.9)
 
 
@@ -94,11 +100,9 @@ static func fire_blink() -> PackedFloat32Array:
 	SfxDsp.fade_in(zip, 0.1)
 	SfxDsp.fade_out(zip, 0.02)
 	_layer(out, zip, 0.0, 0.9)
-	_layer(out, _thump(0.2, 300.0, 80.0, 0.04), 0.19, 0.7)
-	_layer(out, _boom(0.28, 802, 3000.0, 500.0, 0.05, 1.0), 0.19, 0.8)
-	SfxDsp.fade_out(out, 0.05)
-	SfxDsp.normalize(out, 0.75)
-	return out
+	_layer(out, _thump(0.31, 170.0, 50.0, 0.07), 0.19, 0.6)
+	_layer(out, _boom(0.3, 802, 3000.0, 400.0, 0.06, 1.0), 0.19, 0.8)
+	return _finish(out, 0.7, 0.24, 0.85)
 
 
 # --- Fuego que lanza ----------------------------------------------------------------
@@ -116,8 +120,9 @@ static func fire_feathers() -> PackedFloat32Array:
 	SfxDsp.fade_out(whistle, 0.2)
 	_layer(out, whistle, 0.02, 0.18)
 	_layer(out, _thump(0.12, 180.0, 80.0, 0.04), 0.0, 0.35)
+	_glue(out)
 	SfxDsp.fade_out(out, 0.08)
-	SfxDsp.normalize(out, 0.65)
+	SfxDsp.normalize(out, 0.85)
 	return out
 
 
@@ -171,15 +176,16 @@ static func zone_ignite() -> PackedFloat32Array:
 	SfxDsp.adsr(flare, 0.02, 0.1, 0.5, 0.35)
 	_layer(out, flare, 0.0, 1.0)
 	_layer(out, _embers(0.6, 762, 45.0, 0.25), 0.05, 0.5)
+	out = SfxDsp.highpass(out, DC_CUT_HZ, DC_CUT_HZ)
 	SfxDsp.fade_out(out, 0.1)
 	SfxDsp.normalize(out, 0.7)
 	return out
 
 
-## Onda de fuego: un golpe y una llamarada que rueda hacia afuera y se aleja.
+## Onda de fuego: un golpe y una llamarada con retumbo que rueda y se aleja.
 static func fire_wave() -> PackedFloat32Array:
 	var out := SfxDsp.silence(1.4)
-	_layer(out, _thump(0.4, 120.0, 42.0, 0.1), 0.0, 0.7)
+	_layer(out, _thump(0.6, 110.0, 36.0, 0.16), 0.0, 0.95)
 	var roar := _roar(1.4, 731, 300.0, 2400.0, 450.0, 14.0, 0.35)
 	SfxDsp.fade_in(roar, 0.12)
 	SfxDsp.fade_out(roar, 0.75)
@@ -188,14 +194,17 @@ static func fire_wave() -> PackedFloat32Array:
 	SfxDsp.fade_in(air, 0.2)
 	SfxDsp.fade_out(air, 0.8)
 	_layer(out, air, 0.02, 0.4)
+	var rumble := SfxDsp.tone3(1.4, 55.0, 75.0, 42.0, SfxDsp.Wave.SINE)
+	SfxDsp.adsr(rumble, 0.1, 0.0, 1.0, 0.8)
+	_layer(out, rumble, 0.0, 0.2)
 	return _finish(out, 0.7, 0.2, 0.8)
 
 
 ## Estallido del centro del Cerco de brasas: el golpe y las llamas que suben.
 static func ring_blast() -> PackedFloat32Array:
 	var out := SfxDsp.silence(1.3)
-	_layer(out, _thump(0.8, 110.0, 32.0, 0.18), 0.0, 0.85)
-	_layer(out, _boom(0.9, 771, 3800.0, 220.0, 0.14, 2.0), 0.0, 1.0)
+	_layer(out, _thump(1.0, 100.0, 28.0, 0.25), 0.0, 1.0)
+	_layer(out, _boom(0.9, 771, 2800.0, 200.0, 0.14, 2.0), 0.0, 0.9)
 	_layer(out, _crack(0.06, 772, 0.01), 0.0, 0.5)
 	var flames := _whoosh(1.1, 773, 500.0, 2200.0, 700.0, 1.0)
 	SfxDsp.flutter(flames, SfxDsp.rng(774), 16.0, 0.4)
@@ -254,8 +263,9 @@ static func breath_inhale() -> PackedFloat32Array:
 	SfxDsp.tremolo(growl, 20.0, 0.5)
 	_layer(out, growl, 0.0, 0.5)
 	SfxDsp.swell(out, 1.6)
+	_glue(out)
 	SfxDsp.fade_out(out, 0.04)
-	SfxDsp.normalize(out, 0.7)
+	SfxDsp.normalize(out, 0.85)
 	return out
 
 
@@ -316,14 +326,21 @@ static func _layer(dst: PackedFloat32Array, src: PackedFloat32Array, at: float,
 	SfxDsp.mix_at(dst, src, at, weight)
 
 
-## Cierra una receta: aprieta la mezcla (así pesa más sin pasarse de pico), le
-## da `tail` segundos de cola de reverberación (con `wet` de eco) y la deja a
-## pico `peak`.
-static func _finish(out: PackedFloat32Array, tail: float, wet: float,
-		peak: float) -> PackedFloat32Array:
+## Aprieta la mezcla en el lugar (pico 1 y saturación GLUE_DRIVE): los picos
+## sueltos bajan y el cuerpo sube, así suena más fuerte al mismo pico.
+static func _glue(out: PackedFloat32Array) -> void:
 	SfxDsp.normalize(out, 1.0)
 	SfxDsp.saturate(out, GLUE_DRIVE)
-	var spaced := SfxDsp.reverb(out, tail, wet)
+
+
+## Cierra una receta: le quita el corrimiento del cero, aprieta la mezcla (así
+## pesa más sin pasarse de pico), le da `tail` segundos de cola de
+## reverberación (con `wet` de eco) y la deja a pico `peak`.
+static func _finish(out: PackedFloat32Array, tail: float, wet: float,
+		peak: float) -> PackedFloat32Array:
+	var clean := SfxDsp.highpass(out, DC_CUT_HZ, DC_CUT_HZ)
+	_glue(clean)
+	var spaced := SfxDsp.reverb(clean, tail, wet)
 	SfxDsp.fade_out(spaced, minf(tail, 0.3))
 	SfxDsp.normalize(spaced, peak)
 	return spaced
@@ -356,6 +373,7 @@ static func _boom(seconds: float, seed_value: int, bright: float, dull: float,
 static func _crack(seconds: float, seed_value: int, half_life: float) -> PackedFloat32Array:
 	var out := SfxDsp.highpass(SfxDsp.noise(seconds, SfxDsp.rng(seed_value)), 2500.0, 2500.0)
 	SfxDsp.exp_decay(out, half_life)
+	SfxDsp.fade_in(out, CRACK_RAMP)
 	return out
 
 

@@ -4,9 +4,9 @@ extends Panel
 ## sobre la costura horizontal entre las vistas, con lo que es de todo el
 ## grupo, una sola vez. A la izquierda nivel, reloj, etapa, dificultad y clima;
 ## al centro los avisos (cartel, lista de eventos y tarjeta de aviso); a la
-## derecha la barra del jefe, la racha, las bajas y, si está activado, los
-## FPS; abajo, de borde a borde, la XP compartida. En solitario queda oculta y
-## esos nodos se quedan donde están en HUD.tscn.
+## derecha la barra del jefe con sus plumas de carga, la racha, las bajas y,
+## si está activado, los FPS; abajo, de borde a borde, la XP compartida. En
+## solitario queda oculta y esos nodos se quedan donde están en HUD.tscn.
 ## open() toma los nodos del HUD (reparent) y les pide su modo compacto: cada
 ## uno decide cómo se ve en una sola línea. Su alto es el de este nodo en
 ## HUD.tscn (offset_top y offset_bottom); CoopHud lo usa para que los bloques
@@ -116,9 +116,13 @@ func _adopt_row() -> void:
 	boss_bar.reparent(_right, false)
 	boss_bar.set_compact()
 	_right.move_child(boss_bar, 0)
+	# Las plumas de carga del jefe van al lado de su barra: debajo no hay lugar.
+	var charge := boss_bar.charge_pips()
+	charge.reparent(_right, false)
+	_right.move_child(charge, 1)
 	kills_label.reparent(_right, false)
 	fps_badge.reparent(_right, false)
-	for control: Control in [level_label, run_info, boss_bar, kills_label, fps_badge]:
+	for control: Control in [level_label, run_info, boss_bar, charge, kills_label, fps_badge]:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	streak.reparent(_streak_slot, false)
 	_fill(streak)

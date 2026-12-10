@@ -97,6 +97,8 @@ class LifePlan:
 @export_group("Agresividad")
 ## Agresividad (0-1) que suma cada jugador además del primero.
 @export var aggression_per_extra_player: float = 0.12
+## Agresividad de la que parte, aunque la party no tenga poder (0-1): con ella ya ataca seguido.
+@export_range(0.0, 1.0) var aggression_base: float = 0.2
 ## Agresividad (0-1) que suma cada punto de poder de la party.
 @export var aggression_per_power: float = 0.004
 ## Agresividad (0-1) que suma cada vida después de la primera.
@@ -295,7 +297,7 @@ func _absorbed_dps(dps_estimate: float) -> float:
 
 
 func _aggression(players: int, score: float, life: int) -> float:
-	return clampf(aggression_per_extra_player * float(players - 1)
+	return clampf(aggression_base + aggression_per_extra_player * float(players - 1)
 			+ aggression_per_power * score + aggression_per_life * float(life - 1),
 			0.0, aggression_cap)
 
