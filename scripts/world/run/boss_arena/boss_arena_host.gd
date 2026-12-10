@@ -526,4 +526,3 @@ func _open_exit() -> bool:
 
 func _run_root() -> RunRoot:
 	return get_tree().get_first_node_in_group("run_root") as RunRoot
-

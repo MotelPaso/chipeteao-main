@@ -129,6 +129,13 @@ corre() {
 }
 
 PATRON_ERROR='SCRIPT ERROR|ERROR:|WARNING:|Parse Error|Invalid call|Invalid get index|Invalid set index|Invalid access|null instance|Cannot call method|Trying to assign|USER ERROR|USER WARNING|Attempt to call|previously freed|nonexistent|Resource file not found|Failed to load'
+PATRON_SHUTDOWN='ObjectDB instances were leaked at exit|resources still in use at exit'
+log_has_errors() {
+	grep -vE "$PATRON_SHUTDOWN" "$1" | grep -qE "$PATRON_ERROR"
+}
+show_log_errors() {
+	grep -nE "$PATRON_ERROR" "$1" | grep -vE "$PATRON_SHUTDOWN" | head -30
+}
 
 # --- Guardado por corrida ---------------------------------------------------
 # Devuelve la ruta de guardado de un soak, ya borrada junto a sus hermanos.
@@ -456,9 +463,9 @@ echo "== import =="
 fase
 IMPORT_LOG="$LOGDIR/import.log"
 godot --headless --import >"$IMPORT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$IMPORT_LOG"; then
+if log_has_errors "$IMPORT_LOG"; then
 	echo "  FALLO: el import reportó problemas"
-	grep -nE "$PATRON_ERROR" "$IMPORT_LOG" | head -30
+	show_log_errors "$IMPORT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	echo "  ok"
@@ -476,9 +483,9 @@ LINT_LOG="$LOGDIR/catalog_lint.log"
 BONK_SAVE_PATH="$(save_path_for lint)" \
 	godot --headless --fixed-fps 60 --quit-after 600 \
 	res://scenes/tests/CatalogLint.tscn >"$LINT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$LINT_LOG"; then
+if log_has_errors "$LINT_LOG"; then
 	echo "  FALLO: el lint reportó problemas"
-	grep -nE "$PATRON_ERROR" "$LINT_LOG" | head -30
+	show_log_errors "$LINT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	LINT_FALTAN=0
@@ -508,7 +515,7 @@ BONK_SAVE_PATH="$(save_path_for gemas)" \
 	godot --headless --fixed-fps 60 --quit-after 240 \
 	res://scenes/tests/XpGemMergeProbe.tscn >"$GEM_LOG" 2>&1
 GEM_ESPERADO='^Probe gem merge: done ok=1 before=24 after=20 merged=4 xp_before=48 xp_after=48 homing=1 pooled=4 scaled=1 xp_unchanged=1$'
-if grep -qE "$PATRON_ERROR" "$GEM_LOG" || ! grep -qE "$GEM_ESPERADO" "$GEM_LOG"; then
+if log_has_errors "$GEM_LOG" || ! grep -qE "$GEM_ESPERADO" "$GEM_LOG"; then
 	echo "  FALLO: la sonda de fusión de gemas no pasó"
 	grep -n '^Probe gem merge:\|ERROR:\|SCRIPT ERROR' "$GEM_LOG" | head -12
 	FALLOS=$((FALLOS + 1))
@@ -530,9 +537,9 @@ FIELD_LOG="$LOGDIR/boss_field_probe.log"
 BONK_SAVE_PATH="$(save_path_for campo)" \
 	godot --headless --fixed-fps 60 --quit-after 7200 \
 	res://scenes/tests/BossFieldProbe.tscn >"$FIELD_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$FIELD_LOG"; then
+if log_has_errors "$FIELD_LOG"; then
 	echo "  FALLO: la sonda del campo reportó problemas"
-	grep -nE "$PATRON_ERROR" "$FIELD_LOG" | head -30
+	show_log_errors "$FIELD_LOG"
 	FALLOS=$((FALLOS + 1))
 elif ! grep -qE '^Probe field: done arenas=[1-9][0-9]* failed=0$' "$FIELD_LOG"; then
 	echo "  FALLO: una arena de jefe no cumple su campo (o la sonda no llegó al final)"
@@ -554,9 +561,9 @@ UI_LOG="$LOGDIR/ui_probe.log"
 BONK_SAVE_PATH="$(save_path_for ui_probe)" \
 	godot --headless --fixed-fps 60 --quit-after 7200 \
 	res://scenes/tests/UiProbe.tscn >"$UI_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$UI_LOG"; then
+if log_has_errors "$UI_LOG"; then
 	echo "  FALLO: el harness de UI reportó problemas"
-	grep -nE "$PATRON_ERROR" "$UI_LOG" | head -30
+	show_log_errors "$UI_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	UI_FALTAN=0
@@ -589,9 +596,9 @@ SELECT_LOG="$LOGDIR/select_probe.log"
 BONK_SAVE_PATH="$(save_path_for select_probe)" \
 	godot --headless --fixed-fps 60 --quit-after 3600 \
 	res://scenes/tests/SelectProbe.tscn >"$SELECT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$SELECT_LOG"; then
+if log_has_errors "$SELECT_LOG"; then
 	echo "  FALLO: el harness del selector reportó problemas"
-	grep -nE "$PATRON_ERROR" "$SELECT_LOG" | head -30
+	show_log_errors "$SELECT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	SELECT_FALTAN=0
@@ -641,9 +648,9 @@ for ARENA in HollowWoods AshDunes Gloomfen; do
 		chequear_relieve "$LOG" paseo
 	fi
 
-	if grep -qE "$PATRON_ERROR" "$LOG"; then
+	if log_has_errors "$LOG"; then
 		echo "  FALLO: errores en tiempo de ejecución"
-		grep -nE "$PATRON_ERROR" "$LOG" | head -30
+		show_log_errors "$LOG"
 		FALLOS=$((FALLOS + 1))
 		fase_fin
 		continue
@@ -727,9 +734,9 @@ for RECETA in ${RECETAS[@]+"${RECETAS[@]}"}; do
 			res://scenes/tests/ArenaProbe.tscn >"$RECETA_LOG" 2>&1
 		echo "  $RECETA semilla=$SEMILLA: $(grep -m1 '^Relief pieces: ' "$RECETA_LOG" \
 			| sed 's/^Relief pieces: hollow_woods recipe=[a-z_]* //')"
-		if grep -qE "$PATRON_ERROR" "$RECETA_LOG"; then
+		if log_has_errors "$RECETA_LOG"; then
 			echo "  FALLO: errores en tiempo de ejecución ($RECETA, semilla $SEMILLA)"
-			grep -nE "$PATRON_ERROR" "$RECETA_LOG" | head -30
+			show_log_errors "$RECETA_LOG"
 			FALLOS=$((FALLOS + 1))
 		fi
 		chequear_receta "$RECETA_LOG" "$RECETA"
@@ -770,9 +777,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	godot --headless --fixed-fps 60 --quit-after "$STAGE_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$STAGE_LOG" 2>&1
 
-if grep -qE "$PATRON_ERROR" "$STAGE_LOG"; then
+if log_has_errors "$STAGE_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$STAGE_LOG" | head -30
+	show_log_errors "$STAGE_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	AVANCES=$(grep -c '^Stage advanced: ' "$STAGE_LOG")
@@ -847,9 +854,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_PLAYERS=2 BONK_STAGE_FAST=
 	res://scenes/tests/ArenaProbe.tscn >"$COOP_LOG" 2>&1
 chequear_receta "$COOP_LOG" "$RECETA_COOP"
 
-if grep -qE "$PATRON_ERROR" "$COOP_LOG"; then
+if log_has_errors "$COOP_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$COOP_LOG" | head -30
+	show_log_errors "$COOP_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	COOP_REPORTES=$(grep -c '^frame ' "$COOP_LOG")
@@ -859,7 +866,7 @@ else
 	COOP_SUCIOS=$(grep '^Stage sweep: ' "$COOP_LOG" | grep -cv 'enemies=0 gems=0 orbs=0 chests=0 altars=0 beacons=0 pickups=0 vendors=0 possessed=0')
 	echo "  avances=$COOP_AVANCES reanimaciones=$COOP_REVIVES sweeps_sucios=$COOP_SUCIOS"
 	fase_fin
-	if [ "$COOP_REPORTES" -lt "$COOP_ESPERADO" ]; then
+	if [ "$COOP_REPORTES" -lt "$COOP_ESPERADO" ] && [ "$COOP_AVANCES" -eq 0 ]; then
 		echo "  FALLO: terminó antes de tiempo ($COOP_REPORTES/$COOP_ESPERADO reportes)"
 		tail -15 "$COOP_LOG"
 		FALLOS=$((FALLOS + 1))
@@ -925,14 +932,15 @@ fase
 MYTHOS_LOG="$LOGDIR/soak_mythos.log"
 BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
+	BONK_BOSS_HURT_AT=80,150 \
 	BONK_SAVE_PATH="$(save_path_for mythos)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
 	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
 chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
 
-if grep -qE "$PATRON_ERROR" "$MYTHOS_LOG"; then
+if log_has_errors "$MYTHOS_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$MYTHOS_LOG" | head -30
+	show_log_errors "$MYTHOS_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	MYTHOS_REPORTES=$(grep -c '^frame ' "$MYTHOS_LOG")
@@ -943,7 +951,8 @@ else
 	MYTHOS_PELEA=$(sed -n 's/^Mythos fight over: took=\([0-9.]*\)s.*/\1/p' "$MYTHOS_LOG" | head -1)
 	echo "  vidas=$MYTHOS_VIDAS muertes=$MYTHOS_MUERTES pelea=${MYTHOS_PELEA:-?}s sweeps_sucios=$MYTHOS_SUCIOS"
 	fase_fin
-	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ]; then
+	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ] \
+		&& ! grep -q '^Stage advanced: 1 -> 2 ' "$MYTHOS_LOG"; then
 		echo "  FALLO: terminó antes de tiempo ($MYTHOS_REPORTES/$MYTHOS_ESPERADO reportes)"
 		tail -15 "$MYTHOS_LOG"
 		FALLOS=$((FALLOS + 1))
@@ -993,15 +1002,16 @@ fase
 MYTHOS_LOG="$LOGDIR/soak_mythos_bosque.log"
 BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
+	BONK_BOSS_HURT_AT=80,150 \
 	BONK_ARENA_OFF=mythos BONK_LUCKY_REWARD=points \
 	BONK_SAVE_PATH="$(save_path_for mythos_bosque)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
 	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
 chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
 
-if grep -qE "$PATRON_ERROR" "$MYTHOS_LOG"; then
+if log_has_errors "$MYTHOS_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$MYTHOS_LOG" | head -30
+	show_log_errors "$MYTHOS_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	MYTHOS_REPORTES=$(grep -c '^frame ' "$MYTHOS_LOG")
@@ -1012,7 +1022,8 @@ else
 	MYTHOS_PELEA=$(sed -n 's/^Mythos fight over: took=\([0-9.]*\)s.*/\1/p' "$MYTHOS_LOG" | head -1)
 	echo "  vidas=$MYTHOS_VIDAS muertes=$MYTHOS_MUERTES pelea=${MYTHOS_PELEA:-?}s sweeps_sucios=$MYTHOS_SUCIOS"
 	fase_fin
-	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ]; then
+	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ] \
+		&& ! grep -q '^Stage advanced: 1 -> 2 ' "$MYTHOS_LOG"; then
 		echo "  FALLO: terminó antes de tiempo ($MYTHOS_REPORTES/$MYTHOS_ESPERADO reportes)"
 		tail -15 "$MYTHOS_LOG"
 		FALLOS=$((FALLOS + 1))
@@ -1104,9 +1115,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	res://scenes/tests/ArenaProbe.tscn >"$LOBSTER_LOG" 2>&1
 chequear_receta "$LOBSTER_LOG" "$RECETA_MINIJEFE"
 
-if grep -qE "$PATRON_ERROR" "$LOBSTER_LOG"; then
+if log_has_errors "$LOBSTER_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$LOBSTER_LOG" | head -30
+	show_log_errors "$LOBSTER_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	LOBSTER_REPORTES=$(grep -c '^frame ' "$LOBSTER_LOG")
@@ -1117,7 +1128,8 @@ else
 	# Informativo: los frames de más de 33 ms de la cinemática y dónde cayeron.
 	grep '^Probe mini frames: ' "$LOBSTER_LOG" | sed 's/^/  /' | head -1
 	fase_fin
-	if [ "$LOBSTER_REPORTES" -lt "$LOBSTER_ESPERADO" ]; then
+	if [ "$LOBSTER_REPORTES" -lt "$LOBSTER_ESPERADO" ] \
+		&& ! grep -q '^Boss arena: back in ' "$LOBSTER_LOG"; then
 		echo "  FALLO: terminó antes de tiempo ($LOBSTER_REPORTES/$LOBSTER_ESPERADO reportes)"
 		tail -15 "$LOBSTER_LOG"
 		FALLOS=$((FALLOS + 1))

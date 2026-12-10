@@ -404,4 +404,3 @@ func _teardown(reason: String) -> void:
 
 func _on_run_ended(_victory: bool) -> void:
 	_teardown("run_ended")
-
