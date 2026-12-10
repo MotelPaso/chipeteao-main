@@ -112,7 +112,6 @@ var _on_shards_changed: Callable
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_lobby.party_changed.connect(_on_party_changed)
 	_lobby.slots_rebuilt.connect(_link_focus)
 	for character: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
@@ -124,9 +123,7 @@ func _ready() -> void:
 		card.unhighlighted.connect(_on_card_unhighlighted)
 		card.unlock_confirmed.connect(_on_unlock_confirmed)
 		_cards_by_id[character_id] = card
-		card.set_face(PortraitStudio.cached_face(character_id))
-	_studio.face_ready.connect(_on_face_ready)
-	_studio.shoot_rows(CharacterCatalog.CHARACTER_LIBRARY)
+	_studio.sizes_changed.connect(_request_faces)
 	_detail.preload_rows(CharacterCatalog.CHARACTER_LIBRARY)
 	_update_grid_columns()
 	_scroll.resized.connect(_update_grid_columns)
@@ -134,8 +131,8 @@ func _ready() -> void:
 	_style_buttons()
 	# Indicaciones de botones dentro del pie de la escena, así ninguna ventana
 	# las corta.
-	_hints_slot.add_child(InputHints.build([
-			["ui_accept", choose_hint], ["ui_cancel", back_hint]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
+			[["ui_accept", choose_hint], ["ui_cancel", back_hint]])
 	# El SettingsPanel compartido (la misma escena que usa la pausa) cubre
 	# toda la pantalla; al cerrarse, el foco vuelve a Iniciar.
 	_settings_button.pressed.connect(_settings_panel.open)
@@ -164,9 +161,10 @@ func _ready() -> void:
 ## abierta; si no hay, vuelve al menú principal. El panel de Ajustes abierto
 ## consume el evento antes de que llegue aquí.
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("ui_cancel"):
-		return
-	get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_cancel)
+
+
+func _on_cancel() -> void:
 	if not _pending_unlock_id.is_empty():
 		var card := _cards_by_id.get(_pending_unlock_id) as CharacterCard
 		_cancel_pending_unlock()
@@ -217,7 +215,6 @@ func _style_buttons() -> void:
 	UiTheme.style_button(_back_button)
 	UiTheme.style_button(_settings_button)
 	_start_button.pressed.connect(_on_start_pressed)
-	_back_button.pressed.connect(_on_back_pressed)
 	var best := DailyHunt.best_today()
 	if best > 0:
 		_daily_button.text = daily_best_format % best
@@ -254,7 +251,8 @@ func _play_entrance() -> void:
 	var card_index := 0
 	for child: Node in _cards_grid.get_children():
 		if child is CharacterCard:
-			(child as CharacterCard).play_entrance(_card_delay(card_index))
+			(child as CharacterCard).play_entrance(MenuNav.stagger_delay(
+					card_index, card_stagger, card_stagger_cap, card_stagger_shrink))
 			card_index += 1
 	var sections: Array[Control] = [_top_bar]
 	sections.append_array(_lobby.entrance_rows())
@@ -266,16 +264,6 @@ func _play_entrance() -> void:
 		_entrance_tween.tween_property(section, "modulate:a", 1.0, entrance_fade_time) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-
-## Espera de la carta número `index` (desde 0): cada paso es más corto que el
-## anterior (card_stagger_shrink) y se detiene en card_stagger_cap.
-func _card_delay(index: int) -> float:
-	var delay := 0.0
-	var step := card_stagger
-	for i in mini(index, card_stagger_cap):
-		delay += step
-		step *= card_stagger_shrink
-	return delay
 
 
 func _refresh_shards() -> void:
@@ -379,6 +367,19 @@ func _card_selected(character_id: String) -> bool:
 
 
 ## --- Panel de detalle -------------------------------------------------------
+
+## Caras de las cartas al tamaño real de su retrato. Todas las cartas miden
+## lo mismo; una bloqueada esconde el suyo, así que se toma el de la primera
+## que lo muestra. Las ya sacadas llegan al instante.
+func _request_faces() -> void:
+	var pixels := Vector2i.ZERO
+	for card: CharacterCard in _cards_by_id.values():
+		pixels = card.face_pixels()
+		if pixels != Vector2i.ZERO:
+			break
+	for row: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
+		_studio.request(row, pixels, _on_face_ready)
+
 
 func _on_face_ready(character_id: String, face: Texture2D) -> void:
 	var card := _cards_by_id.get(character_id) as CharacterCard

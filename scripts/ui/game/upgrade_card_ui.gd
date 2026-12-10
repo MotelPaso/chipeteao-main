@@ -17,7 +17,8 @@ extends CanvasLayer
 ## tiempo, así que ni la pausa ni el hit-stop lo frenan. Cada reparto enfoca la
 ## primera carta y enlaza las vecinas izquierda/derecha: con el árbol pausado y
 ## Esc bloqueado, un selector que no se puede contestar con control o teclado
-## congela la partida.
+## congela la partida. Se elige con ui_pick, no con ui_accept, y cada reparto
+## ignora la entrada un momento (hijo PickGate).
 
 ## Tipos de pedido en la cola (ver _open_request).
 const KIND_BONUS := "bonus"
@@ -37,8 +38,8 @@ const KIND_CHOICE := "choice"
 @export_group("Textos")
 ## Título de una elección por nivel: número de nivel y el lado que ofrece.
 @export var level_title_template: String = "Nivel %d — elige: %s"
-## Título en co-op: el título de la elección y el número del jugador dueño.
-@export var recipient_title_template: String = "%s  ·  Jugador %d"
+## Chapa de co-op junto al título: quién elige (número del jugador dueño).
+@export var recipient_tag_template: String = "J%d elige"
 ## Indicación del botón de aceptar bajo las cartas.
 @export var accept_hint_text: String = "Elegir"
 
@@ -46,6 +47,11 @@ const KIND_CHOICE := "choice"
 ## Tiempos y escalas del reparto y de la elección (nodo Motion de esta escena).
 @onready var _motion: UpgradePickMotion = $Motion
 @onready var _level_label: Label = %LevelLabel
+## Fila del título: la chapa del jugador (co-op) y el título.
+@onready var _title_row: HBoxContainer = %TitleRow
+@onready var _player_tag: Label = %PlayerTag
+## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
+@onready var _pick_gate: PickGate = $PickGate
 @onready var _cards: Array[UpgradeCard] = [%Card1 as UpgradeCard, %Card2 as UpgradeCard,
 		%Card3 as UpgradeCard]
 
@@ -80,7 +86,9 @@ func _ready() -> void:
 	RunState.leveled_up.connect(_on_leveled_up)
 	_level_label.add_theme_font_override("font", UiTheme.spaced_font(title_letter_spacing))
 	# Indicación de botón bajo las cartas; sigue al último dispositivo usado.
-	_level_label.get_parent().add_child(InputHints.build([["ui_accept", accept_hint_text]]))
+	var hints := InputHints.build([[PickGate.PICK_ACTION, accept_hint_text]])
+	_title_row.get_parent().add_child(hints)
+	_pick_gate.hint = hints
 	for i in _cards.size():
 		_cards[i].pressed.connect(_on_card_pressed.bind(i))
 
@@ -200,8 +208,7 @@ func _open(title: String, requested_recipient: Node = null) -> bool:
 		return false
 	get_tree().paused = true
 	_recipient = recipient
-	if Coop.is_coop():
-		title = recipient_title_template % [title, int(_recipient.get("player_index")) + 1]
+	_show_player_tag()
 	_level_label.text = title
 	_roll()
 	if visible:
@@ -235,12 +242,13 @@ func _reveal() -> void:
 ## Reparte la oferta en pantalla (quick = cambio en el lugar entre elecciones
 ## encadenadas) y enfoca la primera carta.
 func _deal(quick: bool) -> void:
-	_motion.deal(_dim, _level_label, _cards, quick)
+	_motion.deal(_dim, _title_row, _cards, quick)
+	_pick_gate.open()
 	_focus_first_card()
 
 
 ## Acceso con teclado y control: sin un foco explícito nada aquí responde a
-## ui_left/ui_right/ui_accept, y con el árbol pausado y Esc bloqueado por el
+## ui_left/ui_right ni a ui_pick (PickGate aprieta la carta con foco), y con el árbol pausado y Esc bloqueado por el
 ## contrato "ui_blocking", quien juega solo con control queda atascado. El foco
 ## se vuelve a tomar en cada reparto (una elección encadenada cambia la oferta
 ## bajo el cursor).
@@ -280,7 +288,28 @@ func _roll() -> void:
 	for i in _cards.size():
 		_cards[i].visible = i < _offer.size()
 		if i < _offer.size():
-			_cards[i].show_rolled(_offer[i])
+			_cards[i].show_rolled(_offer[i], _weapon_level(player, _offer[i]))
+
+
+## En co-op, la chapa con el color del jugador dueño dice quién elige.
+func _show_player_tag() -> void:
+	_player_tag.visible = Coop.is_coop()
+	if not _player_tag.visible:
+		return
+	var slot := int(_recipient.get("player_index"))
+	_player_tag.text = recipient_tag_template % (slot + 1)
+	UiTheme.style_badge(_player_tag, UiTheme.INK, MapDraw.player_color(slot))
+
+
+## Nivel de mejora actual del arma a la que apunta una carta sorteada, o -1
+## si no apunta a un arma que el raider tenga (la carta muestra "N1 → N2").
+func _weapon_level(player: Node, item: Dictionary) -> int:
+	var target := String((item.entry as Dictionary).get("target", ""))
+	if player == null or not target.begins_with(UpgradeCard.WEAPON_TARGET_PREFIX):
+		return -1
+	var weapon := player.get_node_or_null("Weapons/" + target.get_slice("/", 1))
+	var level: Variant = weapon.get("upgrade_level") if weapon != null else null
+	return int(level) if level != null else -1
 
 
 func _on_card_pressed(index: int) -> void:

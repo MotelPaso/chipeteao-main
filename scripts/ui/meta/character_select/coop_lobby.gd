@@ -17,8 +17,9 @@ signal slots_rebuilt
 @export_group("Botones de cantidad")
 ## Escala de un botón de cantidad al pasar el mouse.
 @export var count_hover_grow: float = 1.06
-## Texto y borde de la cantidad elegida.
-@export var count_selected_color: Color = UiTheme.ACCENT_AMBER
+## Texto de la cantidad elegida (su cuerpo y borde son el estado
+## seleccionado de UiTheme: tinta y crema).
+@export var count_selected_color: Color = UiTheme.SELECTED_TEXT
 ## Texto de una cantidad que se puede elegir.
 @export var count_usable_color: Color = UiTheme.TEXT_NORMAL
 ## Texto de una cantidad que pide más controles de los conectados.
@@ -249,11 +250,12 @@ func _refresh_rows() -> void:
 		_count_buttons[i].add_theme_color_override("font_color",
 				count_selected_color if selected
 				else (count_usable_color if usable else count_unusable_color))
-		UiTheme.style_card(_count_buttons[i],
-				count_selected_color if selected
-				else (count_usable_border if usable else count_unusable_border),
-				count_selected_border_width if selected else count_idle_border_width,
-				selected)
+		if selected:
+			UiTheme.style_selected_card(_count_buttons[i], count_selected_border_width)
+		else:
+			UiTheme.style_card(_count_buttons[i],
+					count_usable_border if usable else count_unusable_border,
+					count_idle_border_width, false)
 	var pads := Input.get_connected_joypads().size()
 	if _count > 2:
 		_hint.text = party_hint_format % [_count, pads]

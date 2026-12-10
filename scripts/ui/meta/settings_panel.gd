@@ -170,24 +170,18 @@ func _link_focus() -> void:
 	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
 			_sensitivity_slider, _fullscreen_check, _fps_check, _ground_check,
 			_quality_buttons[0], _back_button]
-	for i in column.size():
-		var here := column[i]
-		var above := column[(i - 1 + column.size()) % column.size()]
-		var below := column[(i + 1) % column.size()]
-		here.focus_neighbor_top = here.get_path_to(above)
-		here.focus_neighbor_bottom = here.get_path_to(below)
-		here.focus_previous = here.get_path_to(above)
-		here.focus_next = here.get_path_to(below)
-		here.focus_neighbor_left = here.get_path_to(here)
-		here.focus_neighbor_right = here.get_path_to(here)
+	MenuFocus.link_loop(column, true)
+	for here in column:
+		MenuFocus.wire(here, SIDE_LEFT, here)
+		MenuFocus.wire(here, SIDE_RIGHT, here)
 	# La fila de calidad: todos sus botones comparten las filas de arriba y de
 	# abajo, e izquierda/derecha recorren la fila sin salirse de ella.
 	for i in _quality_buttons.size():
 		var button := _quality_buttons[i]
-		button.focus_neighbor_top = button.get_path_to(_ground_check)
-		button.focus_neighbor_bottom = button.get_path_to(_back_button)
-		button.focus_neighbor_left = button.get_path_to(_quality_buttons[maxi(i - 1, 0)])
-		button.focus_neighbor_right = button.get_path_to(
+		MenuFocus.wire(button, SIDE_TOP, _ground_check)
+		MenuFocus.wire(button, SIDE_BOTTOM, _back_button)
+		MenuFocus.wire(button, SIDE_LEFT, _quality_buttons[maxi(i - 1, 0)])
+		MenuFocus.wire(button, SIDE_RIGHT,
 				_quality_buttons[mini(i + 1, _quality_buttons.size() - 1)])
 	_aim_at_chosen_quality()
 
@@ -199,8 +193,8 @@ func _aim_at_chosen_quality() -> void:
 	for button in _quality_buttons:
 		if button.button_pressed:
 			chosen = button
-	_ground_check.focus_neighbor_bottom = _ground_check.get_path_to(chosen)
-	_back_button.focus_neighbor_top = _back_button.get_path_to(chosen)
+	MenuFocus.wire(_ground_check, SIDE_BOTTOM, chosen)
+	MenuFocus.wire(_back_button, SIDE_TOP, chosen)
 
 
 func _refresh_sensitivity_label(value: float) -> void:
@@ -267,8 +261,8 @@ func _apply_ranges() -> void:
 
 
 ## Sistema de diseño UiTheme: panel compartido, sliders con canal lleno y
-## agarrador redondo turquesa, interruptores de píldora y botón Volver
-## turquesa. El título, las etiquetas y los encabezados de sección (SONIDO /
+## agarrador redondo, interruptores de píldora, botones de calidad con estado
+## seleccionado y botón Volver. El título, las etiquetas y los encabezados de sección (SONIDO /
 ## CONTROLES / PANTALLA) tienen su aspecto en la escena.
 func _apply_styles() -> void:
 	_apply_ranges()
@@ -294,12 +288,13 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber", grabber)
 		slider.add_theme_icon_override("grabber_highlight", grabber_hi)
 		slider.add_theme_icon_override("grabber_disabled", grabber)
+		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
+		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
+		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Calidad: el preset elegido usa el estado seleccionado de UiTheme (tinta y
+	# borde crema), distinto del anillo amarillo del foco.
 	for button: Button in _quality_buttons:
-		UiTheme.style_button(button, UiTheme.ACCENT)
-		var chosen := button.get_theme_stylebox("pressed").duplicate() as StyleBoxFlat
-		chosen.border_color = UiTheme.ACCENT
-		button.add_theme_stylebox_override("hover_pressed", chosen)
-		button.add_theme_color_override("font_hover_pressed_color", UiTheme.TEXT_BRIGHT)
+		UiTheme.style_choice(button)
 	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)

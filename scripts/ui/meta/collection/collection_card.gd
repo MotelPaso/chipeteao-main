@@ -100,6 +100,11 @@ func set_photo(photo: Texture2D) -> void:
 	_art.set_photo(photo)
 
 
+## Tamaño en píxeles reales de la foto de la carta (lo que se le pide al estudio).
+func photo_pixels() -> Vector2i:
+	return _art.photo_pixels()
+
+
 ## Lleva la carta a su pose: escala y anillo según el foco y el mouse. Un solo
 ## tween por carta guardado en la metadata, así las pulsaciones rápidas lo
 ## redirigen en vez de apilar animaciones.
@@ -133,6 +138,13 @@ func play_entrance(delay: float) -> void:
 	tween.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "modulate", rest, entrance_time).set_delay(delay)
 	tween.tween_property(self, "scale", Vector2.ONE, entrance_time).set_delay(delay)
+	# La pantalla da el foco antes de la entrada: el anillo y el dibujo llegan
+	# a la pose de foco aquí, o el tween de pose muerto los dejaría apagados.
+	var lit := is_lit()
+	tween.tween_property(_focus_ring, "modulate:a", 1.0 if lit else 0.0, entrance_time) \
+			.set_delay(delay)
+	tween.tween_property(_art, "rotation_degrees", 0.0 if lit else _rest_tilt(),
+			entrance_time).set_delay(delay)
 	set_meta(POSE_TWEEN_KEY, tween)
 
 

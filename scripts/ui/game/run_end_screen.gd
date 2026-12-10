@@ -12,8 +12,9 @@ extends CanvasLayer
 ##
 ## Aspecto: la derrota cae grande con una sacudida y la victoria aterriza con
 ## un rebote y un brillo dorado en bucle; luego entran escalonados el panel
-## de estadísticas, las recompensas y los botones (~0.8 s; los botones
-## responden desde el inicio). Salir pasa por ScreenFade.leave_run, dueño de
+## de estadísticas, las recompensas y los botones (~0.8 s). Los botones se
+## eligen con ui_pick, no con ui_accept, y responden pasada la espera del hijo
+## PickGate: morir apretando Cruz no salta esta pantalla. Salir pasa por ScreenFade.leave_run, dueño de
 ## la limpieza, que mantiene el árbol en pausa durante el corte. Todos los
 ## tweens ignoran la escala de tiempo (una muerte puede caer en pleno
 ## hit-stop).
@@ -107,6 +108,8 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 @onready var _retry_button: Button = %RetryButton
 @onready var _change_character_button: Button = %ChangeCharacterButton
 @onready var _quit_button: Button = %QuitButton
+## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
+@onready var _pick_gate: PickGate = $PickGate
 
 var _entrance_tween: Tween = null
 var _shimmer_tween: Tween = null
@@ -122,7 +125,9 @@ func _ready() -> void:
 	# anclada en el titular en vez de deslizarlo por la pantalla.
 	_title_label.resized.connect(_center_title_pivot)
 	# Indicación de botones bajo los botones; sigue al último dispositivo.
-	_buttons_row.get_parent().add_child(InputHints.build([["ui_accept", accept_hint_text]]))
+	var hints := InputHints.build([[PickGate.PICK_ACTION, accept_hint_text]])
+	_buttons_row.get_parent().add_child(hints)
+	_pick_gate.hint = hints
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_change_character_button.pressed.connect(_on_change_character_pressed)
 	_quit_button.pressed.connect(_on_quit_pressed)
@@ -153,6 +158,7 @@ func open(victory: bool) -> void:
 	_rewards_label.visible = not _rewards_label.text.is_empty()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
+	_pick_gate.open()
 	_retry_button.grab_focus()
 	_play_entrance(ending)
 

@@ -34,16 +34,34 @@ const SOUND := &"streak"
 @export_group("Letra")
 ## Espacio extra entre letras, en píxeles.
 @export var letter_spacing: int = 1
+@export_group("Co-op (franja)")
+## Tamaño de letra en la franja de la partida, en píxeles.
+@export var compact_font_size: int = 16
+## Contorno en la franja, en píxeles.
+@export var compact_outline_size: int = 5
+## Escala con la que entra en la franja: más chica, así no tapa las vistas.
+@export var compact_slam_scale: float = 1.4
 
 ## Momentos (run_time) de las bajas recientes; se podan a window_seconds en cada baja.
 var _kill_times: Array[float] = []
 ## Índice más alto de tier_kills disparado en esta racha; -1 si ninguno.
 var _tier: int = -1
 var _tween: Tween
+## En la franja de co-op: ocupa su casilla fija y no cambia de tamaño.
+var _compact: bool = false
 
 
 func _ready() -> void:
 	add_theme_font_override("font", UiTheme.spaced_font(letter_spacing))
+
+
+## Pasa a la forma de la franja de co-op. La llama SeamStrip, que ya le dio
+## su casilla.
+func set_compact() -> void:
+	_compact = true
+	slam_scale = compact_slam_scale
+	add_theme_font_size_override("font_size", compact_font_size)
+	add_theme_constant_override("outline_size", compact_outline_size)
 
 
 ## Cuenta una baja nueva y dispara el texto si la racha cruzó un nivel.
@@ -74,7 +92,8 @@ func _pop(tier: int) -> void:
 	Sfx.play(SOUND)
 	text = tier_words[tier]
 	add_theme_color_override("font_color", tier_colors[tier])
-	reset_size()
+	if not _compact:
+		reset_size()
 	pivot_offset = size * 0.5
 	visible = true
 	modulate.a = 1.0

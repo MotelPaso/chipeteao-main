@@ -3,9 +3,10 @@ extends PanelContainer
 ## Una casilla de las franjas de equipo y de la fila de power-ups: un sticker
 ## del color de su tipo o rareza, con contorno de tinta y sombra dura, que
 ## lleva el ícono o, mientras no hay ícono, el glifo de dos letras del
-## catálogo en tinta, y una esquina con nivel, pilas, copias o segundos. Quien
-## la usa solo le pasa una entrada (show_entry) y, si la quiere chica,
-## set_compact; el aspecto vive aquí y en LoadoutTile.tscn.
+## catálogo en tinta, y una chapa de tinta en la esquina con nivel, pilas,
+## copias o segundos (aparte del glifo, para que «EC» y «N1» no se lean
+## juntos). Quien la usa solo le pasa una entrada (show_entry) y, si la quiere
+## chica, set_compact; el aspecto vive aquí y en LoadoutTile.tscn.
 ##
 ## Qué dibuja una casilla, en este orden:
 ##   1. el `icon` propio de la fila del catálogo;
@@ -13,8 +14,10 @@ extends PanelContainer
 ##      sin tocar código);
 ##   3. en tomos y objetos, el icono de su estadística o de su efecto especial
 ##      (ItemIcons / StatIcons, los mismos de la Colección);
-##   4. el glifo de dos letras sobre el color (o sobre la imagen de reemplazo
-##      con show_placeholder_art).
+##   4. en armas, evoluciones, tomos y objetos, el escudo de reserva
+##      (GameIcons.FALLBACK_PATH): ahí nunca se ve la sigla;
+##   5. el glifo de dos letras sobre el color (o sobre la imagen de reemplazo
+##      con show_placeholder_art), solo en los power-ups.
 
 ## Carpeta raíz de los íconos por id.
 const ICON_ROOT := "res://assets/icons/"
@@ -22,11 +25,15 @@ const ICON_ROOT := "res://assets/icons/"
 const ICON_PLACEHOLDER := "res://assets/icons/placeholder.png"
 ## Bibliotecas de íconos: subcarpetas de ICON_ROOT.
 const ICON_LIBRARY_WEAPONS := "weapons"
+const ICON_LIBRARY_EVOLUTIONS := "evolutions"
 const ICON_LIBRARY_TOMES := "tomes"
 const ICON_LIBRARY_ITEMS := "items"
 const ICON_LIBRARY_POWERUPS := "powerups"
 ## Bibliotecas cuyas filas de catálogo tienen icono de estadística (paso 3).
 const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITEMS]
+## Bibliotecas que, sin ícono propio, muestran el escudo de reserva (paso 4).
+const FALLBACK_LIBRARIES: Array[String] = [ICON_LIBRARY_WEAPONS, ICON_LIBRARY_EVOLUTIONS,
+		ICON_LIBRARY_TOMES, ICON_LIBRARY_ITEMS]
 
 @export_group("Recuadro")
 ## Grosor del contorno de tinta, en píxeles. El cuerpo toma el color de la
@@ -49,6 +56,18 @@ const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITE
 @export var placeholder_glyph_outline: int = 4
 ## Espacio extra entre las letras del glifo, en píxeles.
 @export var glyph_letter_spacing: int = 1
+## Píxeles que se le quitan abajo al glifo cuando hay chapa en la esquina: el
+## glifo sube la mitad y deja libre la chapa.
+@export var glyph_lift: float = 8.0
+@export_group("Esquina")
+## Fondo de la chapa de la esquina (nivel, pilas, copias, segundos).
+@export var corner_color: Color = UiTheme.INK
+## Color del texto de la chapa.
+@export var corner_text_color: Color = UiTheme.PAPER
+## Radio de las esquinas de la chapa, en píxeles.
+@export var corner_radius_px: int = 4
+## Márgenes internos de la chapa (horizontal, vertical), en píxeles.
+@export var corner_padding: Vector2 = Vector2(3.0, 0.0)
 @export_group("Casilla chica")
 ## Lado de la casilla chica (la de los objetos de la bolsa), en píxeles. El de
 ## la casilla normal es Custom Minimum Size en LoadoutTile.tscn.
@@ -57,7 +76,7 @@ const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITE
 @export var compact_glyph_font_size: int = 14
 ## Tamaño de fuente de la esquina en una casilla chica, en píxeles. El de la
 ## casilla normal es el de Corner en LoadoutTile.tscn.
-@export var compact_corner_font_size: int = 9
+@export var compact_corner_font_size: int = 11
 
 var _compact: bool = false
 ## Tamaño de la casilla normal (el de la escena), para volver de la chica.
@@ -71,6 +90,7 @@ var _normal_size: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	_glyph.add_theme_font_override("font", UiTheme.spaced_font(glyph_letter_spacing))
+	_style_corner()
 
 
 ## Achica la casilla (compact_size y sus fuentes). Llamar después de agregarla
@@ -89,7 +109,8 @@ func set_compact(on: bool) -> void:
 
 
 ## Pinta la casilla para `entry` = {glyph, library, entry_id, color, corner,
-## tip, icon, row}. `row` es la fila del catálogo (opcional): de ella sale el
+## tip, icon, row, text_only}. Con text_only (el «+N» de la bolsa) se ve solo
+## el glifo, sin escudo de reserva. `row` es la fila del catálogo (opcional): de ella sale el
 ## icono de estadística de tomos y objetos. Llamar después de agregarla al árbol.
 func show_entry(entry: Dictionary) -> void:
 	var color: Color = entry.color
@@ -108,6 +129,11 @@ func show_entry(entry: Dictionary) -> void:
 			if icon_path.is_empty() or on_placeholder else null
 	if stat_icon != null:
 		icon_path = ""
+		on_placeholder = false
+	elif (icon_path.is_empty() or on_placeholder) \
+			and FALLBACK_LIBRARIES.has(String(entry.get("library", ""))) \
+			and not bool(entry.get("text_only", false)):
+		icon_path = GameIcons.FALLBACK_PATH
 		on_placeholder = false
 	_stat_icon.visible = stat_icon != null
 	_stat_icon.texture = stat_icon
@@ -135,23 +161,41 @@ func show_entry(entry: Dictionary) -> void:
 func set_corner(text: String) -> void:
 	_corner.visible = not text.is_empty()
 	_corner.text = text
+	_glyph.offset_bottom = -glyph_lift if _corner.visible else 0.0
 
 
-## La textura que dibuja una casilla, en este orden: el `icon` propio de la
-## fila, luego la convención por id (assets/icons/<biblioteca>/<id>.png) y
+## La chapa de la esquina: texto claro sobre tinta, en la fuente de display.
+func _style_corner() -> void:
+	var box := UiTheme.flat(corner_color, corner_radius_px)
+	box.content_margin_left = corner_padding.x
+	box.content_margin_right = corner_padding.x
+	box.content_margin_top = corner_padding.y
+	box.content_margin_bottom = corner_padding.y
+	_corner.add_theme_stylebox_override("normal", box)
+	_corner.add_theme_color_override("font_color", corner_text_color)
+	_corner.add_theme_font_override("font", UiTheme.display_font())
+
+
+## La textura que dibuja una casilla, en este orden: el dibujo por id
+## (assets/icons/<biblioteca>/<id>.png, con el entry_id o el id de su fila), luego el `icon` propio de la fila y
 ## luego el reemplazo común; vacío si no hay ninguna. ResourceLoader.exists con
 ## el tipo es la comprobación que también sirve en una build exportada, donde
 ## el PNG va empacado como .ctex y FileAccess sobre el .png responde false.
 static func icon_path_for(entry: Dictionary) -> String:
-	var declared := String(entry.get("icon", ""))
-	if not declared.is_empty() and ResourceLoader.exists(declared, "Texture2D"):
-		return declared
 	var library := String(entry.get("library", ""))
-	var entry_id := String(entry.get("entry_id", ""))
-	if not library.is_empty() and not entry_id.is_empty():
+	# El id de la casilla y, si trae fila, el id de su fila de catálogo.
+	var ids: Array[String] = [String(entry.get("entry_id", ""))]
+	var row: Dictionary = entry.get("row", {})
+	ids.append(String(row.get("id", "")))
+	for entry_id: String in ids:
+		if library.is_empty() or entry_id.is_empty():
+			continue
 		var path := "%s%s/%s.png" % [ICON_ROOT, library, entry_id]
 		if ResourceLoader.exists(path, "Texture2D"):
 			return path
+	var declared := String(entry.get("icon", ""))
+	if not declared.is_empty() and ResourceLoader.exists(declared, "Texture2D"):
+		return declared
 	if ResourceLoader.exists(ICON_PLACEHOLDER, "Texture2D"):
 		return ICON_PLACEHOLDER
 	return ""

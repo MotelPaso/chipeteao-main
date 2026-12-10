@@ -497,6 +497,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | `Explored %d%%` | `Explorado %d%%` |
 | `N` (north, la chapa del minimapa) | `N` |
 | `Close` (indicación del botón que cierra el mapa de Tab) | Cerrar |
+| `Pick` (indicación del botón que elige bajo las cartas de mejora y en la pantalla de fin; su ícono es el de la acción `ui_pick`: E en teclado, Triángulo/Y en el control) | Elegir |
 | `Attack speed` en las celdas chicas del mapa de Tab (co-op) | Vel. de ataque |
 | `J%d K.O.` | `J%d K.O.` |
 | `%d/%d` (vida) | `%d/%d` |
@@ -1030,3 +1031,17 @@ evolución.
 | `Survive 25 minutes in one run.` | Sobrevive 25 minutos en una incursión. |
 | `Defeat what sleeps beneath the Hollow Woods.` | Derrota a lo que duerme bajo el Bosque Hueco. |
 | `Unearth and defeat the tomb-thing of the Ash Dunes.` | Desentierra y derrota a la cosa sepulcral de las Dunas de Ceniza. |
+
+## HUD de co-op
+
+Cada jugador ve su bloque en su propia vista; lo de toda la partida va una
+sola vez en la franja sobre la costura entre las vistas. Los términos de la
+franja (Nv, reloj, E·V, Bajas, clima) son los mismos de solitario.
+
+| Inglés | Español |
+|---|---|
+| `Items %d` (contador del bloque de cada jugador; la lista está en su mapa de Tab) | Objetos %d |
+| `DOWN` (aviso en la vista del jugador caído) | CAÍDO |
+| `Wait for a teammate` (línea bajo ese aviso) | Espera a un compañero |
+| `%s · %s` (tarjeta de aviso en la franja: título · línea de abajo) | %s · %s |
+| `%s · %s` (varios climas a la vez en la ficha de la franja) | %s · %s |

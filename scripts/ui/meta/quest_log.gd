@@ -54,7 +54,8 @@ func play_entrance() -> void:
 	for child: Node in _list.get_children():
 		var card := child as QuestCard
 		if card != null:
-			card.play_entrance(_card_delay(index))
+			card.play_entrance(MenuNav.stagger_delay(index, card_stagger,
+				card_stagger_cap, card_stagger_shrink))
 			index += 1
 
 
@@ -116,14 +117,3 @@ func _on_claim_pressed(quest_id: String, card: QuestCard) -> void:
 	if SaveData.claim_quest(quest_id) <= 0:
 		return
 	payoff(card, before, SaveData.shards, &"gem_pickup")
-
-
-## Espera de la tarjeta número `index` (desde 0): cada paso es más corto que
-## el anterior (card_stagger_shrink) y se detiene en card_stagger_cap.
-func _card_delay(index: int) -> float:
-	var delay := 0.0
-	var step := card_stagger
-	for i in mini(index, card_stagger_cap):
-		delay += step
-		step *= card_stagger_shrink
-	return delay

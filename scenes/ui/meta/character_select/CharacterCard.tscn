@@ -93,6 +93,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_portrait")
 
 [node name="Face" type="TextureRect" parent="Unlocked/Portrait"]
 visible = false
+texture_filter = 4
 editor_description = "La cara del raider: una foto de su cuerpo 3D que saca PortraitStudio al abrir el selector. Mientras no llega (o si el raider no tiene modelo) se ve la inicial."
 layout_mode = 1
 anchors_preset = 15

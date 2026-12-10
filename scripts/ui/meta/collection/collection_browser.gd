@@ -67,10 +67,9 @@ var _entrance_tween: Tween = null
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	UiTheme.style_button(_back_button)
-	_back_button.pressed.connect(_on_back_pressed)
-	_hints_slot.add_child(InputHints.build([["ui_cancel", back_hint]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
+			[["ui_cancel", back_hint]])
 	# Un control que recorre las cartas debe ver siempre la enfocada.
 	_scroll.follow_focus = true
 	_entries = CollectionEntries.entries(category)
@@ -80,7 +79,10 @@ func _ready() -> void:
 	_build_cards()
 	_scroll.resized.connect(_update_grid_columns)
 	_update_grid_columns()
-	_request_photos()
+	var studio := _studio()
+	if studio != null:
+		studio.sizes_changed.connect(_request_photos)
+		_detail.layout_ready.connect(_request_photos)
 	var start := _resume_card()
 	if start != null:
 		_detail.show_entry(_by_id[start.entry_id], false)
@@ -88,6 +90,7 @@ func _ready() -> void:
 		start.grab_focus()
 	else:
 		_back_button.grab_focus()
+	_detail.reserve_for(category, _entries)
 	# Una sola entrada: las cartas entran una tras otra y el resto funde; el
 	# contenido no se desliza además.
 	MenuNav.arrive(_layout, false)
@@ -96,9 +99,7 @@ func _ready() -> void:
 
 ## Esc / B vuelve al submenú, igual que en el resto de los menús.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
-		get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_back_pressed)
 
 
 func _on_back_pressed() -> void:
@@ -135,34 +136,33 @@ func _update_grid_columns() -> void:
 	CollectionFocus.link(_cards, _cards_grid.columns, _back_button, _resume_card())
 
 
-## Fotos de las cartas: las que ya están en memoria se ponen al instante; las
-## que faltan las saca el estudio de a una y avisan con su señal.
+## Fotos de las cartas y del detalle, cada una al tamaño real de su recuadro
+## (lo vuelve a pedir el estudio con sizes_changed cuando la ventana cambia).
+## Las ya sacadas llegan al instante; las demás, de a una.
 func _request_photos() -> void:
+	for card: CollectionCard in _cards:
+		_request_photo(card.entry_id, card.photo_pixels(), _on_card_photo, false)
+	_show_detail_photo(_detail.entry_id)
+
+
+## Pide al estudio de la categoría la foto de esa entrada para un recuadro de
+## `pixels`. Las categorías sin fotos no hacen nada.
+func _request_photo(entry_id: String, pixels: Vector2i, done: Callable,
+		urgent: bool) -> void:
+	if not _by_id.has(entry_id):
+		return
+	var entry := _by_id[entry_id]
 	match category:
 		CollectionEntries.RAIDERS:
-			var rows: Array[Dictionary] = []
-			for entry: Dictionary in _entries:
-				var face := PortraitStudio.cached_face(String(entry.id))
-				if face != null:
-					_card_for(String(entry.id)).set_photo(face)
-				else:
-					rows.append(entry.row as Dictionary)
-			_raider_studio.face_ready.connect(_on_photo_ready)
-			_raider_studio.shoot_rows(rows)
+			_raider_studio.request(entry.row as Dictionary, pixels, done, urgent)
 		CollectionEntries.ENEMIES:
-			for entry: Dictionary in _entries:
-				var photo := EnemyStudio.cached_photo(String(entry.id))
-				if photo != null:
-					_card_for(String(entry.id)).set_photo(photo)
-			_enemy_studio.photo_ready.connect(_on_photo_ready)
-			_enemy_studio.shoot_entries(_entries)
+			_enemy_studio.request(entry, pixels, done, urgent)
 
 
-func _on_photo_ready(entry_id: String, photo: Texture2D) -> void:
+func _on_card_photo(entry_id: String, photo: Texture2D) -> void:
 	var card := _card_for(entry_id)
 	if card != null:
 		card.set_photo(photo)
-	_detail.set_photo(entry_id, photo)
 
 
 func _on_card_highlighted(entry_id: String) -> void:
@@ -174,15 +174,25 @@ func _on_card_highlighted(entry_id: String) -> void:
 	_back_button.focus_neighbor_bottom = _back_button.get_path_to(_card_for(entry_id))
 
 
-## La foto ya sacada de esa entrada, para el dibujo grande del detalle.
+## La foto del detalle, sacada a su tamaño y antes que las de las cartas (la
+## de la carta no se agranda: mientras llega se ve la inicial). Con retrato
+## vivo no se pide: el detalle muestra una sola imagen, y es la viva.
 func _show_detail_photo(entry_id: String) -> void:
-	var photo: Texture2D = null
+	if _studio() == null or _card_for(entry_id) == null:
+		return
+	if _detail.entry_id == entry_id and _detail.live_portrait() != null:
+		return
+	_request_photo(entry_id, _detail.photo_pixels(), _detail.set_photo, true)
+
+
+## El estudio de la categoría, o null si sus entradas no llevan foto.
+func _studio() -> PhotoStudio:
 	match category:
 		CollectionEntries.RAIDERS:
-			photo = PortraitStudio.cached_face(entry_id)
+			return _raider_studio
 		CollectionEntries.ENEMIES:
-			photo = EnemyStudio.cached_photo(entry_id)
-	_detail.set_photo(entry_id, photo)
+			return _enemy_studio
+	return null
 
 
 func _card_for(entry_id: String) -> CollectionCard:
@@ -208,7 +218,8 @@ func _resume_card() -> CollectionCard:
 ## el primer frame.
 func _play_entrance() -> void:
 	for i in _cards.size():
-		_cards[i].play_entrance(_card_delay(i))
+		_cards[i].play_entrance(MenuNav.stagger_delay(i, card_stagger,
+				card_stagger_cap, card_stagger_shrink))
 	if _entrance_tween != null and _entrance_tween.is_valid():
 		_entrance_tween.kill()
 	_entrance_tween = create_tween().set_parallel()
@@ -217,14 +228,3 @@ func _play_entrance() -> void:
 		section.modulate.a = 0.0
 		_entrance_tween.tween_property(section, "modulate:a", 1.0, entrance_fade_time) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-## Espera de la carta número `index` (desde 0): cada paso es más corto que el
-## anterior (card_stagger_shrink) y se detiene en card_stagger_cap.
-func _card_delay(index: int) -> float:
-	var delay := 0.0
-	var step := card_stagger
-	for i in mini(index, card_stagger_cap):
-		delay += step
-		step *= card_stagger_shrink
-	return delay
