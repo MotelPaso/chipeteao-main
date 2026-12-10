@@ -82,6 +82,7 @@ func _ready() -> void:
 	var studio := _studio()
 	if studio != null:
 		studio.sizes_changed.connect(_request_photos)
+		_detail.layout_ready.connect(_request_photos)
 	var start := _resume_card()
 	if start != null:
 		_detail.show_entry(_by_id[start.entry_id], false)
@@ -89,6 +90,7 @@ func _ready() -> void:
 		start.grab_focus()
 	else:
 		_back_button.grab_focus()
+	_detail.reserve_for(category, _entries)
 	# Una sola entrada: las cartas entran una tras otra y el resto funde; el
 	# contenido no se desliza además.
 	MenuNav.arrive(_layout, false)
@@ -172,14 +174,14 @@ func _on_card_highlighted(entry_id: String) -> void:
 	_back_button.focus_neighbor_bottom = _back_button.get_path_to(_card_for(entry_id))
 
 
-## La foto del detalle, sacada a su tamaño y antes que las de las cartas.
-## Mientras llega se ve la de la carta, achicada y suave (mipmaps).
+## La foto del detalle, sacada a su tamaño y antes que las de las cartas (la
+## de la carta no se agranda: mientras llega se ve la inicial). Con retrato
+## vivo no se pide: el detalle muestra una sola imagen, y es la viva.
 func _show_detail_photo(entry_id: String) -> void:
-	var studio := _studio()
-	var card := _card_for(entry_id)
-	if studio == null or card == null:
+	if _studio() == null or _card_for(entry_id) == null:
 		return
-	_detail.set_photo(entry_id, studio.cached(entry_id, card.photo_pixels()))
+	if _detail.entry_id == entry_id and _detail.live_portrait() != null:
+		return
 	_request_photo(entry_id, _detail.photo_pixels(), _detail.set_photo, true)
 
 

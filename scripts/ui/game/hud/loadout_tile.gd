@@ -14,8 +14,10 @@ extends PanelContainer
 ##      sin tocar código);
 ##   3. en tomos y objetos, el icono de su estadística o de su efecto especial
 ##      (ItemIcons / StatIcons, los mismos de la Colección);
-##   4. el glifo de dos letras sobre el color (o sobre la imagen de reemplazo
-##      con show_placeholder_art).
+##   4. en armas, evoluciones, tomos y objetos, el escudo de reserva
+##      (GameIcons.FALLBACK_PATH): ahí nunca se ve la sigla;
+##   5. el glifo de dos letras sobre el color (o sobre la imagen de reemplazo
+##      con show_placeholder_art), solo en los power-ups.
 
 ## Carpeta raíz de los íconos por id.
 const ICON_ROOT := "res://assets/icons/"
@@ -23,11 +25,15 @@ const ICON_ROOT := "res://assets/icons/"
 const ICON_PLACEHOLDER := "res://assets/icons/placeholder.png"
 ## Bibliotecas de íconos: subcarpetas de ICON_ROOT.
 const ICON_LIBRARY_WEAPONS := "weapons"
+const ICON_LIBRARY_EVOLUTIONS := "evolutions"
 const ICON_LIBRARY_TOMES := "tomes"
 const ICON_LIBRARY_ITEMS := "items"
 const ICON_LIBRARY_POWERUPS := "powerups"
 ## Bibliotecas cuyas filas de catálogo tienen icono de estadística (paso 3).
 const STAT_ICON_LIBRARIES: Array[String] = [ICON_LIBRARY_TOMES, ICON_LIBRARY_ITEMS]
+## Bibliotecas que, sin ícono propio, muestran el escudo de reserva (paso 4).
+const FALLBACK_LIBRARIES: Array[String] = [ICON_LIBRARY_WEAPONS, ICON_LIBRARY_EVOLUTIONS,
+		ICON_LIBRARY_TOMES, ICON_LIBRARY_ITEMS]
 
 @export_group("Recuadro")
 ## Grosor del contorno de tinta, en píxeles. El cuerpo toma el color de la
@@ -103,7 +109,8 @@ func set_compact(on: bool) -> void:
 
 
 ## Pinta la casilla para `entry` = {glyph, library, entry_id, color, corner,
-## tip, icon, row}. `row` es la fila del catálogo (opcional): de ella sale el
+## tip, icon, row, text_only}. Con text_only (el «+N» de la bolsa) se ve solo
+## el glifo, sin escudo de reserva. `row` es la fila del catálogo (opcional): de ella sale el
 ## icono de estadística de tomos y objetos. Llamar después de agregarla al árbol.
 func show_entry(entry: Dictionary) -> void:
 	var color: Color = entry.color
@@ -122,6 +129,11 @@ func show_entry(entry: Dictionary) -> void:
 			if icon_path.is_empty() or on_placeholder else null
 	if stat_icon != null:
 		icon_path = ""
+		on_placeholder = false
+	elif (icon_path.is_empty() or on_placeholder) \
+			and FALLBACK_LIBRARIES.has(String(entry.get("library", ""))) \
+			and not bool(entry.get("text_only", false)):
+		icon_path = GameIcons.FALLBACK_PATH
 		on_placeholder = false
 	_stat_icon.visible = stat_icon != null
 	_stat_icon.texture = stat_icon
@@ -164,21 +176,26 @@ func _style_corner() -> void:
 	_corner.add_theme_font_override("font", UiTheme.display_font())
 
 
-## La textura que dibuja una casilla, en este orden: el `icon` propio de la
-## fila, luego la convención por id (assets/icons/<biblioteca>/<id>.png) y
+## La textura que dibuja una casilla, en este orden: el dibujo por id
+## (assets/icons/<biblioteca>/<id>.png, con el entry_id o el id de su fila), luego el `icon` propio de la fila y
 ## luego el reemplazo común; vacío si no hay ninguna. ResourceLoader.exists con
 ## el tipo es la comprobación que también sirve en una build exportada, donde
 ## el PNG va empacado como .ctex y FileAccess sobre el .png responde false.
 static func icon_path_for(entry: Dictionary) -> String:
-	var declared := String(entry.get("icon", ""))
-	if not declared.is_empty() and ResourceLoader.exists(declared, "Texture2D"):
-		return declared
 	var library := String(entry.get("library", ""))
-	var entry_id := String(entry.get("entry_id", ""))
-	if not library.is_empty() and not entry_id.is_empty():
+	# El id de la casilla y, si trae fila, el id de su fila de catálogo.
+	var ids: Array[String] = [String(entry.get("entry_id", ""))]
+	var row: Dictionary = entry.get("row", {})
+	ids.append(String(row.get("id", "")))
+	for entry_id: String in ids:
+		if library.is_empty() or entry_id.is_empty():
+			continue
 		var path := "%s%s/%s.png" % [ICON_ROOT, library, entry_id]
 		if ResourceLoader.exists(path, "Texture2D"):
 			return path
+	var declared := String(entry.get("icon", ""))
+	if not declared.is_empty() and ResourceLoader.exists(declared, "Texture2D"):
+		return declared
 	if ResourceLoader.exists(ICON_PLACEHOLDER, "Texture2D"):
 		return ICON_PLACEHOLDER
 	return ""

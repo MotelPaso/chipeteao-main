@@ -1,9 +1,10 @@
 class_name ItemIcons
 extends RefCounted
-## Icono de un objeto o de un tomo del catálogo, para la Colección. Un objeto
-## con comportamiento especial (`kind`: imán, veneno, arañas…) lleva un SVG
-## propio de assets/ui/icons/items/; los demás usan el icono de la estadística
-## que suben (StatIcons). Nunca falla: sin icono propio ni efectos devuelve el
+## Icono de un objeto o de un tomo del catálogo, para la Colección y el HUD.
+## Orden: el dibujo propio del objeto (GameIcons: assets/icons/items/<id>.png);
+## si no hay, el `icon` de su fila del catálogo; si no, el SVG de su `kind`
+## (imán, veneno, arañas…) en assets/ui/icons/items/; y si no, el icono de la
+## estadística que sube (StatIcons). Nunca falla: sin nada de eso devuelve el
 ## icono de respaldo de StatIcons.
 ##
 ## Es estático y nunca va en una escena: edita los valores aquí.
@@ -24,7 +25,10 @@ const KIND_FILES: Dictionary[String, String] = {
 
 ## El icono de esa fila de ItemCatalog o de Tome.TOME_LIBRARY.
 static func texture(row: Dictionary) -> Texture2D:
-	# Un `icon` en la fila (ruta res:// del SVG) manda sobre todo.
+	var drawn := GameIcons.item(String(row.get("id", "")))
+	if drawn != null:
+		return drawn
+	# Un `icon` en la fila (ruta res:// del SVG) va antes que el del `kind`.
 	var icon_path := String(row.get("icon", ""))
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path, "Texture2D"):
 		return load(icon_path) as Texture2D

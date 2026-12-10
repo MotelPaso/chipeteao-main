@@ -1,10 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/collection/collection_detail.gd" id="1_detail"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/collection/CollectionArt.tscn" id="2_art"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="3_display"]
 
 [node name="CollectionDetail" type="PanelContainer"]
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(440, 0)
 mouse_filter = 2
 script = ExtResource("1_detail")
 
@@ -17,10 +18,10 @@ mouse_filter = 2
 editor_description = "Sin anclas: collection_detail.gd le da el tamaño de Body, así mover su posición al deslizar no cambia su ancho."
 layout_mode = 0
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 12
 
 [node name="ArtSlot" type="Control" parent="Body/Content"]
-editor_description = "El dibujo grande (Art). La foto de un raider o un enemigo se saca al tamaño real de este hueco (collection_detail.gd, photo_pixels)."
+editor_description = "El dibujo grande: se queda con el alto que deja Info. Abajo el marco (Art); encima, en un raider o un enemigo descubierto, el retrato 3D vivo que collection_detail.gd pone en LiveSlot."
 custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 size_flags_vertical = 3
@@ -33,42 +34,120 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 
+[node name="LiveSlot" type="Control" parent="Body/Content/ArtSlot"]
+unique_name_in_owner = true
+editor_description = "Aquí va el retrato vivo (CharacterPortrait o EnemyPortrait), con el mismo inset que la foto del marco."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = -3.0
+offset_bottom = -3.0
+mouse_filter = 2
+
 [node name="Info" type="VBoxContainer" parent="Body/Content"]
-editor_description = "Su alto mínimo alcanza para el caso más largo (descripción de tres líneas y cuatro estadísticas), así el dibujo no cambia de tamaño al pasar de una entrada a otra."
-custom_minimum_size = Vector2(0, 286)
+unique_name_in_owner = true
+editor_description = "Su alto mínimo lo calcula collection_detail.gd (reserve_for) con la entrada más larga de la categoría: el dibujo no cambia de tamaño al pasar de una entrada a otra y no quedan huecos."
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Head" type="VBoxContainer" parent="Body/Content/Info"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="Name" type="Label" parent="Body/Content/Info"]
+[node name="Name" type="Label" parent="Body/Content/Info/Head"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("3_display")
+theme_override_font_sizes/font_size = 34
 text = "Nombre"
-horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Caption" type="Label" parent="Body/Content/Info"]
-unique_name_in_owner = true
+[node name="CaptionRow" type="HBoxContainer" parent="Body/Content/Info/Head"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.78, 0.5, 1)
-theme_override_font_sizes/font_size = 14
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Body/Content/Info/Head/CaptionRow"]
+unique_name_in_owner = true
+editor_description = "Tipo o rareza, en una chapa del color de la entrada (collection_detail.gd)."
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "Línea corta"
-horizontal_alignment = 1
-autowrap_mode = 3
 
 [node name="Text" type="Label" parent="Body/Content/Info"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 19
 text = "Descripción de la entrada."
 autowrap_mode = 3
 
-[node name="Lines" type="VBoxContainer" parent="Body/Content/Info"]
+[node name="GapText" type="Control" parent="Body/Content/Info"]
+editor_description = "Separador elástico: reparte el alto que sobra en las entradas más cortas, así no queda un hueco abajo."
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Stats" type="GridContainer" parent="Body/Content/Info"]
 unique_name_in_owner = true
-editor_description = "Las líneas de estadística; las arma collection_detail.gd (grupo Líneas)."
+editor_description = "Estadísticas con número grande e icono, de a dos por fila; las arma collection_detail.gd (grupo Estadísticas)."
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="Notes" type="VBoxContainer" parent="Body/Content/Info"]
+unique_name_in_owner = true
+editor_description = "Notas a todo el ancho (la pasiva de un raider), con su icono."
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="GapStats" type="Control" parent="Body/Content/Info"]
+editor_description = "Separador elástico: reparte el alto que sobra en las entradas más cortas, así no queda un hueco abajo."
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="How" type="VBoxContainer" parent="Body/Content/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="HowTitle" type="Label" parent="Body/Content/Info/How"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.651, 0.169, 1)
+theme_override_font_sizes/font_size = 15
+text = "Cómo se consigue"
+
+[node name="HowText" type="Label" parent="Body/Content/Info/How"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 18
+text = "Sale de los cofres."
+autowrap_mode = 3
+
+[node name="GapHow" type="Control" parent="Body/Content/Info"]
+editor_description = "Separador elástico: reparte el alto que sobra en las entradas más cortas, así no queda un hueco abajo."
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Counters" type="HFlowContainer" parent="Body/Content/Info"]
+unique_name_in_owner = true
+editor_description = "Contadores (recogido, abatidos, incursiones, victorias) con el número grande; los arma collection_detail.gd."
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 22
+theme_override_constants/v_separation = 4

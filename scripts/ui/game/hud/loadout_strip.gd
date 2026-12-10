@@ -127,7 +127,8 @@ func gather_build(body: Node = null) -> Array[Dictionary]:
 					else UpgradePool.weapon_display_name(weapon.name)
 			entries.append({
 				"glyph": LoadoutTile.catalog_glyph(row, title),
-				"library": LoadoutTile.ICON_LIBRARY_WEAPONS,
+				"library": LoadoutTile.ICON_LIBRARY_EVOLUTIONS if weapon.evolved \
+						else LoadoutTile.ICON_LIBRARY_WEAPONS,
 				"entry_id": UpgradePool.weapon_id_for_node(weapon.name),
 				"color": evolved_weapon_color if weapon.evolved else weapon_color,
 				# Siempre el NIVEL del arma, también evolucionada (el borde ámbar
@@ -210,6 +211,8 @@ func _fit(entries: Array[Dictionary]) -> Array[Dictionary]:
 		"library": String(entries[-1].get("library", "")),
 		"color": overflow_color, "corner": "", "icon": "",
 		"tip": overflow_tip_format % hidden,
+		# Es un contador, no un objeto: se lee su texto, nunca el escudo de reserva.
+		"text_only": true,
 	})
 	return fitted
 

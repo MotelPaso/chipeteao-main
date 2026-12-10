@@ -61,7 +61,7 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 ## Sombra dura de la ficha (desplazamiento en píxeles).
 @export var icon_shadow_offset: Vector2 = Vector2(0.0, 4.0)
 ## Stat de una carta de arma (WEAPON_STAT_DEFS de UpgradePool) -> icono de
-## StatIcons. Un stat que no está aquí muestra la sigla del arma.
+## StatIcons. Un stat que no está aquí muestra el ícono del arma (GameIcons).
 @export var weapon_stat_icons: Dictionary[String, String] = {
 	"damage": "damage",
 	"size": "area",
@@ -159,7 +159,7 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 		ribbon = new_weapon_ribbon
 		description = _sentence(String(weapon.get("flavor", "")))
 		font_size = flavor_font_size
-		_show_glyph(String(weapon.get("glyph", "")))
+		_show_texture(GameIcons.weapon(String(entry.get("weapon_id", ""))))
 	elif kind == "tome":
 		if is_new:
 			body_color = new_tome_color
@@ -224,8 +224,9 @@ func _set_description(text: String, font_size: int) -> void:
 	_desc_label.visible = not _desc_label.text.is_empty()
 
 
-## Icono de una carta de arma: el de su primer stat, o la sigla del arma si
-## ese stat no tiene icono (cartas propias del arma, rebotes, empuje).
+## Icono de una carta de arma: el de su primer stat, o el ícono del arma si
+## ese stat no tiene icono (cartas propias del arma, rebotes, empuje). Sin
+## stat ni arma, el escudo de reserva.
 func _show_entry_icon(entry: Dictionary) -> void:
 	var effects: Array = entry.get("effects", [])
 	if not effects.is_empty():
@@ -235,10 +236,10 @@ func _show_entry_icon(entry: Dictionary) -> void:
 			return
 	var target := String(entry.get("target", ""))
 	if target.begins_with(WEAPON_TARGET_PREFIX):
-		var weapon := UpgradePool.weapon_by_node(target.get_slice("/", 1))
-		_show_glyph(String(weapon.get("glyph", "")))
+		var node_name := target.get_slice("/", 1)
+		_show_texture(GameIcons.weapon(UpgradePool.weapon_id_for_node(node_name)))
 		return
-	_show_stat_icon("")
+	_show_texture(GameIcons.fallback())
 
 
 func _show_stat_icon(stat: String) -> void:
@@ -248,12 +249,12 @@ func _show_stat_icon(stat: String) -> void:
 	_glyph.visible = false
 
 
-## Las armas no tienen dibujo propio: la ficha lleva su sigla en grande.
-func _show_glyph(glyph: String) -> void:
+## Un dibujo propio (arma, reserva) en la ficha; la sigla nunca se muestra.
+func _show_texture(texture: Texture2D) -> void:
 	_icon_slot.visible = true
-	_icon.visible = false
-	_glyph.text = glyph
-	_glyph.visible = true
+	_icon.texture = texture
+	_icon.visible = true
+	_glyph.visible = false
 
 
 ## Chapa del arma que mejora la carta, con su nivel actual y el siguiente.

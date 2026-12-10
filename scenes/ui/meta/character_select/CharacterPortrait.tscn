@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/ui/meta/character_select/character_portrait.gd" id="1_portrait"]
 [ext_resource type="PackedScene" uid="uid://kmmhqyfs65a3" path="res://scenes/player/SealRig.tscn" id="2_rig"]
+[ext_resource type="Script" path="res://scripts/ui/meta/photo/portrait_spin.gd" id="3_spin"]
+[ext_resource type="Shader" path="res://assets/ui/radial_spot.gdshader" id="4_spot"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_backdrop"]
 resource_local_to_scene = true
@@ -16,17 +18,8 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="Gradient" id="Gradient_spot"]
-offsets = PackedFloat32Array(0, 0.55, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_spot"]
-gradient = SubResource("Gradient_spot")
-width = 128
-height = 128
-fill = 1
-fill_from = Vector2(0.5, 0.62)
-fill_to = Vector2(0.5, 0.0)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spot"]
+shader = ExtResource("4_spot")
 
 [sub_resource type="Environment" id="Environment_stage"]
 background_mode = 1
@@ -36,10 +29,11 @@ ambient_light_color = Color(0.82, 0.86, 0.95, 1)
 ambient_light_energy = 0.35
 
 [node name="CharacterPortrait" type="Control"]
+editor_description = "Se gira arrastrando con el mouse o con el stick derecho (hijo Spin)."
 custom_minimum_size = Vector2(0, 150)
 layout_mode = 3
 anchors_preset = 0
-mouse_filter = 2
+mouse_default_cursor_shape = 6
 script = ExtResource("1_portrait")
 
 [node name="Backdrop" type="Panel" parent="."]
@@ -51,8 +45,9 @@ anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_backdrop")
 
-[node name="Spot" type="TextureRect" parent="."]
-editor_description = "Foco de luz detrás del cuerpo: un degradado radial blanco que character_portrait.gd tiñe con el color del raider (spot_alpha)."
+[node name="Spot" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_spot")
+editor_description = "Foco de luz detrás del cuerpo: un degradado radial (shader radial_spot) que character_portrait.gd tiñe con el color del raider (spot_alpha). Sin textura: liso a cualquier resolución."
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -62,8 +57,6 @@ offset_top = 2.0
 offset_right = -2.0
 offset_bottom = -2.0
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_spot")
-expand_mode = 1
 
 [node name="Monogram" type="Label" parent="."]
 editor_description = "Inicial de respaldo: solo se ve cuando el raider no tiene cuerpo 3D que mostrar."
@@ -91,7 +84,7 @@ mouse_filter = 2
 expand_mode = 1
 
 [node name="Viewport" type="SubViewport" parent="."]
-editor_description = "character_portrait.gd le da los píxeles reales del retrato y lo hace dibujar una vez por raider (Update Mode: Disabled)."
+editor_description = "character_portrait.gd le da los píxeles reales del retrato y lo deja en «When Visible» mientras muestra un cuerpo (Update Mode: Disabled hasta entonces)."
 own_world_3d = true
 transparent_bg = true
 msaa_3d = 2
@@ -129,3 +122,7 @@ fov = 28.0
 [node name="Pivot" type="Node3D" parent="Viewport/Stage"]
 
 [node name="Rig" parent="Viewport/Stage/Pivot" instance=ExtResource("2_rig")]
+
+[node name="Spin" type="Node" parent="."]
+editor_description = "Giro a mano del retrato: arrastre del mouse y stick derecho, con inercia y regreso a la pose de frente (grupos Giro y Regreso)."
+script = ExtResource("3_spin")

@@ -1,0 +1,31 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/meta/collection/enemy_portrait.gd" id="1_portrait"]
+[ext_resource type="PackedScene" path="res://scenes/ui/meta/collection/EnemyStage.tscn" id="2_stage"]
+[ext_resource type="Script" path="res://scripts/ui/meta/photo/portrait_spin.gd" id="3_spin"]
+
+[node name="EnemyPortrait" type="Control"]
+editor_description = "Retrato vivo del enemigo; se gira arrastrando con el mouse o con el stick derecho (hijo Spin)."
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_default_cursor_shape = 6
+script = ExtResource("1_portrait")
+
+[node name="View" type="TextureRect" parent="."]
+texture_filter = 4
+editor_description = "Muestra lo que dibuja Stage (a los píxeles reales del retrato); la textura la pone enemy_portrait.gd."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Stage" parent="." instance=ExtResource("2_stage")]
+editor_description = "enemy_portrait.gd le da los píxeles reales del retrato y lo deja en «When Visible» mientras muestra un cuerpo."
+
+[node name="Spin" type="Node" parent="."]
+editor_description = "Giro a mano del retrato: arrastre del mouse y stick derecho, con inercia y regreso a la pose de frente (grupos Giro y Regreso)."
+script = ExtResource("3_spin")

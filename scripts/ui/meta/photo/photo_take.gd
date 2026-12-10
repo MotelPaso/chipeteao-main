@@ -126,24 +126,34 @@ func _keep(image: Image) -> void:
 ## rectángulo puede pasarse del borde de la medición: ahí se ve más escena.
 func _crop_camera(used: Rect2i, measured: Vector2) -> void:
 	var aspect := float(_pixels.x) / float(maxi(_pixels.y, 1))
-	var air := float(maxi(used.size.x, used.size.y)) * _margin
-	var fit := aspect if _bust_aspect <= 0.0 else _bust_aspect
+	crop_frustum(_camera, used, measured, aspect, _margin, _bust_aspect)
+
+
+## Recorta `camera` (en perspectiva normal al medir) al rectángulo `used` de
+## una imagen de tamaño `measured` que ella dibujó, más `margin` de aire (como
+## fracción del lado largo de `used`), para un recuadro de aspecto `aspect`
+## (ancho/alto). `bust_aspect` como en _init. También la usa el retrato vivo
+## de enemigos (EnemyPortrait) con lo que mide de su propio escenario.
+static func crop_frustum(camera: Camera3D, used: Rect2i, measured: Vector2,
+		aspect: float, margin: float, bust_aspect: float = 0.0) -> void:
+	var air := float(maxi(used.size.x, used.size.y)) * margin
+	var fit := aspect if bust_aspect <= 0.0 else bust_aspect
 	var width := maxf(used.size.x + air * 2.0, (used.size.y + air * 2.0) * fit)
 	var height := width / fit
 	var center := Vector2(used.get_center())
-	if _bust_aspect > 0.0:
+	if bust_aspect > 0.0:
 		# El busto nunca corta la cabeza ni los costados; la foto toma de él
 		# la franja central con su aspecto.
 		center.y = float(used.position.y) - air + height * 0.5
-		if aspect >= _bust_aspect:
+		if aspect >= bust_aspect:
 			height = width / aspect
 		else:
 			width = height * aspect
 	# Medidas del plano cercano de la toma de medición (fov vertical).
-	var half_h := _camera.near * tan(deg_to_rad(_camera.fov) * 0.5)
+	var half_h := camera.near * tan(deg_to_rad(camera.fov) * 0.5)
 	var half_w := half_h * measured.x / measured.y
 	var offset := Vector2(
 			(center.x / measured.x - 0.5) * half_w * 2.0,
 			(0.5 - center.y / measured.y) * half_h * 2.0)
-	_camera.set_frustum(height / measured.y * half_h * 2.0, offset,
-			_camera.near, _camera.far)
+	camera.set_frustum(height / measured.y * half_h * 2.0, offset,
+			camera.near, camera.far)
