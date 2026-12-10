@@ -202,6 +202,26 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Dawn (el golpe más fuerte de Mythos) | Amanecer |
 | Safe circle | Círculo a salvo |
 | Fire zone | Zona de fuego |
+| Solar corona (ataque de Mythos: anillos de orbes con huecos que giran) | Corona solar |
+| Fire curtain (ataque de Mythos: una pared de orbes que barre la arena; se cruza por un hueco) | Cortina de fuego |
+| Ember spiral (ataque de Mythos, segunda fase: brazos de orbes que giran) | Espiral de brasas |
+| Sunbeam (ataque de Mythos, segunda fase: haces que barren la arena; se saltan) | Rayo solar |
+| Solar judgement (ataque de Mythos, segunda fase: un damero de casillas que estallan por turnos) | Juicio solar |
+| `Solar judgement! Leave the lit squares` (aviso del Juicio solar) | ¡Juicio solar! Sal de las casillas encendidas |
+| Harassment (los dardos que Mythos lanza de fondo entre un ataque y otro) | Hostigamiento |
+| Orb / Dart (los proyectiles de los ataques de patrón de Mythos; el dardo se salta) | Orbe / Dardo |
+| Sun feather (la pluma dorada que suelta Mythos; juntarlas carga el golpe solar) | Pluma solar |
+| Solar strike (el rayo dorado que cae sobre Mythos cuando el equipo junta las plumas) | Golpe solar |
+| `Collect %d golden feathers for the solar strike` (aviso la primera vez que caen plumas) | Junta %d plumas doradas para el golpe solar |
+| `Solar strike!` (aviso del golpe solar) | ¡Golpe solar! |
+| Sun rite (Mythos se vuelve intocable y carga una supernova; el equipo enciende sellos) | Rito del sol |
+| Seal (el disco dorado del Rito del sol; se enciende parándose encima) | Sello |
+| `Sun rite! Light the %d seals: Mythos is untouchable` (aviso del Rito del sol) | ¡Rito del sol! Enciende los %d sellos: Mythos es intocable |
+| `Seal %d/%d` (aviso de cada sello encendido) | Sello %d/%d |
+| Supernova (lo que estalla si el Rito termina con sellos apagados) | Supernova |
+| `Supernova!` (aviso del estallido) | ¡Supernova! |
+| Stunned (Mythos en el suelo tras un Rito roto: cada golpe vale doble) | Aturdido |
+| `Mythos's guard broke! Hit him now` (aviso del aturdimiento) | ¡La guardia de Mythos se rompió! Pégale ahora |
 | Blue Lobster | Langosta Azul (nombre propio del minijefe del Bosque Hueco) |
 | Mini-boss | Minijefe (el que llega a mitad de la etapa, antes del jefe del bioma: la Langosta Azul en el Bosque Hueco; los ocultos son «minijefe secreto») |
 | Pincers (ataque de la Langosta Azul) | Tenazas |
@@ -220,6 +240,22 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Return portal (el portal que aparece en la arena de un jefe cuando muere) | Portal de regreso |
 | `Closes in %d s` (cuenta del portal de regreso) | Se cierra en %d s |
 | `[E] Back to the map` (el portal de regreso) | `[E] Volver al mapa` |
+| Sun temple ruins (la arena de Mythos, en la jungla) | Templo del sol en ruinas |
+| Step pyramid (al fondo de la plaza del templo) | Pirámide escalonada |
+| Phoenix idol (en la cima de la pirámide: ahí se posa Mythos) | Ídolo del fénix |
+| Brazier (se encienden cuando Mythos aterriza) | Brasero |
+| Colossal head (cobertura del templo) | Cabeza colosal |
+| Broken column (cobertura del templo) | Columna caída |
+| Terraces (los escalones de piedra que rodean la plaza del templo) | Gradas |
+| Obelisk (alrededor de la plaza del templo) | Obelisco |
+| Colossus (las dos estatuas gigantes a los lados de la pirámide) | Coloso |
+| Canal (los canales de agua de la plaza del templo; se vuelven lava cuando arde) | Acequia |
+| `%s approaches` (título del presagio de Mythos; va sin artículo) | Se acerca %s |
+| `No way back · %d s` (cuenta del presagio de Mythos) | No hay vuelta atrás · %d s |
+| `The phoenix descends` (último aviso del presagio de Mythos) | El fénix desciende |
+| Stage portal (el portal que abre la muerte de Mythos en su templo: lleva a la etapa siguiente y no se cierra solo) | Portal a la etapa siguiente |
+| `Cross whenever you like` (segunda línea de la tarjeta de ese portal) | Cruza cuando quieras |
+| `[E] Go to the next stage` (ese portal) | `[E] Ir a la etapa siguiente` |
 | the blue scare of the Hollow Woods (Colección) | el susto azul del Bosque Hueco |
 
 ## Mapas

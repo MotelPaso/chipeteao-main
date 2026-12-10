@@ -17,6 +17,13 @@ const FLOOR_PROBE_LIFT: float = 0.5
 var _tree: SceneTree = null
 ## Dónde estaba cada raider al partir, por id de instancia: {at, floor_y, flying}.
 var _spots: Dictionary[int, Dictionary] = {}
+## Lo que el equipo se llevó del suelo de un mapa sin vuelta y todavía no se
+## pagó: la XP de sus gemas, cuántas eran, y cada orbe como [raider, fracción].
+var _banked_xp: int = 0
+var _banked_gems: int = 0
+var _banked_heals: Array[Array] = []
+## True desde que el viaje en curso pagó lo anotado (se paga una sola vez).
+var _paid: bool = false
 
 
 func _init(tree: SceneTree) -> void:
@@ -49,6 +56,7 @@ func anyone_alive() -> bool:
 ## llama con el mapa todavía vivo, que es cuando el suelo se puede medir.
 func remember() -> void:
 	_spots.clear()
+	_paid = false
 	for body: Node3D in bodies():
 		_spots[body.get_instance_id()] = {
 			"at": body.global_position,
@@ -108,6 +116,61 @@ func notify_world_changed() -> void:
 		var powerups := PowerUps.find_in(body)
 		if powerups != null:
 			powerups.world_changed()
+
+
+## Las gemas y los orbes vivos del mapa `stage`, que deja el árbol para no
+## volver, salen del suelo y quedan ANOTADOS para el equipo, cada uno para el
+## raider en pie más cercano, como al recogerlos. Lo que valen se paga con
+## pay_banked(): se anota con la pantalla tapada, en plena cinemática, y ahí
+## ninguna vida puede cambiar ni abrirse una carta de nivel. Devuelve
+## (gemas, orbes).
+func bank_stage_loot(stage: Node) -> Vector2i:
+	var orbs := 0
+	var gems := 0
+	if stage == null:
+		return Vector2i.ZERO
+	for group: StringName in [XpGem.LIVE_GROUP, HealthOrb.LIVE_GROUP]:
+		for node: Node in _tree.get_nodes_in_group(group):
+			var pickup := node as MagnetPickup
+			if pickup == null or not stage.is_ancestor_of(pickup):
+				continue
+			var collector := Coop.nearest_player(_tree, pickup.global_position)
+			var gem := pickup as XpGem
+			if gem != null:
+				_banked_xp += gem.xp_award(collector)
+				gems += 1
+			else:
+				_banked_heals.append([collector, (pickup as HealthOrb).heal_fraction])
+				orbs += 1
+			pickup.take_away()
+	_banked_gems += gems
+	return Vector2i(gems, orbs)
+
+
+## La XP que se anotó y todavía no se pagó (lo lee el harness).
+func banked_xp() -> int:
+	return _banked_xp
+
+
+## Paga lo anotado con bank_stage_loot: la XP de todas las gemas de una vez y
+## la curación de cada orbe a su raider, una sola vez por viaje (remember()
+## abre el siguiente). Devuelve {xp, gems, orbs}, o vacío si ya se pagó.
+func pay_banked() -> Dictionary:
+	if _paid:
+		return {}
+	_paid = true
+	var paid := {"xp": _banked_xp, "gems": _banked_gems, "orbs": _banked_heals.size()}
+	var heals := _banked_heals.duplicate()
+	_banked_xp = 0
+	_banked_gems = 0
+	_banked_heals.clear()
+	for entry: Array in heals:
+		var raider: Variant = entry[0]
+		if is_instance_valid(raider):
+			HealthOrb.heal_raider(raider as Node3D, float(entry[1]))
+	if int(paid["xp"]) > 0:
+		RunState.add_xp(int(paid["xp"]))
+	return paid
 
 
 ## Las gemas y los orbes vivos bajo `arena` van al equipo: se recogen ya, sin

@@ -7,6 +7,10 @@ extends RefCounted
 ## BONK_TRIP_TAMPER=1 (la corrida de control: mueve un cofre del mapa
 ## suspendido y revela una celda de niebla, para probar que la comparación
 ## sabe fallar).
+## Las líneas de un viaje que vuelve al mapa empiezan con "Probe mini" (la
+## Langosta Azul); las de uno sin vuelta, con "Probe trip" (Mythos), que suma
+## en `world` si el director de la etapa está suspendido y en `party` la línea
+## del rapto. Lo propio de un viaje sin vuelta lo lleva BossTripProbe.
 ## Imprime:
 ##   Probe mini world:  where=away|back … cuántos nodos responden a cada grupo
 ##                      de mundo, cuántos WorldEnvironment hay y cuál es la
@@ -48,6 +52,9 @@ var _world_reports: Array[Dictionary] = []
 var _before: Dictionary = {}
 var _sky_before: Dictionary = {}
 var _trips: int = 0
+var _one_way_trips: int = 0
+## "mini" en el viaje en curso si vuelve al mapa, "trip" si no vuelve.
+var _label: String = "mini"
 ## La mitad que mira al equipo: lo que lleva y dónde vuelve.
 var _party: BossPartyProbe = null
 ## La mitad que mira la salida: el botín, el portal y lo que queda después.
@@ -95,6 +102,8 @@ func tick(frames: int) -> void:
 func summary() -> void:
 	if _trips > 0:
 		print("Probe mini trips: %d" % _trips)
+	if _one_way_trips > 0:
+		print("Probe trip count: %d" % _one_way_trips)
 
 
 # --- señales del anfitrión -----------------------------------------------------
@@ -119,9 +128,14 @@ func _on_omen_beginning() -> void:
 
 
 func _on_trip_began() -> void:
+	_label = "trip" if _host.is_one_way() else "mini"
+	_party.label = _label
+	_exit.label = _label
 	if _sky_before.is_empty():
 		_sky_before = _sky_of(RunRoot.stage_parent(_tree))
 	_party.remember()
+	if _label == "trip":
+		_party.print_party("abduction")
 
 
 func _on_stage_suspending(arena: Node3D) -> void:
@@ -129,7 +143,10 @@ func _on_stage_suspending(arena: Node3D) -> void:
 
 
 func _on_arena_entered(_arena: Node3D) -> void:
-	_trips += 1
+	if _label == "trip":
+		_one_way_trips += 1
+	else:
+		_trips += 1
 	_world_reports.append({"at_frame": _frames + WORLD_REPORT_FRAMES, "where": "away"})
 	_party.print_party("arrived")
 	if _tamper:
@@ -168,7 +185,7 @@ func _weather_name(sky: Dictionary) -> String:
 # --- un solo mundo ---------------------------------------------------------------
 
 func _print_world(where: String) -> void:
-	var line := "Probe mini world: where=%s" % where
+	var line := "Probe %s world: where=%s" % [_label, where]
 	for group: StringName in WORLD_GROUPS:
 		line += " %s=%d" % [group, _tree.get_node_count_in_group(group)]
 	var live := RunRoot.stage_parent(_tree)
@@ -177,6 +194,11 @@ func _print_world(where: String) -> void:
 			String(live.get("map_id")) if live != null else "none"]
 	if where == "away":
 		line += " %s" % _map_fields()
+		if _label == "trip":
+			var director := _tree.get_first_node_in_group(&"world_director")
+			var suspended := director != null and director.has_method(&"is_stage_suspended") \
+					and bool(director.call(&"is_stage_suspended"))
+			line += " director=%s" % ("suspended" if suspended else "running")
 	print(line)
 
 

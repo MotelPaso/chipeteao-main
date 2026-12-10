@@ -44,6 +44,10 @@ const ROULETTE_PRICE_GROWTH: float = 1.25
 ## Variable de entorno que hace reproducible toda una partida (ver reset()).
 ## Solo pruebas; nada del juego la pone.
 const GAME_SEED_ENV: String = "BONK_GAME_SEED"
+## Grupo de quien detiene el reloj sin ser un jefe en pie: BossArenaHost entra
+## en él desde la muerte del jefe de un viaje sin vuelta hasta el cambio de
+## etapa (esperar al portal no cuenta para nada).
+const CLOCK_HOLD_GROUP: StringName = &"stage_clock_hold"
 
 var xp: int = 0
 var level: int = 1
@@ -143,9 +147,12 @@ func _physics_process(delta: float) -> void:
 	# victoria, boons temporales, puntaje diario — debe verlo avanzar en los
 	# frames en que algo despausa el árbol.
 	# El reloj también se detiene mientras hay un jefe en pie (grupo "boss"):
-	# la pelea no gasta minutos de etapa ni sube la dificultad por minuto.
+	# la pelea no gasta minutos de etapa ni sube la dificultad por minuto. Y
+	# mientras alguien lo retiene (CLOCK_HOLD_GROUP): la espera tras la muerte
+	# del jefe de un viaje sin vuelta tampoco cuenta.
 	boss_fight_active = run_active and get_tree().get_first_node_in_group(&"boss") != null
-	if run_active and not boss_fight_active:
+	var held := get_tree().get_first_node_in_group(CLOCK_HOLD_GROUP) != null
+	if run_active and not boss_fight_active and not held:
 		run_time += delta
 		stage_time += delta
 		if stage_cleared:

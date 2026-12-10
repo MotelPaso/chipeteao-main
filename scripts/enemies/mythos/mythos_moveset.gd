@@ -5,8 +5,9 @@ extends Node
 ## el próximo: entre los que están listos para la vida, la distancia y la
 ## postura de ahora, el que lleva más tiempo sin usarse (así los ataques
 ## grandes, de espera larga, salen en cuanto pueden y ninguno se repite de
-## más). El despegue (MythosTakeoff) queda aparte: Mythos lo usa cuando le
-## toca volar.
+## más). Uno con prioridad (MythosMove.takes_priority, hoy el Rito del sol)
+## pasa adelante de todos en cuanto está listo. El despegue (MythosTakeoff)
+## queda aparte: Mythos lo usa cuando le toca volar.
 
 var _moves: Array[MythosMove] = []
 var _takeoff: MythosMove = null
@@ -70,8 +71,9 @@ func follow_up(move: MythosMove, life: int, grounded: bool) -> MythosMove:
 	return next
 
 
-## El próximo ataque: de los que están listos, el que hace más que no se
-## usa (a igualdad, el primero de la lista). Null si ninguno lo está.
+## El próximo ataque: de los que están listos, primero uno con prioridad
+## (takes_priority) y, entre iguales, el que hace más que no se usa (a
+## igualdad, el primero de la lista). Null si ninguno lo está.
 func next_ready(life: int, distance: float, grounded: bool) -> MythosMove:
 	var chosen: MythosMove = null
 	var oldest := 0
@@ -79,7 +81,8 @@ func next_ready(life: int, distance: float, grounded: bool) -> MythosMove:
 		if not move.is_ready(life, distance, grounded):
 			continue
 		var used := int(_used_at.get(move, -1))
-		if chosen == null or used < oldest:
+		if chosen == null or (move.takes_priority and not chosen.takes_priority) \
+				or (move.takes_priority == chosen.takes_priority and used < oldest):
 			chosen = move
 			oldest = used
 	if chosen != null:

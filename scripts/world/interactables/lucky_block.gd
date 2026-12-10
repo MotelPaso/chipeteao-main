@@ -180,8 +180,10 @@ func _reward_gems() -> void:
 		gem.xp_value = gem_value
 		var angle := randf() * TAU
 		var distance := randf_range(gem_min_spread, gem_spread)
-		gem.global_position = global_position \
-				+ Vector3(cos(angle), 0.0, sin(angle)) * distance + Vector3.UP * 0.6
+		# En el campo de batalla de un jefe ninguna gema cae dentro de una
+		# cobertura ni fuera del claro; en un mapa cae donde toca.
+		gem.global_position = EnemyLoot.pickup_point(get_tree(), global_position \
+				+ Vector3(cos(angle), 0.0, sin(angle)) * distance + Vector3.UP * 0.6)
 
 
 ## Un objeto al azar, con la rareza sorteada por la suerte de quien abre.

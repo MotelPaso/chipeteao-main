@@ -10,7 +10,8 @@ extends RefCounted
 ## EDITA AQUÍ. Llaves internas (NUNCA las cambies): `id` y los valores de
 ## `exit`. Los demás campos se pueden cambiar con libertad:
 ##   boss_scene       escena del jefe. Es la que nombra el EnemySpawner del
-##                    mapa (mini_boss_scene): con ella se encuentra la fila.
+##                    mapa (mini_boss_scene o stage_boss_scene): con ella se
+##                    encuentra la fila.
 ##   arena_scene      escena de su campo de batalla (raíz BossArena).
 ##   omen_scene       escena del presagio que avisa en el mapa antes del
 ##                    viaje (raíz BossOmen); "" = sin presagio.
@@ -21,11 +22,15 @@ extends RefCounted
 ##                    su propia entrada.
 ##   portal_scene     escena del portal que aparece en la arena cuando el
 ##                    jefe muere (raíz BossArenaPortal); "" = el equipo
-##                    vuelve solo.
+##                    sale solo.
 ##   exit             qué pasa al salir de la arena. "return": el equipo
 ##                    vuelve al mapa de la etapa, tal como lo dejó.
+##                    "advance": el portal lleva a la etapa siguiente; la
+##                    muerte del jefe supera la etapa y, al partir, la
+##                    experiencia y los orbes del suelo del mapa van al
+##                    equipo (lo demás del mapa se pierde).
 ##   exit_delay       segundos entre la muerte del jefe y el portal (o la
-##                    vuelta, sin portal): lo que dura su caída.
+##                    salida, sin portal): lo que dura su caída.
 const ARENA_LIBRARY: Array[Dictionary] = [
 	{
 		"id": "blue_lobster",
@@ -38,24 +43,60 @@ const ARENA_LIBRARY: Array[Dictionary] = [
 		"exit": "return",
 		"exit_delay": 2.5,
 	},
+	{
+		"id": "mythos",
+		"boss_scene": "res://scenes/enemies/Mythos.tscn",
+		"arena_scene": "res://scenes/world/boss_arenas/SunTemple.tscn",
+		"omen_scene": "res://scenes/enemies/mythos/MythosOmen.tscn",
+		"omen_seconds": 30.0,
+		"cinematic_scene": "res://scenes/enemies/mythos/MythosJourney.tscn",
+		"portal_scene": "res://scenes/world/boss_arenas/StagePortal.tscn",
+		"exit": "advance",
+		"exit_delay": 3.5,
+	},
 ]
 
 ## Valor de `exit`: volver al mapa de la etapa.
 const EXIT_RETURN: String = "return"
+## Valor de `exit`: seguir a la etapa siguiente.
+const EXIT_ADVANCE: String = "advance"
 ## Meta de una instancia donde viaja la escena de la que salió (ver instance_of).
 const SCENE_META: StringName = &"boss_arena_scene"
+## Interruptor del harness: BONK_ARENA_OFF=<id>[,<id>…] saca esas filas de
+## la búsqueda (for_boss): el jefe toma el camino de un jefe sin fila. Solo
+## pruebas; nada del juego lo pone.
+const ARENA_OFF_ENV: String = "BONK_ARENA_OFF"
+## Interruptor del harness: BONK_ARENA_BREAK=<id>[,<id>…] cambia la escena de
+## arena de esas filas por la de su jefe, que no es una BossArena: el viaje
+## arranca y no llega (prueba el viaje que se rinde). Solo pruebas.
+const ARENA_BREAK_ENV: String = "BONK_ARENA_BREAK"
 
 
 ## La fila del jefe cuya escena es `scene`, o vacío si ese jefe no tiene
 ## arena propia (o `scene` es null). Una fila sin `arena_scene`, o con una
-## que no existe, cuenta como sin arena: ese jefe llega al mapa.
+## que no existe, cuenta como sin arena: ese jefe llega al mapa. Lo mismo una
+## fila apagada con BONK_ARENA_OFF.
 static func for_boss(scene: PackedScene) -> Dictionary:
 	if scene == null:
 		return {}
 	for row: Dictionary in ARENA_LIBRARY:
-		if String(row.boss_scene) == scene.resource_path:
-			return row if ResourceLoader.exists(String(row.get("arena_scene", ""))) else {}
+		if String(row.boss_scene) != scene.resource_path:
+			continue
+		if _switched(ARENA_OFF_ENV, String(row.id)):
+			return {}
+		if not ResourceLoader.exists(String(row.get("arena_scene", ""))):
+			return {}
+		if _switched(ARENA_BREAK_ENV, String(row.id)):
+			var broken := row.duplicate()
+			broken["arena_scene"] = row.boss_scene
+			return broken
+		return row
 	return {}
+
+
+## True si la salida de `row` lleva a la etapa siguiente (sin vuelta al mapa).
+static func is_one_way(row: Dictionary) -> bool:
+	return String(row.get("exit", EXIT_RETURN)) == EXIT_ADVANCE
 
 
 ## La fila con ese id, o vacío.
@@ -104,3 +145,11 @@ static func boss_title(row: Dictionary) -> String:
 		if state.get_node_property_name(0, index) == &"boss_title":
 			return String(state.get_node_property_value(0, index))
 	return ""
+
+
+## True si el interruptor `env` nombra la fila `id`.
+static func _switched(env: String, id: String) -> bool:
+	for entry: String in OS.get_environment(env).split(",", false):
+		if entry.strip_edges() == id:
+			return true
+	return false

@@ -10,17 +10,25 @@ extends RefCounted
 ## props reciben copias de `prop_material` como override, así los materiales
 ## de la escena y de los modelos glb quedan como estaban para la vuelta
 ## siguiente, los otros mapas y el fondo del menú.
+## Un prop cuyo ShaderMaterial ya sabe arder (su shader declara el uniform
+## BURN_UNIFORM, como el agua de la cascada del Templo del sol) recibe una
+## copia propia de ESE material y arde con su propio dibujo. El barrido del
+## infierno del harness (WorldDigest._prop_burns) aplica la misma regla.
 
 ## El shader de suelo que sabe quemarse. Por ruta y no con preload: un
 ## Shader guardado en una constante de script se libera tarde al cerrar.
 const GROUND_SHADER_PATH := "res://assets/shaders/forest_ground.gdshader"
 ## Grupos cuyos nodos son props que arden (scatter, mesetas, formaciones).
 const PROP_GROUPS: Array[StringName] = [&"arena_bounds", &"scatter_keepout"]
+## El uniform que declara un shader que sabe arder por sí mismo.
+const BURN_UNIFORM: StringName = &"burn_origin"
 
 ## Las copias que llevan el frente: el suelo y una por tipo de superficie.
 var _materials: Array[ShaderMaterial] = []
 ## Copias de prop_material ya hechas, por tipo de superficie.
 var _prop_copies: Dictionary[String, ShaderMaterial] = {}
+## Copias de los materiales que saben arder solos, por material de origen.
+var _own_copies: Dictionary[int, ShaderMaterial] = {}
 var _props_dressed: int = 0
 var _prop_material: ShaderMaterial = null
 var _grass_flame_amount: float = 0.0
@@ -88,6 +96,8 @@ func _dress_mesh(view: MeshInstance3D) -> void:
 		return
 	if view.material_override != null:
 		var whole := _burnt_copy(view.material_override)
+		if whole == null:
+			whole = _own_copy(view.material_override)
 		if whole != null:
 			view.material_override = whole
 			_props_dressed += 1
@@ -100,6 +110,33 @@ func _dress_mesh(view: MeshInstance3D) -> void:
 			dressed = true
 	if dressed:
 		_props_dressed += 1
+
+
+## True si `material` es un ShaderMaterial cuyo shader declara BURN_UNIFORM:
+## sabe arder con su propio dibujo (lo pregunta también el harness).
+static func burns_by_itself(material: Material) -> bool:
+	var shader_material := material as ShaderMaterial
+	if shader_material == null or shader_material.shader == null:
+		return false
+	for uniform: Dictionary in shader_material.shader.get_shader_uniform_list():
+		if StringName(uniform.get("name", "")) == BURN_UNIFORM:
+			return true
+	return false
+
+
+## Una copia propia de `source` si su shader sabe arder por sí mismo, o null:
+## arde con su dibujo y recibe el mismo frente que las demás copias. Una
+## copia por material de origen: las mallas que lo comparten (toda la piedra
+## del Templo del sol) comparten también la copia.
+func _own_copy(source: Material) -> ShaderMaterial:
+	if not burns_by_itself(source):
+		return null
+	var key := source.get_instance_id()
+	if not _own_copies.has(key):
+		var copy := source.duplicate() as ShaderMaterial
+		_own_copies[key] = copy
+		_materials.append(copy)
+	return _own_copies[key]
 
 
 ## La copia de prop_material para una superficie como `source`, o null si no

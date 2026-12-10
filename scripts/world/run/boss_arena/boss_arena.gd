@@ -20,10 +20,23 @@ extends Arena
 ##   - un Marker3D "SpawnPoint" (donde aterriza el equipo), uno "BossPoint"
 ##     (donde aparece el jefe) y uno "PortalPoint" (cerca de donde se abre el
 ##     portal de salida).
+## Y lo que la cinemática de un jefe puede usar si la arena lo trae (grupo
+## «Cinemática del jefe»): dónde se posa al llegar y por dónde vuela la cámara
+## que trae al equipo.
 
 ## Nombres de los Marker3D hijos (ver el contrato de arriba).
 const BOSS_POINT_NAME: String = "BossPoint"
 const PORTAL_POINT_NAME: String = "PortalPoint"
+
+@export_group("Cinemática del jefe")
+## Nodo donde se posa el jefe al llegar en su cinemática (vacío = aterriza donde aparece). Si el nodo tiene perch_point(), manda ese punto; si no, su posición.
+@export var perch_path: NodePath
+## Camino (Path3D) por el que vuela la cámara que trae al equipo al empezar la cinemática en esta arena (vacío = ninguno).
+@export var arrival_flight_path: NodePath
+
+@export_group("Infierno del jefe")
+## El infierno propio de esta arena: los cielos con que arde cuando su jefe la quema (vacío = los del jefe, que son los del bosque).
+@export var hell_look: HellLook
 
 
 func _ready() -> void:
@@ -40,6 +53,26 @@ func boss_origin() -> Vector3:
 ## Posición de mundo alrededor de la cual se abre el portal de salida.
 func portal_origin() -> Vector3:
 	return _grounded(PORTAL_POINT_NAME, spawn_origin())
+
+
+## True si la arena dice dónde se posa el jefe al llegar.
+func has_perch() -> bool:
+	return get_node_or_null(perch_path) is Node3D
+
+
+## Punto de mundo donde se posa el jefe al llegar (sin percha, donde aparece).
+func perch_point() -> Vector3:
+	var perch := get_node_or_null(perch_path) as Node3D
+	if perch == null:
+		return boss_origin()
+	if perch.has_method(&"perch_point"):
+		return perch.call(&"perch_point")
+	return perch.global_position
+
+
+## El camino de la cámara que trae al equipo, o null si la arena no trae uno.
+func arrival_flight() -> Path3D:
+	return get_node_or_null(arrival_flight_path) as Path3D
 
 
 ## El nodo del que cuelga el jefe: el spawner de la arena (como en un mapa) o,

@@ -8,6 +8,10 @@ extends Node
 ## Por cada arena imprime (tools/verificar.sh busca la última línea):
 ##   Probe field size:   radio del claro, el ataque más largo del jefe con el
 ##                       raider más rápido, el largo de su cuerpo y si entra.
+##                       El cuerpo sale solo de las formas de colisión del
+##                       propio jefe (nunca del área de un ataque); el ataque
+##                       más largo, de lo que cada hijo de Moves alcanza
+##                       medido desde la posición del jefe.
 ##   Probe field covers: cuántas coberturas hay, si chocan en la capa del
 ##                       mundo, si tapan a un raider de pie, el lugar que
 ##                       queda entre ellas, hasta el borde y hasta los puntos
@@ -20,6 +24,10 @@ extends Node
 ##                       dar 0.
 ##   Probe field rim:    lugares del borde por donde cabe la cápsula de un
 ##                       raider: tiene que dar 0.
+##   Probe field portal: lo que queda entre PortalPoint (donde se abre el
+##                       portal de salida) y la cobertura más cercana, con la
+##                       misma regla que los puntos de llegada del equipo y
+##                       del jefe.
 ##   Probe field: arena=<id> ok=true|false
 ## y al final «Probe field: done arenas=<n> failed=<n>».
 ## Con BONK_FIELD_ARENA=<res:// de una escena> mide esa escena en lugar de la
@@ -41,8 +49,15 @@ const COVERS_MAX: int = 6
 ## Metros que tienen que sobrar, además del cuerpo del jefe, entre dos
 ## coberturas y entre una cobertura y el borde.
 const ROOM_SPARE: float = 3.0
-## Metros mínimos de una cobertura al punto de llegada del equipo y al del jefe.
+## Metros mínimos de una cobertura al punto de llegada del equipo, al del jefe
+## y al del portal de salida.
 const POINT_CLEARANCE: float = 12.0
+## Lo que cada ataque alcanza: `max_range` es desde dónde lo usa y las demás
+## son radios de su efecto, todos medidos desde la posición del jefe. Las dos
+## últimas son recorridos y crecen con el raider más rápido (Reach.max_growth).
+const REACH_KEYS: Array[String] = ["max_range", "reach", "blast_radius", "max_radius",
+		"wave_radius"]
+const TRAVEL_KEYS: Array[String] = ["max_distance", "length"]
 ## Paso de la grilla de muestras del suelo, en metros.
 const GROUND_STEP: float = 1.0
 ## Alto de la columna que se prueba en cada muestra (el techo del Vuelo y algo más).
@@ -92,12 +107,22 @@ func _check(row: Dictionary) -> bool:
 	var field := get_tree().get_first_node_in_group(&"arena_bounds") as BossField
 	var boss := _add_boss(row)
 	await get_tree().create_timer(SETTLE_SECONDS).timeout
+	# Sin viaje no hay cinemática: la llegada de un jefe que trae la suya (la
+	# de Mythos) congela el mundo, y una arena congelada sale de la física.
+	# Al liberarla el mundo vuelve; el campo se mide como queda para pelear.
+	var cinematics := get_tree().get_nodes_in_group(&"boss_cinematic")
+	if not cinematics.is_empty():
+		for node: Node in cinematics:
+			node.queue_free()
+		await get_tree().process_frame
+		await get_tree().physics_frame
 	await get_tree().physics_frame
 	var body := _body_length(boss)
 	var ok := _check_size(id, field, boss, body)
 	ok = _check_covers(id, field, body) and ok
 	ok = _check_ground(id, field) and ok
 	ok = _check_rim(id, field) and ok
+	ok = _check_portal_point(id, field) and ok
 	print("Probe field: arena=%s ok=%s" % [id, ok])
 	_arena.queue_free()
 	await get_tree().process_frame
@@ -116,7 +141,9 @@ func _add_boss(row: Dictionary) -> Node3D:
 # --- tamaño -------------------------------------------------------------------------
 
 ## Largo del cuerpo del jefe en planta: de la cara a la cola si su modelo lo
-## dice (rig.head_point / tail_point), o el lado mayor de su forma de colisión.
+## dice (rig.head_point / tail_point), o el lado mayor de las formas de
+## colisión de su propio cuerpo: las que cuelgan directo del jefe, no las de
+## un área de ataque (un Area3D hijo) ni las de un efecto.
 func _body_length(boss: Node3D) -> float:
 	var rig: Variant = boss.get("rig")
 	if rig is Node and (rig as Node).has_method(&"head_point") and (rig as Node).has_method(&"tail_point"):
@@ -124,17 +151,19 @@ func _body_length(boss: Node3D) -> float:
 		var tail: Vector3 = (rig as Node).call(&"tail_point")
 		return Vector2(head.x - tail.x, head.z - tail.z).length()
 	var longest := 0.0
-	for node: Node in boss.find_children("*", "CollisionShape3D", true, false):
-		var shape := (node as CollisionShape3D).shape
-		if shape != null:
-			var size := shape.get_debug_mesh().get_aabb().size
-			longest = maxf(longest, maxf(size.x, size.z))
+	for node: Node in boss.get_children():
+		var holder := node as CollisionShape3D
+		if holder == null or holder.shape == null:
+			continue
+		var size := holder.shape.get_debug_mesh().get_aabb().size
+		longest = maxf(longest, maxf(size.x, size.z))
 	return longest
 
 
-## El ataque que más lejos lleva al jefe: la distancia desde la que lo usa
-## (max_range) o lo que recorre (max_distance, length) contra el raider más
-## rápido (Reach.max_growth). Devuelve {meters, move}.
+## El ataque que más lejos llega, medido desde la posición del jefe: la
+## distancia desde la que lo usa (max_range), el radio de su efecto (reach,
+## blast_radius, max_radius, wave_radius) o lo que recorre (max_distance,
+## length) contra el raider más rápido (Reach.max_growth). Devuelve {meters, move}.
 func _longest_move(boss: Node3D) -> Dictionary:
 	var growth := 1.0
 	var reach := boss.get_node_or_null("Reach")
@@ -145,11 +174,11 @@ func _longest_move(boss: Node3D) -> Dictionary:
 	if moves == null:
 		return longest
 	for move: Node in moves.get_children():
-		for key: String in ["max_range", "max_distance", "length"]:
+		for key: String in REACH_KEYS + TRAVEL_KEYS:
 			var value: Variant = move.get(key)
-			if value == null:
+			if not (value is float or value is int):
 				continue
-			var meters := float(value) * (1.0 if key == "max_range" else growth)
+			var meters := float(value) * (growth if TRAVEL_KEYS.has(key) else 1.0)
 			if meters > float(longest.meters):
 				longest = {"meters": meters, "move": "%s.%s" % [move.name, key]}
 	return longest
@@ -348,6 +377,26 @@ func _check_rim(id: String, field: BossField) -> bool:
 	print("Probe field rim: arena=%s sweeps=%d escapes=%d first=%s ok=%s" % [
 			id, RIM_DIRECTIONS * RIM_HEIGHTS.size(), escapes,
 			first if not first.is_empty() else "none", ok])
+	return ok
+
+
+# --- el punto del portal -----------------------------------------------------------
+
+## PortalPoint, con la regla de los otros dos puntos: a POINT_CLEARANCE metros
+## o más de toda cobertura, y dentro del claro.
+func _check_portal_point(id: String, field: BossField) -> bool:
+	var marker := _arena.get_node_or_null(BossArena.PORTAL_POINT_NAME) as Node3D
+	if marker == null:
+		print("Probe field portal: arena=%s point=missing ok=false" % id)
+		return false
+	var point := _flat(marker.global_position)
+	var gap := INF
+	for outline: PackedVector2Array in field.cover_outlines():
+		gap = minf(gap, _point_gap(point, outline))
+	var inside := point.distance_to(Vector2(field.global_position.x, field.global_position.z)) \
+			<= field.clearing_radius
+	var ok := inside and gap >= POINT_CLEARANCE
+	print("Probe field portal: arena=%s portal_min=%.1f inside=%s ok=%s" % [id, gap, inside, ok])
 	return ok
 
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3 uid="uid://dow0drriadm73"]
+[gd_scene load_steps=3 format=3 uid="uid://c5m2bqk0s7x9p"]
 
 [ext_resource type="PackedScene" uid="uid://buqhhj8tj0mdg" path="res://assets/models/characters/tyrone/Tyrone (2).glb" id="1_tyrone"]
 [ext_resource type="Script" path="res://assets/models/characters/tyrone/tyrone_character.gd" id="2_script"]

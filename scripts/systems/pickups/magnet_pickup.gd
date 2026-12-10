@@ -140,6 +140,16 @@ func collect(collector: Node3D) -> void:
 	_release_to_pool()
 
 
+## Deja el suelo y vuelve a su pool SIN dar nada: quien lo saca ya anotó lo
+## que valía (el botín que el equipo se lleva de un mapa al que no vuelve,
+## TripParty.bank_stage_loot).
+func take_away() -> void:
+	if _collected:
+		return
+	_collected = true
+	_release_to_pool()
+
+
 func _on_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player"):
 		collect(body)

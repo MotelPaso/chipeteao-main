@@ -1,0 +1,743 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/run/boss_arena/boss_arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://scripts/world/run/boss_arena/boss_field.gd" id="2_field"]
+[ext_resource type="Script" path="res://scripts/world/run/terrain.gd" id="3_terrain"]
+[ext_resource type="Script" path="res://scripts/systems/enemy_spawner.gd" id="4_spawner"]
+[ext_resource type="Script" path="res://scripts/world/run/backdrop.gd" id="5_backdrop"]
+[ext_resource type="Shader" path="res://assets/shaders/forest_ground.gdshader" id="6_ground"]
+[ext_resource type="Script" path="res://scripts/world/run/boss_arena/grounded_props.gd" id="7_grounded"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/step_pyramid.gd" id="8_pyramid"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/temple_brazier.gd" id="9_brazier"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/temple_ruins.gd" id="10_ruins"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/plaza_floor.gd" id="11_floor"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/colossal_head.gd" id="12_colossal_head"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/broken_shaft.gd" id="13_broken_shaft"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/drum_pile.gd" id="14_drum_pile"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_tree.gd" id="15_tree"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_lianas.gd" id="16_lianas"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_undergrowth.gd" id="17_undergrowth"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/jungle_waterfall.gd" id="18_waterfall"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/temple_terraces.gd" id="19_terraces"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/colossus_statue.gd" id="20_colossus"]
+[ext_resource type="Script" path="res://scripts/world/boss_arenas/sun_temple/sun_obelisk.gd" id="21_obelisk"]
+[ext_resource type="Resource" path="res://assets/world/sun_temple_hell.tres" id="22_hell"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_jungle"]
+sky_top_color = Color(0.3, 0.52, 0.72, 1)
+sky_horizon_color = Color(0.74, 0.8, 0.62, 1)
+ground_bottom_color = Color(0.12, 0.22, 0.12, 1)
+ground_horizon_color = Color(0.62, 0.7, 0.52, 1)
+
+[sub_resource type="Sky" id="Sky_jungle"]
+sky_material = SubResource("ProceduralSkyMaterial_jungle")
+
+[sub_resource type="Environment" id="Environment_jungle"]
+background_mode = 2
+sky = SubResource("Sky_jungle")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.68, 0.54, 1)
+ambient_light_energy = 0.9
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.62, 0.72, 0.56, 1)
+fog_density = 0.0035
+fog_sky_affect = 0.25
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jungle"]
+render_priority = 0
+shader = ExtResource("6_ground")
+shader_parameter/grass_dark = Color(0.18, 0.36, 0.16, 1)
+shader_parameter/grass_light = Color(0.28, 0.48, 0.22, 1)
+
+[sub_resource type="Curve3D" id="Curve3D_flight"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, -2.66667, -7.66667, 0, 46, 140, 0, 4.83333, 13.3333, 0, -4.83333, -13.3333, 0, 30, 94, 0, 3.83333, 9.66667, 0, -3.83333, -9.66667, 0, 17, 60, 0, 1.66667, 4, 0, 0, 0, 0, 7, 36),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[node name="SunTemple" type="Node3D" unique_id=624775923]
+script = ExtResource("1_arena")
+perch_path = NodePath("Temple/Pyramid")
+arrival_flight_path = NodePath("Cinematic/ArrivalFlight")
+hell_look = ExtResource("22_hell")
+map_id = "sun_temple"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=905066666]
+environment = SubResource("Environment_jungle")
+
+[node name="Backdrop" type="Node3D" parent="." unique_id=1302890465]
+script = ExtResource("5_backdrop")
+ground_color = Color(0.15, 0.28, 0.13, 1)
+hill_color = Color(0.13, 0.28, 0.15, 1)
+far_hill_color = Color(0.2, 0.33, 0.29, 1)
+hill_height_min = 14.0
+hill_height_max = 38.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=147889651]
+transform = Transform3D(0.866025, 0.383022, -0.321394, 0, 0.642788, 0.766044, 0.5, -0.663414, 0.55667, 0, 12, 0)
+light_color = Color(1, 0.92, 0.76, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Field" type="Node3D" parent="." unique_id=1454061812]
+script = ExtResource("2_field")
+clearing_radius = 50.0
+
+[node name="Terrain" type="StaticBody3D" parent="." unique_id=579486592]
+script = ExtResource("3_terrain")
+amplitude = 0.0
+surface_material = SubResource("ShaderMaterial_jungle")
+
+[node name="Temple" type="Node3D" parent="." unique_id=1348043581 groups=["scatter_keepout"]]
+
+[node name="Plaza" type="Node3D" parent="Temple" unique_id=1673638829]
+script = ExtResource("11_floor")
+shape_seed = 1
+
+[node name="Ruins" type="Node3D" parent="Temple" unique_id=300068644]
+script = ExtResource("10_ruins")
+shape_seed = 2
+step_heights = PackedFloat32Array(1.2, 2.1, 3)
+
+[node name="Terraces" type="Node3D" parent="Temple" unique_id=715835154]
+script = ExtResource("19_terraces")
+shape_seed = 7
+openings = PackedVector2Array(0, 70, 180, 26, 270, 34)
+
+[node name="Obelisks" type="Node3D" parent="Temple" unique_id=335105084]
+script = ExtResource("7_grounded")
+
+[node name="Obelisk1" type="Node3D" parent="Temple/Obelisks" unique_id=701124313]
+transform = Transform3D(0.529919, 0, -0.848048, 0, 1, 0, 0.848048, 0, 0.529919, 46.5578, 0.9, -29.0926)
+script = ExtResource("21_obelisk")
+shape_seed = 51
+
+[node name="Obelisk2" type="Node3D" parent="Temple/Obelisks" unique_id=415557737]
+transform = Transform3D(0.241922, 0, -0.970296, 0, 1, 0, 0.970296, 0, 0.241922, 53.2692, 0.9, -13.2815)
+script = ExtResource("21_obelisk")
+shape_seed = 52
+
+[node name="Obelisk3" type="Node3D" parent="Temple/Obelisks" unique_id=999657975]
+transform = Transform3D(-0.241922, 0, -0.970296, 0, 1, 0, 0.970296, 0, -0.241922, 53.2692, 0.9, 13.2815)
+script = ExtResource("21_obelisk")
+shape_seed = 53
+
+[node name="Obelisk4" type="Node3D" parent="Temple/Obelisks" unique_id=700864647]
+transform = Transform3D(-0.529919, 0, -0.848048, 0, 1, 0, 0.848048, 0, -0.529919, 46.5578, 0.9, 29.0926)
+script = ExtResource("21_obelisk")
+shape_seed = 54
+
+[node name="Obelisk5" type="Node3D" parent="Temple/Obelisks" unique_id=533969038]
+transform = Transform3D(-0.913545, 0, -0.406737, 0, 1, 0, 0.406737, 0, -0.913545, 22.3298, 0.9, 50.1536)
+script = ExtResource("21_obelisk")
+shape_seed = 55
+
+[node name="Obelisk6" type="Node3D" parent="Temple/Obelisks" unique_id=444776518]
+transform = Transform3D(-0.913545, 0, 0.406737, 0, 1, 0, -0.406737, 0, -0.913545, -22.3298, 0.9, 50.1536)
+script = ExtResource("21_obelisk")
+shape_seed = 56
+
+[node name="Obelisk7" type="Node3D" parent="Temple/Obelisks" unique_id=101224743]
+transform = Transform3D(-0.559193, 0, 0.829038, 0, 1, 0, -0.829038, 0, -0.559193, -45.5142, 0.9, 30.6997)
+script = ExtResource("21_obelisk")
+shape_seed = 57
+
+[node name="Obelisk8" type="Node3D" parent="Temple/Obelisks" unique_id=55768661]
+transform = Transform3D(-0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, -0.34202, -51.5891, 0.9, 18.7769)
+script = ExtResource("21_obelisk")
+shape_seed = 58
+
+[node name="Obelisk9" type="Node3D" parent="Temple/Obelisks" unique_id=2069978492]
+transform = Transform3D(0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, 0.34202, -51.5891, 0.9, -18.7769)
+script = ExtResource("21_obelisk")
+shape_seed = 59
+
+[node name="Obelisk10" type="Node3D" parent="Temple/Obelisks" unique_id=1355412963]
+transform = Transform3D(0.559193, 0, 0.829038, 0, 1, 0, -0.829038, 0, 0.559193, -45.5142, 0.9, -30.6997)
+script = ExtResource("21_obelisk")
+shape_seed = 60
+
+[node name="Colossi" type="Node3D" parent="Temple" unique_id=1333841734]
+script = ExtResource("7_grounded")
+
+[node name="Colossus1" type="Node3D" parent="Temple/Colossi" unique_id=2044945001]
+transform = Transform3D(0.87462, 0, 0.48481, 0, 1, 0, -0.48481, 0, 0.87462, -29.8158, 0, -53.7891)
+script = ExtResource("20_colossus")
+shape_seed = 61
+
+[node name="Colossus2" type="Node3D" parent="Temple/Colossi" unique_id=2050841565]
+transform = Transform3D(0.87462, 0, -0.48481, 0, 1, 0, 0.48481, 0, 0.87462, 29.8158, 0, -53.7891)
+script = ExtResource("20_colossus")
+shape_seed = 62
+
+[node name="Pyramid" type="StaticBody3D" parent="Temple" unique_id=1575180567]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -78)
+script = ExtResource("8_pyramid")
+shape_seed = 3
+
+[node name="TopBrazier1" type="Node3D" parent="Temple/Pyramid" unique_id=2095304504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 18, 7)
+script = ExtResource("9_brazier")
+shape_seed = 30
+
+[node name="TopBrazier2" type="Node3D" parent="Temple/Pyramid" unique_id=1891711249]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 18, 7)
+script = ExtResource("9_brazier")
+shape_seed = 31
+
+[node name="Braziers" type="Node3D" parent="Temple" unique_id=494320922]
+script = ExtResource("7_grounded")
+
+[node name="Brazier1" type="Node3D" parent="Temple/Braziers" unique_id=392354798]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -36.5, 0, -36.5)
+script = ExtResource("9_brazier")
+shape_seed = 20
+
+[node name="Brazier2" type="Node3D" parent="Temple/Braziers" unique_id=196022364]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 36.5, 0, -36.5)
+script = ExtResource("9_brazier")
+shape_seed = 21
+
+[node name="Brazier3" type="Node3D" parent="Temple/Braziers" unique_id=507176902]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -51.6, 0, 0)
+script = ExtResource("9_brazier")
+shape_seed = 22
+
+[node name="Brazier4" type="Node3D" parent="Temple/Braziers" unique_id=1360049267]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 51.6, 0, 0)
+script = ExtResource("9_brazier")
+shape_seed = 23
+
+[node name="Brazier5" type="Node3D" parent="Temple/Braziers" unique_id=623894712]
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, -36.5, 0, 36.5)
+script = ExtResource("9_brazier")
+shape_seed = 24
+
+[node name="Brazier6" type="Node3D" parent="Temple/Braziers" unique_id=1553852533]
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, 36.5, 0, 36.5)
+script = ExtResource("9_brazier")
+shape_seed = 25
+
+[node name="Covers" type="Node3D" parent="." unique_id=1233819201 groups=["scatter_keepout"]]
+script = ExtResource("7_grounded")
+
+[node name="HeadWest" type="StaticBody3D" parent="Covers" unique_id=100777663]
+transform = Transform3D(0.141421, 0, 0.989949, 0, 1, 0, -0.989949, 0, 0.141421, -28, 0, -4)
+script = ExtResource("12_colossal_head")
+shape_seed = 3
+
+[node name="HeadEast" type="StaticBody3D" parent="Covers" unique_id=1251550503]
+transform = Transform3D(-0.347314, 0, -0.937749, 0, 1, 0, 0.937749, 0, -0.347314, 27, 0, 10)
+script = ExtResource("12_colossal_head")
+shape_seed = 7
+
+[node name="ShaftNorthWest" type="StaticBody3D" parent="Covers" unique_id=1323357099]
+transform = Transform3D(0.916157, 0, 0.400819, 0, 1, 0, -0.400819, 0, 0.916157, -14, 0, -32)
+script = ExtResource("13_broken_shaft")
+shape_seed = 2
+
+[node name="ShaftSouthEast" type="StaticBody3D" parent="Covers" unique_id=1056237360]
+transform = Transform3D(-0.894427, 0, -0.447214, 0, 1, 0, 0.447214, 0, -0.894427, 16, 0, 32)
+script = ExtResource("13_broken_shaft")
+shape_seed = 5
+
+[node name="DrumsNorthEast" type="StaticBody3D" parent="Covers" unique_id=1181009695]
+transform = Transform3D(0.660628, 0, -0.750714, 0, 1, 0, 0.750714, 0, 0.660628, 25, 0, -22)
+script = ExtResource("14_drum_pile")
+shape_seed = 4
+
+[node name="Jungle" type="Node3D" parent="." unique_id=1004707631 groups=["scatter_keepout"]]
+
+[node name="Trees" type="Node3D" parent="Jungle" unique_id=1219091356]
+script = ExtResource("7_grounded")
+
+[node name="Tree1" type="Node3D" parent="Jungle/Trees" unique_id=1448394641]
+transform = Transform3D(-0.519289, 0, 0.854599, 0, 1, 0, -0.854599, 0, -0.519289, 68.5, 0, 0)
+script = ExtResource("15_tree")
+height = 44.0
+shape_seed = 12
+
+[node name="Tree2" type="Node3D" parent="Jungle/Trees" unique_id=1363956516]
+transform = Transform3D(-0.947722, 0, 0.319098, 0, 1, 0, -0.319098, 0, -0.947722, 68.0281, 0, 19.9748)
+script = ExtResource("15_tree")
+species = 1
+height = 32.0
+shape_seed = 13
+
+[node name="Tree3" type="Node3D" parent="Jungle/Trees" unique_id=287660931]
+transform = Transform3D(-0.930426, 0, -0.366479, 0, 1, 0, 0.366479, 0, -0.930426, 61.6639, 0, 39.629)
+script = ExtResource("15_tree")
+height = 33.0
+shape_seed = 14
+
+[node name="Tree4" type="Node3D" parent="Jungle/Trees" unique_id=1373707007]
+transform = Transform3D(-0.475537, 0, -0.879696, 0, 1, 0, 0.879696, 0, -0.475537, 45.2509, 0, 52.2223)
+script = ExtResource("15_tree")
+height = 34.0
+shape_seed = 15
+
+[node name="Tree5" type="Node3D" parent="Jungle/Trees" unique_id=81160056]
+transform = Transform3D(0.203005, 0, -0.979178, 0, 1, 0, 0.979178, 0, 0.203005, 29.7022, 0, 65.0387)
+script = ExtResource("15_tree")
+species = 2
+height = 35.0
+shape_seed = 16
+fig_spread_scale = 1.0
+
+[node name="Tree6" type="Node3D" parent="Jungle/Trees" unique_id=972543551]
+transform = Transform3D(0.742749, 0, 0.66957, 0, 1, 0, -0.66957, 0, 0.742749, -29.9514, 0, 65.5845)
+script = ExtResource("15_tree")
+shape_seed = 19
+
+[node name="Tree7" type="Node3D" parent="Jungle/Trees" unique_id=208088405]
+transform = Transform3D(0.136737, 0, 0.990607, 0, 1, 0, -0.990607, 0, 0.136737, -48.7871, 0, 56.3033)
+script = ExtResource("15_tree")
+species = 1
+height = 39.0
+shape_seed = 20
+
+[node name="Tree8" type="Node3D" parent="Jungle/Trees" unique_id=296498873]
+transform = Transform3D(-0.533584, 0, 0.845747, 0, 1, 0, -0.845747, 0, -0.533584, -59.1401, 0, 38.007)
+script = ExtResource("15_tree")
+height = 40.0
+shape_seed = 21
+
+[node name="Tree9" type="Node3D" parent="Jungle/Trees" unique_id=108104712]
+transform = Transform3D(0.21944, 0, -0.975626, 0, 1, 0, 0.975626, 0, 0.21944, -61.6639, 0, -39.629)
+script = ExtResource("15_tree")
+height = 44.0
+shape_seed = 25
+
+[node name="Tree10" type="Node3D" parent="Jungle/Trees" unique_id=5308222]
+transform = Transform3D(0.796352, 0, -0.604833, 0, 1, 0, 0.604833, 0, 0.796352, -45.2509, 0, -52.2223)
+script = ExtResource("15_tree")
+species = 1
+height = 32.0
+shape_seed = 26
+
+[node name="Tree11" type="Node3D" parent="Jungle/Trees" unique_id=1513722879]
+transform = Transform3D(-0.957915, 0, 0.287053, 0, 1, 0, -0.287053, 0, -0.957915, 48.7871, 0, -56.3033)
+script = ExtResource("15_tree")
+height = 37.0
+shape_seed = 31
+
+[node name="Tree12" type="Node3D" parent="Jungle/Trees" unique_id=1115600169]
+transform = Transform3D(-0.917578, 0, -0.397556, 0, 1, 0, 0.397556, 0, -0.917578, 59.1401, 0, -38.007)
+script = ExtResource("15_tree")
+shape_seed = 32
+
+[node name="Tree13" type="Node3D" parent="Jungle/Trees" unique_id=1909771439]
+transform = Transform3D(-0.44569, 0, -0.895187, 0, 1, 0, 0.895187, 0, -0.44569, 69.7551, 0, -20.482)
+script = ExtResource("15_tree")
+species = 2
+height = 39.0
+shape_seed = 33
+fig_spread_scale = 1.0
+
+[node name="Tree14" type="Node3D" parent="Jungle/Trees" unique_id=1474509009]
+transform = Transform3D(0.235813, 0, -0.971798, 0, 1, 0, 0.971798, 0, 0.235813, 85.373, 0, 10.3662)
+script = ExtResource("15_tree")
+height = 40.0
+shape_seed = 34
+
+[node name="Tree15" type="Node3D" parent="Jungle/Trees" unique_id=1393391454]
+transform = Transform3D(0.806409, 0, -0.591358, 0, 1, 0, 0.591358, 0, 0.806409, 82.6554, 0, 31.3471)
+script = ExtResource("15_tree")
+species = 2
+height = 41.0
+shape_seed = 35
+
+[node name="Tree16" type="Node3D" parent="Jungle/Trees" unique_id=852544289]
+transform = Transform3D(0.997739, 0, 0.0672081, 0, 1, 0, -0.0672081, 0, 0.997739, 74.7269, 0, 51.5803)
+script = ExtResource("15_tree")
+species = 1
+height = 42.0
+shape_seed = 36
+
+[node name="Tree17" type="Node3D" parent="Jungle/Trees" unique_id=1866511239]
+transform = Transform3D(0.719816, 0, 0.694165, 0, 1, 0, -0.694165, 0, 0.719816, 57.4264, 0, 64.821)
+script = ExtResource("15_tree")
+height = 43.0
+shape_seed = 37
+
+[node name="Tree18" type="Node3D" parent="Jungle/Trees" unique_id=362927809]
+transform = Transform3D(0.103353, 0, 0.994645, 0, 1, 0, -0.994645, 0, 0.103353, 41.3604, 0, 78.8056)
+script = ExtResource("15_tree")
+species = 1
+height = 44.0
+shape_seed = 38
+
+[node name="Tree19" type="Node3D" parent="Jungle/Trees" unique_id=24523411]
+transform = Transform3D(-0.561719, 0, 0.827328, 0, 1, 0, -0.827328, 0, -0.561719, 21.8735, 0, 88.7441)
+script = ExtResource("15_tree")
+species = 2
+height = 32.0
+shape_seed = 39
+
+[node name="Tree20" type="Node3D" parent="Jungle/Trees" unique_id=684819785]
+transform = Transform3D(-0.910764, 0, -0.412928, 0, 1, 0, 0.412928, 0, -0.910764, -21.4427, 0, 86.9964)
+script = ExtResource("15_tree")
+height = 34.0
+shape_seed = 41
+
+[node name="Tree21" type="Node3D" parent="Jungle/Trees" unique_id=755727949]
+transform = Transform3D(-0.430575, 0, -0.902555, 0, 1, 0, 0.902555, 0, -0.430575, -42.7545, 0, 81.462)
+script = ExtResource("15_tree")
+species = 1
+height = 35.0
+shape_seed = 42
+
+[node name="Tree22" type="Node3D" parent="Jungle/Trees" unique_id=1860366049]
+transform = Transform3D(0.252119, 0, -0.967696, 0, 1, 0, 0.967696, 0, 0.252119, -58.2222, 0, 65.7192)
+script = ExtResource("15_tree")
+height = 36.0
+shape_seed = 43
+
+[node name="Tree23" type="Node3D" parent="Jungle/Trees" unique_id=369306727]
+transform = Transform3D(0.816239, 0, -0.577715, 0, 1, 0, 0.577715, 0, 0.816239, -74.2331, 0, 51.2394)
+script = ExtResource("15_tree")
+species = 2
+height = 37.0
+shape_seed = 44
+
+[node name="Tree24" type="Node3D" parent="Jungle/Trees" unique_id=1365052548]
+transform = Transform3D(0.996468, 0, 0.0839745, 0, 1, 0, -0.0839745, 0, 0.996468, -80.4114, 0, 30.496)
+script = ExtResource("15_tree")
+species = 1
+shape_seed = 45
+
+[node name="Tree25" type="Node3D" parent="Jungle/Trees" unique_id=1391905792]
+transform = Transform3D(-0.967025, 0, 0.254682, 0, 1, 0, -0.254682, 0, -0.967025, -73.2456, 0, -50.5578)
+script = ExtResource("15_tree")
+height = 42.0
+shape_seed = 49
+
+[node name="Tree26" type="Node3D" parent="Jungle/Trees" unique_id=525970452]
+transform = Transform3D(-0.903692, 0, -0.428183, 0, 1, 0, 0.428183, 0, -0.903692, -60.6094, 0, -68.4139)
+script = ExtResource("15_tree")
+species = 1
+height = 43.0
+shape_seed = 50
+
+[node name="Tree27" type="Node3D" parent="Jungle/Trees" unique_id=1755464586]
+transform = Transform3D(-0.415339, 0, -0.909667, 0, 1, 0, 0.909667, 0, -0.415339, -40.5239, 0, -77.2118)
+script = ExtResource("15_tree")
+species = 2
+height = 44.0
+shape_seed = 51
+
+[node name="Tree28" type="Node3D" parent="Jungle/Trees" unique_id=1960631245]
+transform = Transform3D(0.696069, 0, 0.717975, 0, 1, 0, -0.717975, 0, 0.696069, 41.918, 0, -79.8681)
+script = ExtResource("15_tree")
+height = 35.0
+shape_seed = 55
+
+[node name="Tree29" type="Node3D" parent="Jungle/Trees" unique_id=2137223507]
+transform = Transform3D(0.0698512, 0, 0.997557, 0, 1, 0, -0.997557, 0, 0.0698512, 57.0285, 0, -64.3719)
+script = ExtResource("15_tree")
+species = 1
+height = 36.0
+shape_seed = 56
+
+[node name="Tree30" type="Node3D" parent="Jungle/Trees" unique_id=282647339]
+transform = Transform3D(-0.589219, 0, 0.807973, 0, 1, 0, -0.807973, 0, -0.589219, 72.7518, 0, -50.2169)
+script = ExtResource("15_tree")
+height = 37.0
+shape_seed = 57
+
+[node name="Tree31" type="Node3D" parent="Jungle/Trees" unique_id=529715331]
+transform = Transform3D(-0.97117, 0, 0.238387, 0, 1, 0, -0.238387, 0, -0.97117, 84.8995, 0, -32.1981)
+script = ExtResource("15_tree")
+species = 2
+shape_seed = 58
+
+[node name="Tree32" type="Node3D" parent="Jungle/Trees" unique_id=394676786]
+transform = Transform3D(-0.896365, 0, -0.443317, 0, 1, 0, 0.443317, 0, -0.896365, 85.9686, 0, -10.4385)
+script = ExtResource("15_tree")
+species = 1
+height = 39.0
+shape_seed = 59
+
+[node name="Tree33" type="Node3D" parent="Jungle/Trees" unique_id=287844652]
+transform = Transform3D(-0.399985, 0, -0.916522, 0, 1, 0, 0.916522, 0, -0.399985, -38, 0, -94.1)
+script = ExtResource("15_tree")
+height = 46.0
+shape_seed = 60
+
+[node name="Tree34" type="Node3D" parent="Jungle/Trees" unique_id=1837264214]
+transform = Transform3D(0.284514, 0, -0.958672, 0, 1, 0, 0.958672, 0, 0.284514, 0, 0, -96)
+script = ExtResource("15_tree")
+height = 49.0
+shape_seed = 61
+
+[node name="Tree35" type="Node3D" parent="Jungle/Trees" unique_id=571151101]
+transform = Transform3D(0.835202, 0, -0.549944, 0, 1, 0, 0.549944, 0, 0.835202, 38, 0, -94.1)
+script = ExtResource("15_tree")
+height = 46.0
+shape_seed = 62
+
+[node name="MidTree1" type="Node3D" parent="Jungle/Trees" unique_id=278369315]
+transform = Transform3D(-0.669581, 0, 0.742739, 0, 1, 0, -0.742739, 0, -0.669581, 68.7926, 0, 9.89088)
+script = ExtResource("15_tree")
+species = 2
+height = 22.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 212
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree2" type="Node3D" parent="Jungle/Trees" unique_id=936634931]
+transform = Transform3D(-0.998026, 0, -0.0628068, 0, 1, 0, 0.0628068, 0, -0.998026, 63.6742, 0, 29.0791)
+script = ExtResource("15_tree")
+species = 1
+height = 18.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 213
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree3" type="Node3D" parent="Jungle/Trees" unique_id=949462940]
+transform = Transform3D(-0.571184, 0, -0.820822, 0, 1, 0, 0.820822, 0, -0.571184, 53.2803, 0, 46.1677)
+script = ExtResource("15_tree")
+height = 23.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 214
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree4" type="Node3D" parent="Jungle/Trees" unique_id=623658676]
+transform = Transform3D(0.287918, 0, -0.957655, 0, 1, 0, 0.957655, 0, 0.287918, 38.3855, 0, 59.729)
+script = ExtResource("15_tree")
+species = 2
+height = 19.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 215
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree5" type="Node3D" parent="Jungle/Trees" unique_id=1281543421]
+transform = Transform3D(0.92913, 0, -0.369754, 0, 1, 0, 0.369754, 0, 0.92913, 20.1439, 0, 68.6037)
+script = ExtResource("15_tree")
+species = 1
+height = 15.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 216
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree6" type="Node3D" parent="Jungle/Trees" unique_id=1151788364]
+transform = Transform3D(0.148984, 0, 0.98884, 0, 1, 0, -0.98884, 0, 0.148984, -19.4395, 0, 66.205)
+script = ExtResource("15_tree")
+height = 16.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 218
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree7" type="Node3D" parent="Jungle/Trees" unique_id=482084845]
+transform = Transform3D(-0.681975, 0, 0.731376, 0, 1, 0, -0.731376, 0, -0.681975, -37.5745, 0, 58.4671)
+script = ExtResource("15_tree")
+species = 2
+height = 21.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 219
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree8" type="Node3D" parent="Jungle/Trees" unique_id=553314338]
+transform = Transform3D(-0.996829, 0, -0.0795786, 0, 1, 0, 0.0795786, 0, -0.996829, -52.9025, 0, 45.8403)
+script = ExtResource("15_tree")
+height = 17.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 220
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree9" type="Node3D" parent="Jungle/Trees" unique_id=1798491245]
+transform = Transform3D(-0.557303, 0, -0.83031, 0, 1, 0, 0.83031, 0, -0.557303, -64.1291, 0, 29.2868)
+script = ExtResource("15_tree")
+species = 1
+height = 22.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 221
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree10" type="Node3D" parent="Jungle/Trees" unique_id=2071672330]
+transform = Transform3D(0.132337, 0, 0.991205, 0, 1, 0, -0.991205, 0, 0.132337, -52.1467, 0, -45.1854)
+script = ExtResource("15_tree")
+species = 2
+height = 15.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 225
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree11" type="Node3D" parent="Jungle/Trees" unique_id=1375262848]
+transform = Transform3D(-0.694176, 0, 0.719806, 0, 1, 0, -0.719806, 0, -0.694176, -37.5745, 0, -58.4671)
+script = ExtResource("15_tree")
+species = 2
+height = 20.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 226
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree12" type="Node3D" parent="Jungle/Trees" unique_id=310223188]
+transform = Transform3D(0.941037, 0, -0.338305, 0, 1, 0, 0.338305, 0, 0.941037, 38.6558, 0, -60.1496)
+script = ExtResource("15_tree")
+species = 1
+height = 22.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 230
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree13" type="Node3D" parent="Jungle/Trees" unique_id=940155876]
+transform = Transform3D(0.849961, 0, 0.526845, 0, 1, 0, -0.526845, 0, 0.849961, 54.414, 0, -47.15)
+script = ExtResource("15_tree")
+height = 18.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 231
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="MidTree14" type="Node3D" parent="Jungle/Trees" unique_id=1327297561]
+transform = Transform3D(0.115652, 0, 0.99329, 0, 1, 0, -0.99329, 0, 0.115652, 62.7646, 0, -28.6636)
+script = ExtResource("15_tree")
+species = 2
+height = 23.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 232
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+fig_spread_scale = 1.0
+
+[node name="MidTree15" type="Node3D" parent="Jungle/Trees" unique_id=275895591]
+transform = Transform3D(-0.70618, 0, 0.708032, 0, 1, 0, -0.708032, 0, -0.70618, 68.7926, 0, -9.89088)
+script = ExtResource("15_tree")
+species = 1
+height = 19.0
+trunk_radius = 0.9
+canopy_spread = 12.0
+shape_seed = 233
+root_count = 4
+root_height = 2.4
+root_reach = 3.0
+branch_count = 3
+vine_count = 6
+epiphyte_count = 4
+
+[node name="Lianas" type="Node3D" parent="Jungle" unique_id=1955222847]
+script = ExtResource("16_lianas")
+anchors = PackedVector3Array(68.5, 34.32, 0, 68.03, 24.96, 19.97, 61.66, 25.74, 39.63, 45.25, 26.52, 52.22, 29.7, 27.3, 65.04, -29.95, 29.64, 65.58, -48.79, 30.42, 56.3, -59.14, 31.2, 38.01, -61.66, 34.32, -39.63, -45.25, 24.96, -52.22, 48.79, 28.86, -56.3, 59.14, 29.64, -38.01, 69.76, 30.42, -20.48, 85.37, 31.2, 10.37, 82.66, 31.98, 31.35, 74.73, 32.76, 51.58, 57.43, 33.54, 64.82, 41.36, 34.32, 78.81, 21.87, 24.96, 88.74, -21.44, 26.52, 87, -42.75, 27.3, 81.46, -58.22, 28.08, 65.72, -74.23, 28.86, 51.24, -80.41, 29.64, 30.5, -73.25, 32.76, -50.56, -60.61, 33.54, -68.41, -40.52, 34.32, -77.21, 41.92, 27.3, -79.87, 57.03, 28.08, -64.37, 72.75, 28.86, -50.22, 84.9, 29.64, -32.2, 85.97, 30.42, -10.44, -38, 35.88, -94.1, 0, 38.22, -96, 38, 35.88, -94.1)
+shape_seed = 41
+
+[node name="Undergrowth" type="Node3D" parent="Jungle" unique_id=1683946521]
+script = ExtResource("17_undergrowth")
+inner_radius = 67.5
+keepouts = Array[Vector4]([Vector4(0, -78, 27, 0), Vector4(-94, -8, 24, 0), Vector4(-72, -8, 12, 0), Vector4(0, 64, 6, 0), Vector4(0, 69, 6, 0), Vector4(0, 74, 6, 0), Vector4(0, 79, 6, 0), Vector4(0, 84, 6, 0), Vector4(0, 89, 6, 0), Vector4(0, 94, 6, 0), Vector4(0, 99, 6, 0)])
+shape_seed = 42
+density_near = 26.0
+near_band = 16.0
+max_triangles = 90000
+
+[node name="Waterfall" type="Node3D" parent="Jungle" unique_id=643978399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -86, 0, -8)
+script = ExtResource("18_waterfall")
+shape_seed = 43
+
+[node name="Cinematic" type="Node3D" parent="." unique_id=1926364698]
+
+[node name="ArrivalFlight" type="Path3D" parent="Cinematic" unique_id=186737922]
+curve = SubResource("Curve3D_flight")
+
+[node name="EnemySpawner" type="Node3D" parent="." unique_id=459632658]
+script = ExtResource("4_spawner")
+dormant = true
+
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1589849831]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 20)
+
+[node name="BossPoint" type="Marker3D" parent="." unique_id=1019900699]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -18)
+
+[node name="PortalPoint" type="Marker3D" parent="." unique_id=1293877706]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)

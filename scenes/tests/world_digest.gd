@@ -166,12 +166,14 @@ static func _row(spot: Node3D) -> String:
 			roundi(at.basis.z.x * MILLI), roundi(at.basis.z.y * MILLI), roundi(at.basis.z.z * MILLI)]
 
 
-## La regla de HellDressing._dress_mesh para una malla de prop.
+## La regla de HellDressing._dress_mesh para una malla de prop: un
+## BaseMaterial3D, o un ShaderMaterial que sabe arder por sí mismo.
 static func _prop_burns(view: MeshInstance3D) -> bool:
 	if view == null or view.mesh == null:
 		return false
 	if view.material_override != null:
-		return view.material_override is BaseMaterial3D
+		return view.material_override is BaseMaterial3D \
+				or HellDressing.burns_by_itself(view.material_override)
 	for surface: int in view.mesh.get_surface_count():
 		if view.get_active_material(surface) is BaseMaterial3D:
 			return true

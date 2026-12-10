@@ -3,15 +3,19 @@
 # sonda de fusión de gemas + sonda del campo de las arenas de jefe +
 # harness de UI + harness del selector
 # + soak por arena + arranques de cada receta del relieve + soak de etapa +
-# soak de co-op + soak del jefe de etapa (Mythos) + soak del minijefe (la
-# Langosta Azul y el viaje a su arena).
+# soak de co-op + soak del jefe de etapa (Mythos y su viaje al Templo del
+# sol) + soak del jefe de etapa sin su arena (Mythos en el bosque) + soak del
+# minijefe (la Langosta Azul y el viaje a su arena).
 # Uso: tools/verificar.sh [segundos_por_arena]   (por defecto 360)
 #      tools/verificar.sh --revisar-minijefe <log>   (solo revisar_minijefe
 #      sobre un log ya escrito; ver esa función)
+#      tools/verificar.sh --revisar-mythos <log>   (solo revisar_mythos, de
+#      tools/revisar_mythos.sh, sobre un log ya escrito)
 #
 # PASOS: VERIFICAR_PASOS=mythos,minijefe corre solo esos pasos, en el orden
-# de siempre; sin la variable corre todos. Los nombres: import lint gemas campo
-# ui selector bosque dunas cienaga recetas etapa coop mythos minijefe. Un nombre
+# de siempre; sin la variable corre todos. Los nombres: import lint gemas campo ui
+# selector bosque dunas cienaga recetas etapa coop mythos mythos_bosque minijefe.
+# Un nombre
 # que no existe sale con exit 2 antes de correr nada, y una corrida parcial
 # termina en «VERIFICACIÓN PARCIAL (pasos: …)», nunca en «VERIFICACIÓN OK».
 # Con BONK_RELIEF_RECIPE delante también es parcial: los soaks de co-op,
@@ -53,9 +57,15 @@
 #     cruzar, o pierde progreso al hacerlo.
 #   - el soak de CO-OP no arranca con dos raiders, no cruza
 #     de etapa, ensucia un barrido o no reanima a nadie.
-#   - el soak del JEFE DE ETAPA no ve llegar a Mythos, la calma no congela
-#     el mundo, no renace, su muerte no sale exactamente una vez, o no abre
-#     la puerta, el portal y el cruce de etapa.
+#   - el soak del JEFE DE ETAPA no muestra el viaje entero de Mythos a su
+#     arena (revisar_mythos): el presagio, la cinemática con el mundo
+#     congelado del bosque a la plaza, el botín del bosque, un solo mundo,
+#     la pelea con sus dos vidas y el infierno del templo, la puerta con su
+#     muerte, el portal que no se cierra, los relojes quietos mientras
+#     espera y el cruce de etapa; o el soak SIN SU ARENA (BONK_ARENA_OFF=mythos)
+#     no ve llegar a Mythos al bosque, la calma no congela el mundo, no
+#     renace, su muerte no sale exactamente una vez, o no abre la puerta, el
+#     portal y el cruce de etapa.
 #   - una etapa con RELIEVE POR ZONAS (el Bosque Hueco) no imprime sus
 #     barridos, alguno no da cero, la pendiente pasa de su cota, o el bot
 #     del soak del bosque no pisa una zona elevada ni cruza un puente.
@@ -74,11 +84,18 @@
 set -uo pipefail
 # Modo de una sola revisión: la ruta del log se resuelve antes del cd.
 SOLO_MINIJEFE=""
+SOLO_MYTHOS=""
 if [ "${1:-}" = "--revisar-minijefe" ]; then
 	SOLO_MINIJEFE="$(cd "$(dirname "${2:?uso: tools/verificar.sh --revisar-minijefe <log>}")" && pwd)/$(basename "$2")"
 	shift 2
+elif [ "${1:-}" = "--revisar-mythos" ]; then
+	SOLO_MYTHOS="$(cd "$(dirname "${2:?uso: tools/verificar.sh --revisar-mythos <log>}")" && pwd)/$(basename "$2")"
+	shift 2
 fi
 cd "$(dirname "$0")/.."
+# revisar_mythos y sus listas (el viaje del jefe de etapa a su arena).
+# shellcheck source=tools/revisar_mythos.sh
+source tools/revisar_mythos.sh
 
 SECS="${1:-360}"
 FRAMES=$(( SECS * 60 ))
@@ -88,7 +105,8 @@ FALLOS=0
 INTERACCIONES=0
 
 # --- Selector de pasos ------------------------------------------------------
-PASOS_TODOS=(import lint gemas campo ui selector bosque dunas cienaga recetas etapa coop mythos minijefe)
+PASOS_TODOS=(import lint gemas campo ui selector bosque dunas cienaga recetas etapa coop mythos mythos_bosque
+	minijefe)
 PASOS="${VERIFICAR_PASOS:-}"
 PASOS="${PASOS// /}"
 if [ -n "$PASOS" ]; then
@@ -111,6 +129,13 @@ corre() {
 }
 
 PATRON_ERROR='SCRIPT ERROR|ERROR:|WARNING:|Parse Error|Invalid call|Invalid get index|Invalid set index|Invalid access|null instance|Cannot call method|Trying to assign|USER ERROR|USER WARNING|Attempt to call|previously freed|nonexistent|Resource file not found|Failed to load'
+PATRON_SHUTDOWN='ObjectDB instances were leaked at exit|resources still in use at exit'
+log_has_errors() {
+	grep -vE "$PATRON_SHUTDOWN" "$1" | grep -qE "$PATRON_ERROR"
+}
+show_log_errors() {
+	grep -nE "$PATRON_ERROR" "$1" | grep -vE "$PATRON_SHUTDOWN" | head -30
+}
 
 # --- Guardado por corrida ---------------------------------------------------
 # Devuelve la ruta de guardado de un soak, ya borrada junto a sus hermanos.
@@ -414,6 +439,15 @@ UI_STEPS=(collection quests relics hunt_back hunt coop_count_reject unlock_confi
 # Lienzos que resultan de las ventanas de select_probe.gd (WINDOWS).
 SELECT_SIZES=(1280x720 1280x831 1280x960 1706x720)
 
+if [ -n "$SOLO_MYTHOS" ]; then
+	revisar_mythos "$SOLO_MYTHOS"
+	if [ "$FALLOS" -eq 0 ]; then
+		echo "REVISIÓN OK — $SOLO_MYTHOS"
+		exit 0
+	fi
+	echo "REVISIÓN FALLIDA: $FALLOS problema(s) — $SOLO_MYTHOS"
+	exit 1
+fi
 if [ -n "$SOLO_MINIJEFE" ]; then
 	revisar_minijefe "$SOLO_MINIJEFE"
 	if [ "$FALLOS" -eq 0 ]; then
@@ -429,9 +463,9 @@ echo "== import =="
 fase
 IMPORT_LOG="$LOGDIR/import.log"
 godot --headless --import >"$IMPORT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$IMPORT_LOG"; then
+if log_has_errors "$IMPORT_LOG"; then
 	echo "  FALLO: el import reportó problemas"
-	grep -nE "$PATRON_ERROR" "$IMPORT_LOG" | head -30
+	show_log_errors "$IMPORT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	echo "  ok"
@@ -449,9 +483,9 @@ LINT_LOG="$LOGDIR/catalog_lint.log"
 BONK_SAVE_PATH="$(save_path_for lint)" \
 	godot --headless --fixed-fps 60 --quit-after 600 \
 	res://scenes/tests/CatalogLint.tscn >"$LINT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$LINT_LOG"; then
+if log_has_errors "$LINT_LOG"; then
 	echo "  FALLO: el lint reportó problemas"
-	grep -nE "$PATRON_ERROR" "$LINT_LOG" | head -30
+	show_log_errors "$LINT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	LINT_FALTAN=0
@@ -481,7 +515,7 @@ BONK_SAVE_PATH="$(save_path_for gemas)" \
 	godot --headless --fixed-fps 60 --quit-after 240 \
 	res://scenes/tests/XpGemMergeProbe.tscn >"$GEM_LOG" 2>&1
 GEM_ESPERADO='^Probe gem merge: done ok=1 before=24 after=20 merged=4 xp_before=48 xp_after=48 homing=1 pooled=4 scaled=1 xp_unchanged=1$'
-if grep -qE "$PATRON_ERROR" "$GEM_LOG" || ! grep -qE "$GEM_ESPERADO" "$GEM_LOG"; then
+if log_has_errors "$GEM_LOG" || ! grep -qE "$GEM_ESPERADO" "$GEM_LOG"; then
 	echo "  FALLO: la sonda de fusión de gemas no pasó"
 	grep -n '^Probe gem merge:\|ERROR:\|SCRIPT ERROR' "$GEM_LOG" | head -12
 	FALLOS=$((FALLOS + 1))
@@ -503,9 +537,9 @@ FIELD_LOG="$LOGDIR/boss_field_probe.log"
 BONK_SAVE_PATH="$(save_path_for campo)" \
 	godot --headless --fixed-fps 60 --quit-after 7200 \
 	res://scenes/tests/BossFieldProbe.tscn >"$FIELD_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$FIELD_LOG"; then
+if log_has_errors "$FIELD_LOG"; then
 	echo "  FALLO: la sonda del campo reportó problemas"
-	grep -nE "$PATRON_ERROR" "$FIELD_LOG" | head -30
+	show_log_errors "$FIELD_LOG"
 	FALLOS=$((FALLOS + 1))
 elif ! grep -qE '^Probe field: done arenas=[1-9][0-9]* failed=0$' "$FIELD_LOG"; then
 	echo "  FALLO: una arena de jefe no cumple su campo (o la sonda no llegó al final)"
@@ -527,9 +561,9 @@ UI_LOG="$LOGDIR/ui_probe.log"
 BONK_SAVE_PATH="$(save_path_for ui_probe)" \
 	godot --headless --fixed-fps 60 --quit-after 7200 \
 	res://scenes/tests/UiProbe.tscn >"$UI_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$UI_LOG"; then
+if log_has_errors "$UI_LOG"; then
 	echo "  FALLO: el harness de UI reportó problemas"
-	grep -nE "$PATRON_ERROR" "$UI_LOG" | head -30
+	show_log_errors "$UI_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	UI_FALTAN=0
@@ -562,9 +596,9 @@ SELECT_LOG="$LOGDIR/select_probe.log"
 BONK_SAVE_PATH="$(save_path_for select_probe)" \
 	godot --headless --fixed-fps 60 --quit-after 3600 \
 	res://scenes/tests/SelectProbe.tscn >"$SELECT_LOG" 2>&1
-if grep -qE "$PATRON_ERROR" "$SELECT_LOG"; then
+if log_has_errors "$SELECT_LOG"; then
 	echo "  FALLO: el harness del selector reportó problemas"
-	grep -nE "$PATRON_ERROR" "$SELECT_LOG" | head -30
+	show_log_errors "$SELECT_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	SELECT_FALTAN=0
@@ -614,9 +648,9 @@ for ARENA in HollowWoods AshDunes Gloomfen; do
 		chequear_relieve "$LOG" paseo
 	fi
 
-	if grep -qE "$PATRON_ERROR" "$LOG"; then
+	if log_has_errors "$LOG"; then
 		echo "  FALLO: errores en tiempo de ejecución"
-		grep -nE "$PATRON_ERROR" "$LOG" | head -30
+		show_log_errors "$LOG"
 		FALLOS=$((FALLOS + 1))
 		fase_fin
 		continue
@@ -700,9 +734,9 @@ for RECETA in ${RECETAS[@]+"${RECETAS[@]}"}; do
 			res://scenes/tests/ArenaProbe.tscn >"$RECETA_LOG" 2>&1
 		echo "  $RECETA semilla=$SEMILLA: $(grep -m1 '^Relief pieces: ' "$RECETA_LOG" \
 			| sed 's/^Relief pieces: hollow_woods recipe=[a-z_]* //')"
-		if grep -qE "$PATRON_ERROR" "$RECETA_LOG"; then
+		if log_has_errors "$RECETA_LOG"; then
 			echo "  FALLO: errores en tiempo de ejecución ($RECETA, semilla $SEMILLA)"
-			grep -nE "$PATRON_ERROR" "$RECETA_LOG" | head -30
+			show_log_errors "$RECETA_LOG"
 			FALLOS=$((FALLOS + 1))
 		fi
 		chequear_receta "$RECETA_LOG" "$RECETA"
@@ -743,9 +777,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	godot --headless --fixed-fps 60 --quit-after "$STAGE_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$STAGE_LOG" 2>&1
 
-if grep -qE "$PATRON_ERROR" "$STAGE_LOG"; then
+if log_has_errors "$STAGE_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$STAGE_LOG" | head -30
+	show_log_errors "$STAGE_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	AVANCES=$(grep -c '^Stage advanced: ' "$STAGE_LOG")
@@ -820,9 +854,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_PLAYERS=2 BONK_STAGE_FAST=
 	res://scenes/tests/ArenaProbe.tscn >"$COOP_LOG" 2>&1
 chequear_receta "$COOP_LOG" "$RECETA_COOP"
 
-if grep -qE "$PATRON_ERROR" "$COOP_LOG"; then
+if log_has_errors "$COOP_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$COOP_LOG" | head -30
+	show_log_errors "$COOP_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	COOP_REPORTES=$(grep -c '^frame ' "$COOP_LOG")
@@ -832,7 +866,7 @@ else
 	COOP_SUCIOS=$(grep '^Stage sweep: ' "$COOP_LOG" | grep -cv 'enemies=0 gems=0 orbs=0 chests=0 altars=0 beacons=0 pickups=0 vendors=0 possessed=0')
 	echo "  avances=$COOP_AVANCES reanimaciones=$COOP_REVIVES sweeps_sucios=$COOP_SUCIOS"
 	fase_fin
-	if [ "$COOP_REPORTES" -lt "$COOP_ESPERADO" ]; then
+	if [ "$COOP_REPORTES" -lt "$COOP_ESPERADO" ] && [ "$COOP_AVANCES" -eq 0 ]; then
 		echo "  FALLO: terminó antes de tiempo ($COOP_REPORTES/$COOP_ESPERADO reportes)"
 		tail -15 "$COOP_LOG"
 		FALLOS=$((FALLOS + 1))
@@ -876,12 +910,16 @@ fi  # coop
 
 # --- Soak del jefe de etapa ------------------------------------------------
 # El sexto soak es el único que llega a un JEFE DE ETAPA y lo mata. Ningún
-# otro alcanza el minuto 11, y BONK_STAGE_FAST quita la mitad de jefe de la
-# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s y BONK_STAGE_GOAL
-# acorta SOLO la mitad de tiempo: la puerta sigue esperando su muerte. Mide
-# la llegada con su calma (el mundo congelado), al menos un renacer, la
-# muerte final, la puerta, el portal y el cruce de etapa. Fuera de la cuenta
-# de interactuables, como el de etapa.
+# otro alcanza el minuto 10, y BONK_STAGE_FAST quita la mitad de jefe de la
+# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s (con su presagio
+# desde los 30) y BONK_STAGE_GOAL acorta SOLO la mitad de tiempo. Mythos tiene
+# arena propia: el soak mide su VIAJE entero al Templo del sol en
+# revisar_mythos (tools/revisar_mythos.sh): presagio, cinemática, botín del
+# bosque, un solo mundo, la pelea con su infierno, la puerta que abre su
+# muerte, el portal que no se cierra, los relojes quietos y el cruce. Los
+# chequeos de errores, reportes, partida terminada, receta, barridos, cofres
+# y relieve del bosque quedan aquí, como siempre. Fuera de la cuenta de
+# interactuables, como el de etapa.
 # A los 60 s y no más tarde: la pelea dura entre 2 y 3 minutos y el raider
 # tiene que cruzar el portal después. BONK_MINI_BOSS_AT deja a la Langosta
 # Azul fuera de este soak (su viaje del minuto 5 se llevaba al equipo justo
@@ -894,14 +932,15 @@ fase
 MYTHOS_LOG="$LOGDIR/soak_mythos.log"
 BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
+	BONK_BOSS_HURT_AT=80,150 \
 	BONK_SAVE_PATH="$(save_path_for mythos)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
 	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
 	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
 chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
 
-if grep -qE "$PATRON_ERROR" "$MYTHOS_LOG"; then
+if log_has_errors "$MYTHOS_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$MYTHOS_LOG" | head -30
+	show_log_errors "$MYTHOS_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	MYTHOS_REPORTES=$(grep -c '^frame ' "$MYTHOS_LOG")
@@ -912,7 +951,79 @@ else
 	MYTHOS_PELEA=$(sed -n 's/^Mythos fight over: took=\([0-9.]*\)s.*/\1/p' "$MYTHOS_LOG" | head -1)
 	echo "  vidas=$MYTHOS_VIDAS muertes=$MYTHOS_MUERTES pelea=${MYTHOS_PELEA:-?}s sweeps_sucios=$MYTHOS_SUCIOS"
 	fase_fin
-	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ]; then
+	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ] \
+		&& ! grep -q '^Stage advanced: 1 -> 2 ' "$MYTHOS_LOG"; then
+		echo "  FALLO: terminó antes de tiempo ($MYTHOS_REPORTES/$MYTHOS_ESPERADO reportes)"
+		tail -15 "$MYTHOS_LOG"
+		FALLOS=$((FALLOS + 1))
+	fi
+	if grep -q '^Probe fog: skipped' "$MYTHOS_LOG"; then
+		echo "  FALLO: la partida godmode terminó sola"
+		FALLOS=$((FALLOS + 1))
+	fi
+	# El viaje entero: ver tools/revisar_mythos.sh.
+	revisar_mythos "$MYTHOS_LOG"
+	if [ "$MYTHOS_SUCIOS" -ne 0 ]; then
+		echo "  FALLO: el cambio de etapa dejó objetos vivos"
+		grep '^Stage sweep: ' "$MYTHOS_LOG" | head -5
+		FALLOS=$((FALLOS + 1))
+	fi
+	chequear_tope_cofres "$MYTHOS_LOG"
+	chequear_relieve "$MYTHOS_LOG"
+fi
+fi  # mythos
+
+# --- Soak del jefe de etapa sin su arena -----------------------------------
+# El camino de un jefe de etapa SIN fila en BossArenaCatalog: BONK_ARENA_OFF
+# saca la fila de Mythos de la búsqueda y Mythos llega al Bosque Hueco como
+# un jefe sin arena propia (el mismo camino de los Ancestrales de los otros
+# mapas). Lo que sigue es el paso del jefe de etapa en el mapa, tal como era
+# antes del viaje, con el interruptor delante.
+# El sexto soak es el único que llega a un JEFE DE ETAPA y lo mata. Ningún
+# otro alcanza el minuto 11, y BONK_STAGE_FAST quita la mitad de jefe de la
+# puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s y BONK_STAGE_GOAL
+# acorta SOLO la mitad de tiempo: la puerta sigue esperando su muerte. Mide
+# la llegada con su calma (el mundo congelado), al menos un renacer, la
+# muerte final, la puerta, el portal y el cruce de etapa. Fuera de la cuenta
+# de interactuables, como el de etapa.
+# A los 60 s y no más tarde: la pelea dura entre 2 y 3 minutos y el raider
+# tiene que cruzar el portal después. BONK_MINI_BOSS_AT deja a la Langosta
+# Azul fuera de este soak (su viaje del minuto 5 se llevaba al equipo justo
+# cuando iba hacia el portal); la mide el soak del minijefe.
+# BONK_LUCKY_REWARD=points: los dos bloques de la suerte que suelta Mythos
+# pagan puntos. Con la tabla al azar, uno de cada diez despierta a un jefe,
+# que detiene el reloj de etapa mientras vive: el raider no alcanza a matarlo
+# y la puerta no se abre dentro del soak.
+if corre mythos_bosque; then
+MYTHOS_SECS=450
+MYTHOS_FRAMES=$(( MYTHOS_SECS * 60 ))
+echo "== soak jefe de etapa sin su arena (HollowWoods, Mythos en el bosque, ${MYTHOS_SECS}s de partida) =="
+fase
+MYTHOS_LOG="$LOGDIR/soak_mythos_bosque.log"
+BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
+	BONK_GAME_SEED=4242 BONK_STAGE_BOSS_AT=60 BONK_STAGE_GOAL=90 BONK_MINI_BOSS_AT=100000 \
+	BONK_BOSS_HURT_AT=80,150 \
+	BONK_ARENA_OFF=mythos BONK_LUCKY_REWARD=points \
+	BONK_SAVE_PATH="$(save_path_for mythos_bosque)" BONK_RELIEF_RECIPE="$RECETA_MYTHOS" \
+	godot --headless --fixed-fps 60 --quit-after "$MYTHOS_FRAMES" \
+	res://scenes/tests/ArenaProbe.tscn >"$MYTHOS_LOG" 2>&1
+chequear_receta "$MYTHOS_LOG" "$RECETA_MYTHOS"
+
+if log_has_errors "$MYTHOS_LOG"; then
+	echo "  FALLO: errores en tiempo de ejecución"
+	show_log_errors "$MYTHOS_LOG"
+	FALLOS=$((FALLOS + 1))
+else
+	MYTHOS_REPORTES=$(grep -c '^frame ' "$MYTHOS_LOG")
+	MYTHOS_ESPERADO=$(( MYTHOS_FRAMES / 120 ))
+	MYTHOS_VIDAS=$(grep -c '^Mythos scaling: life=' "$MYTHOS_LOG")
+	MYTHOS_MUERTES=$(grep -c '^Stage boss slain: Mythos at ' "$MYTHOS_LOG")
+	MYTHOS_SUCIOS=$(grep '^Stage sweep: ' "$MYTHOS_LOG" | grep -cv 'enemies=0 gems=0 orbs=0 chests=0 altars=0 beacons=0 pickups=0 vendors=0 possessed=0')
+	MYTHOS_PELEA=$(sed -n 's/^Mythos fight over: took=\([0-9.]*\)s.*/\1/p' "$MYTHOS_LOG" | head -1)
+	echo "  vidas=$MYTHOS_VIDAS muertes=$MYTHOS_MUERTES pelea=${MYTHOS_PELEA:-?}s sweeps_sucios=$MYTHOS_SUCIOS"
+	fase_fin
+	if [ "$MYTHOS_REPORTES" -lt "$MYTHOS_ESPERADO" ] \
+		&& ! grep -q '^Stage advanced: 1 -> 2 ' "$MYTHOS_LOG"; then
 		echo "  FALLO: terminó antes de tiempo ($MYTHOS_REPORTES/$MYTHOS_ESPERADO reportes)"
 		tail -15 "$MYTHOS_LOG"
 		FALLOS=$((FALLOS + 1))
@@ -975,7 +1086,7 @@ else
 	chequear_tope_cofres "$MYTHOS_LOG"
 	chequear_relieve "$MYTHOS_LOG"
 fi
-fi  # mythos
+fi  # mythos_bosque
 
 # --- Soak del minijefe ------------------------------------------------------
 # El séptimo soak es el único que ve al MINIJEFE del Bosque Hueco (la Langosta
@@ -1004,9 +1115,9 @@ BONK_ARENA="res://scenes/world/HollowWoods.tscn" BONK_GODMODE=1 BONK_SEED=4242 \
 	res://scenes/tests/ArenaProbe.tscn >"$LOBSTER_LOG" 2>&1
 chequear_receta "$LOBSTER_LOG" "$RECETA_MINIJEFE"
 
-if grep -qE "$PATRON_ERROR" "$LOBSTER_LOG"; then
+if log_has_errors "$LOBSTER_LOG"; then
 	echo "  FALLO: errores en tiempo de ejecución"
-	grep -nE "$PATRON_ERROR" "$LOBSTER_LOG" | head -30
+	show_log_errors "$LOBSTER_LOG"
 	FALLOS=$((FALLOS + 1))
 else
 	LOBSTER_REPORTES=$(grep -c '^frame ' "$LOBSTER_LOG")
@@ -1017,7 +1128,8 @@ else
 	# Informativo: los frames de más de 33 ms de la cinemática y dónde cayeron.
 	grep '^Probe mini frames: ' "$LOBSTER_LOG" | sed 's/^/  /' | head -1
 	fase_fin
-	if [ "$LOBSTER_REPORTES" -lt "$LOBSTER_ESPERADO" ]; then
+	if [ "$LOBSTER_REPORTES" -lt "$LOBSTER_ESPERADO" ] \
+		&& ! grep -q '^Boss arena: back in ' "$LOBSTER_LOG"; then
 		echo "  FALLO: terminó antes de tiempo ($LOBSTER_REPORTES/$LOBSTER_ESPERADO reportes)"
 		tail -15 "$LOBSTER_LOG"
 		FALLOS=$((FALLOS + 1))

@@ -14,9 +14,16 @@ extends Node
 ##   3. CAMBIO DE MUNDO (enter_arena): la arena de la etapa SALE DEL ÁRBOL y
 ##      queda guardada aquí, entera; entra la arena del jefe, el equipo
 ##      aterriza en ella y nace el jefe.
-##   4. VUELTA: muerto el jefe se abre el portal de la fila (o el equipo
-##      vuelve solo). La arena del jefe se libera y la de la etapa vuelve al
-##      árbol tal como estaba; cada raider vuelve a donde lo tomaron.
+##   4. SALIDA: muerto el jefe se abre el portal de la fila (o el equipo sale
+##      solo). Con exit "return" la arena del jefe se libera y la de la etapa
+##      vuelve al árbol tal como estaba; cada raider vuelve a donde lo tomaron.
+##      Con exit "advance" el portal lleva a la etapa siguiente: la muerte del
+##      jefe ya superó la etapa (RunManager lo pregunta con
+##      stage_cleared_by_boss), desde ahí ningún reloj corre (grupo
+##      RunState.CLOCK_HOLD_GROUP) y el cambio de etapa de siempre se lleva el viaje
+##      (abandon_trip). Al partir de un mapa sin vuelta, sus gemas y orbes van
+##      al equipo (TripParty.bank_stage_loot) y se pagan cuando la cinemática
+##      termina (settle_stage_loot).
 ##
 ## La arena de la etapa sale del árbol y no se queda dormida adentro: así hay
 ## UN solo mundo respondiendo a "arena_bounds", "terrain" y "enemy_spawner"
@@ -40,6 +47,12 @@ signal arena_leaving(arena: Node3D)
 signal stage_restored(arena: Node3D)
 ## El viaje terminó sin vuelta: "advance", "wipe" o "extract".
 signal trip_abandoned(reason: String)
+## El jefe de un viaje sin vuelta murió: desde aquí la etapa espera su salida.
+signal boss_down
+## El equipo toma la salida a la etapa siguiente (todavía está en la arena).
+signal trip_advancing(reason: String)
+## Se pagó lo que el equipo se llevó del suelo del mapa (xp, curaciones).
+signal stage_loot_paid(xp: int, heals: int)
 
 enum Phase { IDLE, LEAVING, AWAY, RETURNING }
 
@@ -161,6 +174,42 @@ func boss_title() -> String:
 	return BossArenaCatalog.boss_title(_encounter)
 
 
+## True si el viaje en curso no vuelve al mapa: su salida lleva a la etapa siguiente.
+func is_one_way() -> bool:
+	return is_busy() and BossArenaCatalog.is_one_way(_encounter)
+
+
+## True desde que muere el jefe de un viaje sin vuelta hasta el cambio de
+## etapa: esa muerte supera la etapa, diga lo que diga el reloj (RunManager).
+func stage_cleared_by_boss() -> bool:
+	return _cast.boss_down() and is_away() and BossArenaCatalog.is_one_way(_encounter)
+
+
+## El EnemySpawner del mapa de la etapa mientras espera fuera del árbol (null
+## sin viaje): con el equipo fuera, el que responde al grupo es el de la arena
+## del jefe, que no trae jefes.
+func stage_spawner() -> EnemySpawner:
+	return _stage.spawner()
+
+
+## True si la arena de `encounter` no se puede armar nunca (su escena no
+## carga): el horario de jefes deja de pedir ese viaje.
+func cannot_reach(encounter: Dictionary) -> bool:
+	return BossArenaCatalog.scene_of(encounter, "arena_scene") == null
+
+
+## Paga lo que el equipo se llevó del suelo del mapa al partir (su XP y sus
+## curaciones), una vez por viaje. Lo pide la cinemática del viaje cuando
+## termina, con el mundo ya devuelto; el cierre del viaje lo paga igual si
+## nadie lo pidió.
+func settle_stage_loot() -> void:
+	if not is_busy():
+		return
+	var paid := _party.pay_banked()
+	if not paid.is_empty():
+		stage_loot_paid.emit(int(paid["xp"]), int(paid["orbs"]))
+
+
 ## Empieza el presagio de `encounter`, que dura `seconds` hasta el viaje.
 ## Sin escena de presagio en la fila no hace nada.
 func begin_omen(encounter: Dictionary, seconds: float) -> void:
@@ -233,6 +282,12 @@ func enter_arena() -> BossBase:
 	_party.clear_weapon_fields()
 	# Por si nadie lo pidió antes: el mapa se guarda con su cielo de siempre.
 	_cast.end_omen()
+	if BossArenaCatalog.is_one_way(_encounter):
+		# El mapa no vuelve: su experiencia y sus orbes se van con el equipo.
+		var taken := _party.bank_stage_loot(stage)
+		# Línea de log para los soaks.
+		print("Boss arena: took stage loot gems=%d orbs=%d at %.1fs" % [taken.x, taken.y,
+				RunState.stage_time])
 	stage_suspending.emit(stage)
 	_left_at = RunState.stage_time
 	_stage.suspend(root, stage)
@@ -265,11 +320,14 @@ func can_return() -> bool:
 
 ## Pide la SALIDA de la arena del jefe: adónde lleva lo dice la fila del
 ## viaje (su campo exit). `reason` es RETURN_PORTAL (alguien tomó el portal) o
-## RETURN_TIMEOUT (se cerró solo). Devuelve false si no puede empezar ahora.
+## RETURN_TIMEOUT (se cerró solo, o la fila no trae portal). Devuelve false si
+## no puede empezar ahora.
 func request_exit(reason: String) -> bool:
 	var exit := String(_encounter.get("exit", BossArenaCatalog.EXIT_RETURN))
 	if exit == BossArenaCatalog.EXIT_RETURN:
 		return request_return(reason)
+	if exit == BossArenaCatalog.EXIT_ADVANCE:
+		return _request_advance(reason)
 	push_warning("BossArenaHost: unknown exit '%s'." % exit)
 	return false
 
@@ -288,13 +346,16 @@ func request_return(reason: String) -> bool:
 
 
 ## El viaje termina sin volver: un cambio de etapa (lo llama
-## RunRoot._swap_stage por el grupo). Libera la arena del jefe y deja la de
-## la etapa otra vez como la viva, para que el desmontaje de siempre la
-## recorra. No coloca al equipo: la etapa siguiente lo hace.
+## RunRoot._swap_stage por el grupo), sea la salida de un viaje sin vuelta o
+## uno forzado. Libera la arena del jefe y deja la de la etapa otra vez como
+## la viva, para que el desmontaje de siempre la recorra. No coloca al
+## equipo: la etapa siguiente lo hace.
 func abandon_trip(reason: String) -> void:
 	if _phase == Phase.IDLE:
 		_cast.end_omen()
 		return
+	# Lo que el equipo se llevó del mapa no se pierde con el cambio.
+	settle_stage_loot()
 	_close_trip(reason)
 	_cast.free_cinematic()
 	var root := _run_root()
@@ -329,6 +390,35 @@ func _return_through_fade() -> void:
 	await ScreenFade.transition_async(_return_to_stage)
 	if _phase == Phase.RETURNING:
 		_phase = Phase.AWAY
+
+
+## La salida a la etapa siguiente (exit "advance"): lo que quedó en el suelo
+## de la arena del jefe va al equipo, como en la vuelta, y el cambio de etapa
+## de siempre se lleva el viaje (RunRoot._swap_stage llama a abandon_trip,
+## que ya no imprime su línea: esta es la del cierre). Devuelve false si
+## todavía no puede empezar.
+func _request_advance(reason: String) -> bool:
+	var root := _run_root()
+	if not can_return() or root == null or not root.can_advance_stage():
+		return false
+	_phase = Phase.RETURNING
+	_cast.exit_done()
+	_party.collect_loot(boss_arena())
+	_closed = true
+	# Línea de log para los soaks: el viaje termina en la etapa siguiente.
+	print("Boss arena: advancing reason=%s at %.1fs" % [reason, RunState.stage_time])
+	trip_advancing.emit(reason)
+	_advance_stage(root)
+	return true
+
+
+func _advance_stage(root: RunRoot) -> void:
+	await root.advance_stage()
+	if _phase == Phase.RETURNING:
+		# El cambio de etapa no pasó (otro fundido ganó la carrera): el equipo
+		# sigue en la arena y la salida se puede pedir otra vez.
+		_phase = Phase.AWAY
+		_closed = false
 
 
 ## La vuelta, dentro del fundido: lo de la arena del jefe se recoge y se
@@ -414,7 +504,12 @@ func _on_run_ended(_victory: bool) -> void:
 func _on_boss_died() -> void:
 	if not is_away():
 		return
-	_cast.arm_exit(float(_encounter.get("exit_delay", 0.0)))
+	# En un viaje sin vuelta esta muerte superó la etapa: hasta cruzar no
+	# corre ningún reloj, así quedarse no gana nada.
+	var one_way := BossArenaCatalog.is_one_way(_encounter)
+	_cast.arm_exit(float(_encounter.get("exit_delay", 0.0)), one_way)
+	if one_way:
+		boss_down.emit()
 	set_physics_process(true)
 
 

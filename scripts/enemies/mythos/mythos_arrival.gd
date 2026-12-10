@@ -6,6 +6,10 @@ extends Node
 ## quemado). Con cinemática, lo que el fénix hace en pantalla lo lleva ella
 ## (su nodo Entrance); sin cinemática este nodo lleva la entrada simple:
 ## Mythos baja del cielo en plain_arrival_seconds.
+## Si llega por el VIAJE a su arena (MythosJourney en curso), la cinemática
+## es la de ese viaje, no una nueva: el viaje arranca la calma cuando
+## termina el cambio de mundo, y el renacer también es de esa instancia. La
+## transformación cuelga igual de la arena viva, que entonces es la suya.
 ## La calma termina cuando alguien llama a Mythos.finish_calm(): la
 ## cinemática, o este nodo en la entrada simple.
 
@@ -28,15 +32,19 @@ var _calm_seconds: float = 0.0
 var _plain_left: float = 0.0
 
 
-## Arranca la calma con Mythos ya ubicado en la arena.
+## Arranca la calma con Mythos ya ubicado en la arena (con un viaje en
+## curso, la deja lista y el viaje la arranca).
 func begin(boss: Mythos) -> void:
 	_boss = boss
 	var stage := RunRoot.stage_parent(get_tree())
+	var journey := _running_journey()
 	if transformation_scene != null and stage != null:
 		_transformation = transformation_scene.instantiate() as HellTransformation
 		if _transformation != null:
 			stage.add_child(_transformation)
-	if cinematic_scene != null and stage != null:
+	if journey != null:
+		_cinematic = journey.arrival()
+	elif cinematic_scene != null and stage != null:
 		_cinematic = cinematic_scene.instantiate() as MythosCinematic
 		if _cinematic != null:
 			stage.add_child(_cinematic)
@@ -45,16 +53,39 @@ func begin(boss: Mythos) -> void:
 	_plain_left = 0.0 if _cinematic != null else plain_arrival_seconds
 	if _cinematic == null:
 		_descend(0.0)
+	if journey != null:
+		journey.arrive(boss, _start_calm)
+		return
+	_start_calm()
+
+
+## La calma empieza: su línea de log, el fuego del mapa y la cinemática. Sin
+## viaje corre en begin(); con viaje la llama él, al destaparse la plaza.
+func _start_calm() -> void:
+	if _boss == null or not is_instance_valid(_boss):
+		return
 	# Línea de log para los soaks: la calma se mide desde aquí.
 	print("%s calm started: seconds=%.2f at %.1fs" % [
-			boss.boss_title, _calm_seconds, RunState.stage_time])
+			_boss.boss_title, _calm_seconds, RunState.stage_time])
 	if _transformation != null:
-		# El bosque empieza a arder cuando Mythos golpea el suelo; en la
-		# entrada simple, enseguida.
+		# El mapa empieza a arder cuando Mythos golpea el suelo (o la percha de
+		# su arena, MythosCinematic.landing_point); en la entrada simple, enseguida.
 		var front_delay := _cinematic.impact_seconds() if _cinematic != null else 0.0
-		_transformation.begin(boss.global_position, _calm_seconds, front_delay)
+		var origin := _cinematic.landing_point(_boss) if _cinematic != null \
+				else _boss.global_position
+		_transformation.begin(origin, _calm_seconds, front_delay)
 	if _cinematic != null:
-		_cinematic.play(boss, _transformation)
+		_cinematic.play(_boss, _transformation)
+
+
+## El viaje a la arena de Mythos que espera a su jefe (MythosJourney), o null:
+## sin viaje, la llegada trae su propia cinemática.
+func _running_journey() -> MythosJourney:
+	for node: Node in get_tree().get_nodes_in_group(MythosJourney.GROUP):
+		var journey := node as MythosJourney
+		if journey != null and journey.waiting_for_boss():
+			return journey
+	return null
 
 
 ## Un frame de física de la llegada: solo trabaja en la entrada simple.

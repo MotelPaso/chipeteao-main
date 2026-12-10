@@ -5,7 +5,9 @@ extends SceneTree
 ## tono). No se samplea audio externo. Determinista: cada capa de ruido usa
 ## su propia semilla fija, así volver a correrlo escribe bytes idénticos. Los
 ## bloques viven en SfxDsp, las recetas de los ataques de Mythos en SfxMythos
-## y las del viaje a la arena de la langosta en SfxAbduction (los tres en
+## (las de sus ataques de patrones, en SfxMythosPatterns; las de las plumas
+## solares y el Rito del sol, en SfxMythosRite) y las del viaje a
+## la arena de la langosta en SfxAbduction (todos en
 ## scripts/tools/generate_sfx/); las demás recetas están aquí.
 ## Córrelo desde la raíz del proyecto cada vez que cambies una receta:
 ##
@@ -25,6 +27,9 @@ const AMBIENT_DIR := "res://assets/audio/ambient"
 
 ## Las formas de onda de SfxDsp, con el nombre corto que usan las recetas.
 const Wave := SfxDsp.Wave
+## Recetas de las plumas solares y del Rito del sol. Se cargan por ruta para que
+## la herramienta corra aunque el editor todavía no haya registrado la clase.
+const RiteRecipes := preload("res://scripts/tools/generate_sfx/sfx_mythos_rite.gd")
 
 var _failed := false
 
@@ -103,6 +108,21 @@ func _init() -> void:
 	_save_wav(SFX_DIR, "tornado_burst", SfxMythos.tornado_burst())
 	_save_wav(SFX_DIR, "breath_inhale", SfxMythos.breath_inhale())
 	_save_wav(SFX_DIR, "dawn_riser", SfxMythos.dawn_riser())
+	_save_wav(SFX_DIR, "corona_charge", SfxMythosPatterns.corona_charge())
+	_save_wav(SFX_DIR, "corona_ring", SfxMythosPatterns.corona_ring())
+	_save_wav(SFX_DIR, "curtain_lay", SfxMythosPatterns.curtain_lay())
+	_save_wav(SFX_DIR, "curtain_go", SfxMythosPatterns.curtain_go())
+	_save_wav(SFX_DIR, "spiral_pulse", SfxMythosPatterns.spiral_pulse())
+	_save_wav(SFX_DIR, "dart_volley", SfxMythosPatterns.dart_volley())
+	_save_wav(SFX_DIR, "sunbeam_charge", SfxMythosPatterns.sunbeam_charge())
+	_save_wav(SFX_DIR, "sunbeam_fire", SfxMythosPatterns.sunbeam_fire())
+	_save_wav(SFX_DIR, "judgement_warn", SfxMythosPatterns.judgement_warn())
+	_save_wav(SFX_DIR, "judgement_burst", SfxMythosPatterns.judgement_burst())
+	_save_wav(SFX_DIR, "sun_feather", RiteRecipes.sun_feather())
+	_save_wav(SFX_DIR, "sun_seal", RiteRecipes.sun_seal())
+	_save_wav(SFX_DIR, "solar_strike", RiteRecipes.solar_strike())
+	_save_wav(SFX_DIR, "rite_charge", RiteRecipes.rite_charge())
+	_save_wav(SFX_DIR, "rite_break", RiteRecipes.rite_break())
 	_save_wav(AMBIENT_DIR, "forest_wind", _gen_forest_wind())
 	_save_wav(AMBIENT_DIR, "desert_wind", _gen_desert_wind())
 	_save_wav(AMBIENT_DIR, "hell_fire", _gen_hell_fire())
