@@ -125,6 +125,12 @@ func _follows_slope() -> bool:
 	return false
 
 
+## Los jefes corren cada tick aunque estén lejos y fuera de cámara (ver
+## EnemyFarTick): sus ataques y sus fases llevan relojes propios.
+func _far_tick_allowed() -> bool:
+	return false
+
+
 ## Los jefes no se frenan (boss_ignores_slow): una pelea de jefe no se gana
 ## dejándolo clavado.
 func apply_slow(speed_multiplier: float, duration: float) -> void:

@@ -8,7 +8,8 @@ extends CharacterBody3D
 ## variante del cielo y make_possessed() lo vuelve siervo de un raider.
 ## Piezas en scripts/enemies/enemy/: EnemySeparation (empuje de la horda),
 ## EnemyOverlays (capas de color), EnemyStatus (ralentización y veneno),
-## EnemyPossession (siervos) y EnemyLoot (pagos al morir).
+## EnemyPossession (siervos), EnemyLoot (pagos al morir) y EnemyFarTick
+## (ritmo lejano: los de lejos y fuera de cámara se actualizan menos).
 
 ## Grupo de los siervos poseídos. También lo leen RunRoot y ArenaProbe.
 const POSSESSED_GROUP: StringName = &"possessed"
@@ -128,6 +129,12 @@ const ARENA_CLAMP_MARGIN: float = 1.5
 ## aim_point()).
 @export var aim_height: float = 0.8
 
+@export_group("Ritmo lejano")
+## Metros: más lejos que esto de todo raider y fuera de toda cámara, el cuerpo actualiza su física y su IA solo uno de cada far_tick_stride ticks (ver EnemyFarTick). Igual para toda la horda; queda por encima del alcance de disparo más largo (18 m).
+@export var far_tick_distance: float = 20.0
+## Cada cuántos ticks de física se actualiza un enemigo lejano fuera de cámara (1 = todos, como los cercanos).
+@export var far_tick_stride: int = 2
+
 @export_group("Caída del cielo")
 ## Altura (metros) desde la que cae el dibujo del enemigo en la lluvia de enemigos.
 @export var sky_drop_height: float = 18.0
@@ -138,9 +145,11 @@ const ARENA_CLAMP_MARGIN: float = 1.5
 var is_elite: bool = false
 ## Variante del cielo aplicada ("" | "berserker" | "shade").
 var variant: String = ""
-## Celda de este cuerpo en la grilla de EnemySeparation y el frame de física
-## de esa grilla (-1: nunca repartido). Solo los escribe EnemySeparation.
+## Celda e índice de este cuerpo en la grilla de EnemySeparation y el frame
+## de física de esa grilla (-1: nunca repartido). Solo los escribe
+## EnemySeparation.
 var separation_key: int = 0
+var separation_index: int = 0
 var separation_key_frame: int = -1
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -167,6 +176,14 @@ var _overlays: EnemyOverlays = EnemyOverlays.new()
 var _status: EnemyStatus = null
 ## null salvo mientras es siervo de un raider.
 var _possession: EnemyPossession = null
+## Si este cuerpo usa el ritmo lejano (far_tick_stride > 1); tick a tick
+## decide además _far_tick_allowed().
+var _far_tick_on: bool = false
+## Distancia plana a su objetivo en el último tick que corrió (0 al nacer:
+## arranca a ritmo completo hasta medirla).
+var _target_distance: float = 0.0
+## Segundos de física acumulados en los ticks que el ritmo lejano se saltó.
+var _far_tick_debt: float = 0.0
 
 @onready var _health: Health = $Health
 @onready var _visual: Node3D = $Visual
@@ -177,6 +194,7 @@ func _ready() -> void:
 	_health.died.connect(_on_died)
 	_health.damaged.connect(_on_damaged_flash)
 	_overlays.cache_meshes(_visual)
+	_far_tick_on = far_tick_stride > 1
 	if _wants_outline():
 		Outline.apply(_visual)
 	var bounds := get_tree().get_first_node_in_group("arena_bounds") as Node3D
@@ -193,15 +211,25 @@ func _ready() -> void:
 ## El bucle más caliente del juego (corre por cada enemigo en cada tick de
 ## física), por eso queda entero y sin reservar memoria.
 func _physics_process(delta: float) -> void:
+	# Ritmo lejano: lejos de todo raider y fuera de toda cámara, este cuerpo se
+	# salta ticks y después corre uno con todo el tiempo acumulado (`step`).
+	var step := delta
+	if _far_tick_on:
+		_far_tick_debt += delta
+		if _possession == null and EnemyFarTick.skips(self, _target_distance, far_tick_stride) \
+				and _far_tick_allowed():
+			return
+		step = _far_tick_debt
+		_far_tick_debt = 0.0
 	# Primero, antes de que algo mueva este cuerpo: la grilla de separación
 	# recoge el movimiento del cuerpo anterior y anota este.
 	EnemySeparation.follow(self)
 	if is_elite:
-		_overlays.tick_shiny(delta)
+		_overlays.tick_shiny(step)
 	if not is_on_floor():
-		velocity.y -= _gravity * delta
+		velocity.y -= _gravity * step
 	if _status != null:
-		_status.tick(delta)
+		_status.tick(step)
 	# Un pulso de veneno puede MATAR dentro de este frame, y
 	# set_physics_process(false) recién rige en el próximo tick: sin esta
 	# guarda el cadáver seguiría actuando (un excavador muerto que erupciona,
@@ -209,11 +237,11 @@ func _physics_process(delta: float) -> void:
 	if _health.is_dead:
 		return
 	if _possession != null:
-		if _possession.tick(delta):
+		if _possession.tick(step):
 			end_possession()
 		if _possession.expiring:
 			return
-	_behavior_tick(delta)
+	_behavior_tick(step)
 
 	var steer := Vector3.ZERO
 	var seek := Vector3.ZERO
@@ -225,6 +253,7 @@ func _physics_process(delta: float) -> void:
 		var to_player := player.global_position - global_position
 		to_player.y = 0.0
 		var distance := to_player.length()
+		_target_distance = distance
 		if distance > 0.001:
 			seek = to_player / distance
 			if _lanes != null:
@@ -256,11 +285,11 @@ func _physics_process(delta: float) -> void:
 	if face.length_squared() > 0.0001:
 		# Mira hacia la dirección elegida (-Z es el frente).
 		var target_yaw := atan2(-face.x, -face.z)
-		rotation.y = lerp_angle(rotation.y, target_yaw, minf(turn_speed * delta, 1.0))
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(turn_speed * step, 1.0))
 
 	_tick_climb(steer)
-	move_and_slide()
-	_tick_slope_tilt(delta)
+	_move_and_slide_for(step, delta)
+	_tick_slope_tilt(step)
 	_clamp_solver_launch()
 	if _arena_limit != INF:
 		# Se escribe solo cuando el recorte actúa (rara vez: un trepador en el
@@ -576,6 +605,13 @@ func _follows_slope() -> bool:
 	return true
 
 
+## Virtual: si este cuerpo puede saltarse ESTE tick por el ritmo lejano
+## (EnemyFarTick); se pregunta en cada tick que se saltaría. Los jefes nunca:
+## son lo que el jugador mira y sus ataques llevan relojes propios.
+func _far_tick_allowed() -> bool:
+	return true
+
+
 ## Virtual: si este cuerpo lleva el borde de silueta; el jefe usa el suyo.
 func _wants_outline() -> bool:
 	return outline_enabled
@@ -661,6 +697,19 @@ func _script_name() -> String:
 	if script_resource == null:
 		return "enemy"
 	return script_resource.resource_path.get_file().get_basename()
+
+
+## move_and_slide() avanza exactamente un tick de física. Un tick del ritmo
+## lejano carga varios (`step`), así que la velocidad se escala por la
+## proporción mientras se mueve y se devuelve después.
+func _move_and_slide_for(step: float, tick: float) -> void:
+	if step <= tick or tick <= 0.0:
+		move_and_slide()
+		return
+	var factor := step / tick
+	velocity *= factor
+	move_and_slide()
+	velocity /= factor
 
 
 ## La ÚNICA forma permitida de que un enemigo gane altura es _tick_climb.

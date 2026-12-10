@@ -6,15 +6,18 @@ extends RefCounted
 ## cuerpos se reparten una vez por tick de física en una grilla de celdas
 ## cuadradas del plano, y cada escaneo visita solo su celda y el anillo de
 ## alrededor (O(n) por tick en vez de O(n²)). Todo es estático: una sola
-## grilla compartida. La celda de cada cuerpo se guarda en el propio cuerpo
-## (EnemyBase.separation_key y separation_key_frame).
+## grilla compartida. La celda y el índice de cada cuerpo se guardan en el
+## propio cuerpo (EnemyBase.separation_key, separation_index y
+## separation_key_frame).
 ##
-## La grilla la arma el primer escaneo del tick con posiciones VIVAS y se
-## mantiene viva el resto del tick (follow). El escaneo es el de la horda
-## completa (mismo test de distancia, chequeo de grupo, empujón de apilados
-## y caída), así que vecinos y contribuciones son los mismos; solo cambia el
-## orden de la suma (redondeo float, ~1e-7). Va en el bucle más caliente del
-## juego: nada aquí reserva memoria por frame salvo la grilla del tick.
+## La grilla la arma el primer escaneo del tick y guarda la posición de cada
+## cuerpo en un arreglo compacto (_positions); follow() la mantiene viva el
+## resto del tick. El escaneo lee esas posiciones en vez de preguntarle a
+## cada vecino la suya (cada pregunta es una llamada al motor, y en una horda
+## apretada son decenas por cuerpo). Vecinos y contribuciones son los
+## mismos; solo cambia el orden de la suma (redondeo float, ~1e-7). Va en el
+## bucle más caliente del juego: nada aquí reserva memoria por frame salvo la
+## grilla del tick.
 
 ## Lado de celda en metros. Mayor que todo separation_radius en uso (1.2 m),
 ## así alcanza con un anillo de celdas; un radio mayor sigue siendo correcto
@@ -32,8 +35,11 @@ const KEY_STRIDE: int = 1 << 20
 ## salieron del grupo o del árbol.
 static var _snapshot: Array[Node] = []
 static var _snapshot_frame: int = -1
+## Celda -> índices en _snapshot de los cuerpos que hay en ella.
 static var _grid: Dictionary = {}
 static var _grid_frame: int = -1
+## Posición de cada cuerpo de la foto (mismo índice), viva durante el tick.
+static var _positions: PackedVector3Array = PackedVector3Array()
 ## El cuerpo cuyo movimiento de este tick todavía no está en la grilla: el
 ## último que corrió _physics_process, si estaba repartido. A lo sumo uno.
 static var _pending: EnemyBase = null
@@ -63,6 +69,9 @@ static func push(body: EnemyBase) -> Vector3:
 	var total := Vector3.ZERO
 	var here := body.global_position
 	var radius := body.separation_radius
+	var radius_sq := radius * radius
+	# El propio cuerpo no se empuja a sí mismo; -1 si no está en la foto.
+	var own := body.separation_index if body.separation_key_frame == _grid_frame else -1
 	# Un vecino pasa el test de distancia solo si está más cerca que el radio
 	# en cada eje plano, así un anillo de celdas cubre todo radio menor que la
 	# celda (con ~4% de margen a 1.2 m, muy por encima del redondeo float del
@@ -78,20 +87,23 @@ static func push(body: EnemyBase) -> Vector3:
 			var cell: Variant = grid.get(column_key + dz)
 			if cell == null:
 				continue
-			# Bucle tipado: las entradas siguen siendo instancias válidas todo
-			# el tick (los free son diferidos), como la foto de la que salen.
-			for other: Node3D in cell:
-				if other == body or not other.is_inside_tree():
+			for index: int in cell:
+				if index == own:
 					continue
-				var away := here - other.global_position
-				away.y = 0.0
-				var dist := away.length()
-				if dist >= radius:
+				var at := _positions[index]
+				var away_x := here.x - at.x
+				var away_z := here.z - at.z
+				var dist_sq := away_x * away_x + away_z * away_z
+				if dist_sq >= radius_sq:
 					continue
 				# Solo para vecinos reales: un cuerpo que murió ANTES en este tick
 				# sigue en la foto y empujaría a la horda como cadáver.
-				if not other.is_in_group(&"enemies"):
+				var other := _snapshot[index] as Node3D
+				if other == body or not other.is_inside_tree() \
+						or not other.is_in_group(&"enemies"):
 					continue
+				var dist := sqrt(dist_sq)
+				var away := Vector3(away_x, 0.0, away_z)
 				if dist < 0.01:
 					# Cuerpos apilados exactos: se separan en una dirección estable por instancia.
 					away = Vector3.RIGHT.rotated(Vector3.UP,
@@ -111,21 +123,25 @@ static func _grid_this_tick(tree: SceneTree, builder: EnemyBase) -> Dictionary:
 		return _grid
 	_grid_frame = frame
 	_grid.clear()
-	for node: Node in _enemies_this_tick(tree):
-		var body := node as Node3D
+	var bodies := _enemies_this_tick(tree)
+	_positions.resize(bodies.size())
+	for index: int in bodies.size():
+		var body := bodies[index] as Node3D
 		# El escaneo igual se salta los cuerpos fuera del árbol, que no tienen posición.
 		if body == null or not body.is_inside_tree():
 			continue
 		var at := body.global_position
+		_positions[index] = at
 		var key := floori(at.x / CELL_SIZE) * KEY_STRIDE + floori(at.z / CELL_SIZE)
 		var cell: Variant = _grid.get(key)
 		if cell == null:
-			_grid[key] = [body]
+			_grid[key] = [index]
 		else:
-			(cell as Array).append(body)
+			(cell as Array).append(index)
 		var enemy := body as EnemyBase
 		if enemy != null:
 			enemy.separation_key = key
+			enemy.separation_index = index
 			enemy.separation_key_frame = frame
 	_pending = builder if builder.separation_key_frame == frame else null
 	return _grid
@@ -136,17 +152,18 @@ static func _rebucket(body: EnemyBase) -> void:
 	if not body.is_inside_tree():
 		return
 	var at := body.global_position
+	_positions[body.separation_index] = at
 	var key := floori(at.x / CELL_SIZE) * KEY_STRIDE + floori(at.z / CELL_SIZE)
 	if key == body.separation_key:
 		return
 	var old_cell: Variant = _grid.get(body.separation_key)
 	if old_cell != null:
-		(old_cell as Array).erase(body)
+		(old_cell as Array).erase(body.separation_index)
 	var cell: Variant = _grid.get(key)
 	if cell == null:
-		_grid[key] = [body]
+		_grid[key] = [body.separation_index]
 	else:
-		(cell as Array).append(body)
+		(cell as Array).append(body.separation_index)
 	body.separation_key = key
 
 

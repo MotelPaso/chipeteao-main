@@ -111,8 +111,8 @@ grupos con su nombre.
 | Velocidad, giro y empuje entre enemigos | `<Enemigo>.tscn` > raíz (grupo «Movimiento») | `move_speed`, `turn_speed`, `separation_strength` |
 | Puntos que paga | `<Enemigo>.tscn` > raíz (grupo «Recompensa») | `points_value` |
 | Daño de contacto | `<Enemigo>.tscn` > raíz | `contact_damage` |
-| Cuerpo del enemigo básico (Grunt = zombi oficinista): tamaño, giro y caminata | `assets/models/enemies/zombie/zombie.tscn` (raíz: `walk_animation`, `walk_speed_scale`, `desync_start`; nodo `Model`: escala 100 = 1,6 m de alto) | el modelo y sus texturas viven todos en `assets/models/enemies/zombie/` |
-| Suavizado de bordes (antialiasing) de todo lo 3D | Proyecto > Configuración del proyecto > Rendering > Anti Aliasing (`project.godot`) | `msaa_3d` (2 = 4x; 0 = apagado, 1 = 2x, 3 = 8x) |
+| Cuerpo del enemigo básico (Grunt = zombi oficinista): tamaño, giro y caminata | `assets/models/enemies/zombie/zombie.tscn` (raíz: `walk_animation`, `walk_speed_scale`, `desync_start`; nodo `Model`: escala 100 = 1,6 m de alto; nodo `AnimationEnabler`: pausa la caminata fuera de cámara, bórralo para que animen siempre) | el modelo y sus texturas viven todos en `assets/models/enemies/zombie/` |
+| Suavizado de bordes (antialiasing) de todo lo 3D | Proyecto > Configuración del proyecto > Rendering > Anti Aliasing (`project.godot`) | `msaa_3d` (2 = 4x; 0 = apagado, 1 = 2x, 3 = 8x). Es el de la calidad Alta; Media y Baja usan el suyo (ver «Rendimiento») |
 | Borde negro de los enemigos (no los jefes ni los personajes jugables): color y grosor; para dárselo a los jefes, `boss_outline_enabled` en `boss_base.gd` | `assets/materials/outline.tres` (Shader Parameters) | `outline_color`, `width` (en metros) |
 | Quitarle el borde a un enemigo puntual (por ejemplo uno hecho de planos finos) | `<Enemigo>.tscn` > raíz (grupo «Borde») | `outline_enabled` |
 | Si un enemigo se puede poseer o trepar | `<Enemigo>.tscn` > raíz (grupos «Posesión», «Trepar») | `possessable`, `can_climb`, `max_climb_height` |
@@ -427,6 +427,18 @@ El cuerpo físico (lo que choca y a lo que le apuntan las armas) va en su
 
 **Antes de un PR**: el soak del minijefe de `tools/verificar.sh` exige el viaje entero (presagio, cinemática sin saltar, portal, marea alta y spawns cortados). Vaciar `mini_boss_scene` o una escena de la fila, borrar `Tide` o apagar `mini_boss_fights_alone` lo hace fallar; si es a propósito, cambia también `revisar_minijefe` en ese script.
 
+## Rendimiento
+
+Lo que decide cuánto cuesta una horda grande. Mídelo en un PC modesto, no en
+el más rápido del equipo: lo que aquí cuesta 1 ms allá cuesta 3 o 4.
+
+| Qué quieres cambiar | Dónde | Qué propiedad |
+| --- | --- | --- |
+| Qué hace cada calidad gráfica de Ajustes (Alta, Media, Baja): escala del 3D, sombras del sol y MSAA | `scripts/systems/autoloads/settings_apply.gd` (bloque «Calidad gráfica» al comienzo) | `RENDER_SCALE_BY_QUALITY`, `SUN_SHADOW_DISTANCE_BY_QUALITY`, `MSAA_BY_QUALITY` (un valor por calidad, en ese orden; -1 = el del proyecto) |
+| Desde qué distancia un enemigo lejano y fuera de cámara se actualiza menos seguido, y cada cuánto | `scripts/enemies/enemy_base.gd` (grupo «Ritmo lejano») | `far_tick_distance` (metros; dejarlo sobre el alcance de disparo más largo, 18 m), `far_tick_stride` (1 = siempre a ritmo completo) |
+| Cuántos pasos de física se recuperan por frame cuando el juego va lento (más = el juego no se pone en cámara lenta, pero en un PC lento cae a muy pocos FPS) | Proyecto > Configuración del proyecto > Physics > Common (`project.godot`) | `max_physics_steps_per_frame` (4), `physics_ticks_per_second` (48) |
+| Precisión con que los cuerpos salen de una pared o de otro cuerpo (más = más caro por enemigo) | Proyecto > Configuración del proyecto > Physics > Jolt Physics 3D > Motion Queries (`project.godot`) | `recovery_iterations` (2) |
+
 ## Aparición de enemigos
 
 El nodo `EnemySpawner` vive dentro de cada arena (`scenes/world/<Arena>.tscn`).
@@ -497,6 +509,8 @@ La lógica vive en ayudantes de `scripts/systems/spawner/` (`SpawnScaling`, `Spa
 | Power-up en el suelo (tamaño, brillo, luz, duración, desvanecimiento, arcoíris de la estrella) | `scenes/systems/PowerUpPickup.tscn` > sus nodos y la raíz | la malla de `Gem`, `light_energy`; `lifetime`, `fade_time`, `spin_speed`, `star_hue_hz` en la raíz |
 | Ronda de la estrella (velocidad, saltos, a qué distancia mira un muro, cuánto desnivel la hace rebotar al pie de un acantilado) | `scripts/systems/pickups/powerup_pickup.gd` → grupo «Ronda de la estrella» | `roam_speed`, `hop_height`, `hop_hz`, `roam_probe`, `roam_max_rise` |
 | Orbe de vida (imán, curación, duración) | `scenes/systems/HealthOrb.tscn` > HealthOrb | `magnet_radius`, `heal_fraction`, `lifetime` |
+| Cuándo se juntan las gemas de XP (cuántas, a qué distancia, cuántas parejas por momento) | `scenes/world/RunSystems.tscn` > XpGemMerger (grupo «Fusión») | `merge_threshold`, `merge_distance`, `max_merges_per_check`, `check_seconds` |
+| Tamaño del cristal cuando una gema junta XP | `scripts/systems/pickups/xp_gem.gd` (grupo «Tamaño») | `base_size_scale`, `full_size_value`, `full_size_scale` |
 | Sacudida de cámara | `scenes/systems/Juice.tscn` > Juice (grupo «Sacudida de cámara») | `kill_shake_*`, `hurt_shake_*`, `boss_death_shake_*`, `crit_shake_*` |
 | Cámara lenta al crítico o al matar un jefe | Juice.tscn > Juice («Hit-stop») | `crit_stop_scale`, `crit_stop_duration` (0 = sin pausa al crítico), `boss_death_stop_*` |
 | Destello blanco al golpear | Juice.tscn > Juice («Destello de golpe») | `flash_duration`, `flash_color` |

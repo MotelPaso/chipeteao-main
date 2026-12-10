@@ -31,7 +31,7 @@ El acoplamiento cruzado va siempre por aquí. Lista actual:
 | `downed_players`                                   | raiders derribados (salen de `player` al caer)                                                                  | repartos «a toda la party»                                                                                                                                                                                                                                                            |
 | `enemies`, `boss`                                  | cuerpos vivos                                                                                                   | targeting de armas, cupo del spawner                                                                                                                                                                                                                                                  |
 | `enemy_bolts`, `player_shots`                      | proyectiles en vuelo (`EnemyBolt.tscn` declara `enemy_bolts` en la escena)                                      | solo el diagnóstico `PerfProbe` del HUD, que cuenta los dos                                                                                                                                                                                                                           |
-| `gems` / `health_orbs`                             | pickups vivos (`XpGem.LIVE_GROUP`, `HealthOrb.LIVE_GROUP`)                                                      | `vacuum()`, tope blando de orbes                                                                                                                                                                                                                                                      |
+| `gems` / `health_orbs`                             | pickups vivos (`XpGem.LIVE_GROUP`, `HealthOrb.LIVE_GROUP`)                                                      | `vacuum()`, tope blando de orbes, fusión de gemas (`XpGemMerger`)                                                                                                                                                                                                                     |
 | `enemy_spawner`                                    | el spawner de la arena                                                                                          | `spawn_pressure_burst`, `spawn_minions`, `set_sky_event`, `apply_temp_enemy_buff`, `freeze_enemies`                                                                                                                                                                                   |
 | `world_director`                                   | el director de `RunSystems`                                                                                     | `start_sky_event(kind)`, `on_stage_started(arena)`, `on_stage_ended()`, `beacon_count()`, `suspend_stage()` / `resume_stage()`                                                                                                                                                        |
 | `run_manager`                                      | el `RunManager`                                                                                                 | `extract_run()`                                                                                                                                                                                                                                                                       |
@@ -82,6 +82,7 @@ Estas piezas existen para que un mismo cálculo no viva copiado en varios archiv
 | `scripts/systems/catalogs/autoload_lookup.gd` | `AutoloadLookup` | `find(nombre)`: el helper que comparten los catálogos `static` para llegar a un autoload, en vez de repetir `Engine.get_main_loop()`.                                                                                                                                                                                                                                                                                                                         |
 | `scripts/systems/row_text.gd`                 | `RowText`        | Rellena los `%d` de una descripción con los números de su propia fila (`text_values`), así el texto y el efecto no se separan.                                                                                                                                                                                                                                                                                                                                |
 | `scripts/systems/pickups/magnet_pickup.gd`    | `MagnetPickup`   | Chasis de los pickups tirados (`XpGem`, `HealthOrb`): idle con giro/bob, homing acelerado al raider en pie más cercano (radio × `RunState.pickup_radius_multiplier`), captura por proximidad y caducidad. La subclase aporta `LIVE_GROUP`, qué hace recolectar y el adorno propio.                                                                                                                                                                            |
+| `scripts/systems/pickups/xp_gem_merger.gd`    | `XpGemMerger`    | Nodo de `RunSystems.tscn`: con demasiadas gemas vivas junta las parejas más cercanas que siguen en reposo. Suma su XP en la superviviente, conserva la edad más joven, devuelve la otra al pool sin cobrar y escala el cristal con la XP. No toca las gemas ya en camino ni los puntos de drop.                                                                                                                                                |
 | `scripts/ui/meta/meta_screen.gd`              | `MetaScreen`     | Chasis de las dos pantallas de lista entre partidas (Registro de misiones, Armería): fondo, insignia, botón Volver, entrada escalonada y el conteo de esquirlas. Contrato de escena: `%BadgeLabel`, `%List`, `%BackButton` (el título vive entero en la escena). Hooks: `_tracks_shards()`, `_slides_in()` (false = la pantalla hace su propia entrada en vez de deslizarse), `_build_rows(list)`; momentos compartidos: `payoff()`, `reject()`, `rebuild()`. |
 | `scripts/ui/card_factory.gd`                  | `CardFactory`    | Dos constructores sin estado, `label(...)` y `card_box(card)`, para las cartas que se arman en código (las ofertas del vendedor). Los colores siguen viniendo de `UiTheme`.                                                                                                                                                                                                                                                                                   |
 | `scripts/ui/ui_layers.gd`                     | `UiLayers`       | El orden de dibujo de las `CanvasLayer` que se crean en código (viñeta de Juice 4, mapa de Tab 8, fundido 100). Las capas de escena (HUD 5, carteles de las cinemáticas de jefe 9, cartas 10, modales 15, fin 20, pausa 30) guardan su número en su `.tscn`: en la raíz, o en el nodo `Overlay` de `MythosCinematic.tscn` y `LobsterEntrance.tscn` (y `Feel`, la viñeta de peligro de los jefes, en 4).                                                       |
@@ -1978,12 +1979,15 @@ vida, el anillo de nivel, el disco de telégrafo).
 (`scripts/enemies/enemy/enemy_separation.gd`) no recorre la horda entera por
 cuerpo: una grilla espacial de celdas de `EnemySeparation.CELL_SIZE` (1,25 m,
 mayor que el `separation_radius` más grande)
-se arma una vez por tick y cada cuerpo mira su celda y las 8 vecinas. Mismos
-vecinos y misma contribución que antes; solo cambia el orden de suma en coma
-flotante. **Invariante**: un enemigo solo se mueve dentro de su propio
-`_physics_process` (que reubica su celda) o entre ticks. Algo que lo
-teletransporte o lo empuje a mitad de tick desde otro nodo tiene que
-reubicarlo también.
+se arma una vez por tick y cada cuerpo mira su celda y las 8 vecinas. Las
+celdas guardan índices y la posición de cada cuerpo vive en un arreglo
+compacto del tick (`_positions`), que `follow()` actualiza al reubicar: el
+escaneo no le pregunta su posición a cada vecino (una llamada al motor por
+candidato). Mismos vecinos y misma contribución que antes; solo cambia el
+orden de suma en coma flotante. **Invariante**: un enemigo solo se mueve
+dentro de su propio `_physics_process` (que reubica su celda) o entre ticks.
+Algo que lo teletransporte o lo empuje a mitad de tick desde otro nodo tiene
+que reubicarlo también.
 
 **Tope de cofres de recompensa.** `EnemyBase.BOUNTY_CHEST_CAP` (30, alias de `EnemyLoot.BOUNTY_CHEST_CAP`): con
 30 cofres de élite **sin abrir** en el mapa, un élite muerto no suelta otro
@@ -1994,15 +1998,72 @@ log). Antes no expiraban ni tenían tope: un soak de 15 minutos terminaba con
 
 **Calidad gráfica** (Ajustes → «Calidad gráfica», `SaveData.graphics_quality`,
 aplicada por `Settings`): Alta es lo de siempre; Media renderiza el 3D al
-75 % con FSR 1 y deja las sombras del sol a 60 m en dos cortes; Baja, al
-50 % y sin sombras del sol. El 2D no se escala nunca (`canvas_items`), así
+75 % con FSR 1, MSAA 2x y deja las sombras del sol a 60 m en dos cortes;
+Baja, al 50 %, sin MSAA y sin sombras del sol. El MSAA de Alta es el del
+proyecto (`msaa_3d`, 4x); el de cada calidad está en `MSAA_BY_QUALITY` y va
+solo al viewport raíz: las vistas de pantalla dividida nunca llevaron MSAA. El 2D no se escala nunca (`canvas_items`), así
 que el HUD queda nítido en cualquier preset. Las `SubViewport` de la
 pantalla dividida no heredan la escala de la raíz: entran al grupo
 `world_views` y `Settings` se la aplica. El sol de cada etapa recibe el
 preset en `RunState.stage_changed` y guarda lo que su arena tenía de fábrica
 (meta `authored_sun_shadow`) para que volver a Alta lo restaure exacto. Log:
-`Graphics: quality=%d scale=%.2f suns=%d views=%d`; el soak de co-op corre en
-Media (`BONK_GRAPHICS=1`) y lo exige.
+`Graphics: quality=%d scale=%.2f suns=%d views=%d msaa=%d` (el MSAA del
+viewport raíz); el soak de co-op corre en Media (`BONK_GRAPHICS=1`) y lo exige.
+
+## La horda en PCs modestos
+
+El equipo juega en PCs con Windows, gráficas integradas y GTX 10xx. Con 300 a
+400 enemigos la CPU no alcanzaba: cada tick de física costaba ~12,5 ms en un
+Apple M5 Pro (unos 30 µs por enemigo, 60 % de eso en `move_and_slide`), en un
+PC 3 o 4 veces más lento eso pasa los 20,8 ms que da un tick a 48 Hz, y con
+`max_physics_steps_per_frame=10` cada frame intentaba ponerse al día con diez
+pasos: frames de medio segundo, 2 FPS. Medido con la horda sostenida en 200 y
+400 (sin ventana, `--fixed-fps 60`, pares base/rama alternados en el M5 Pro):
+
+| Escenario | 200 enemigos | 400 enemigos |
+| --- | --- | --- |
+| Raider quieto en medio de la horda | 7,5 → 5,1 ms | 15,6 → 10,7 ms |
+| Raider caminando (la horda se estira detrás) | 7,3 → 3,7 ms | 15,3 → 9,3 ms |
+
+Sin ventana ningún zombi está en cámara, así que esas cifras traen toda su
+animación pausada; jugando, los zombis en cámara sí animan (~20 µs por zombi
+y por frame dibujado) y la ganancia es algo menor. Con ventana (1080p, Alta,
+400 enemigos) los triángulos por frame bajaron de 1,76 M a 1,24 M (visibles)
+y de 1,90 M a 1,36 M (sombras). Las piezas:
+
+- **Ritmo lejano** (`EnemyFarTick`, grupo «Ritmo lejano» de `EnemyBase`): un
+  enemigo a más de `far_tick_distance` (20 m, sobre el alcance de disparo más
+  largo) de todo raider y fuera de toda cámara corre su tick uno de cada
+  `far_tick_stride` (2), con el tiempo acumulado: los relojes y la velocidad
+  no cambian, `_move_and_slide_for` escala la velocidad por los ticks que
+  carga. Las cámaras son la del viewport raíz y la de cada vista de pantalla
+  dividida; la prueba es `is_position_in_frustum`, así que sin ventana vale
+  igual. `EnemyBase._far_tick_allowed()` se pregunta en cada tick que se
+  saltaría: los jefes dicen siempre que no (`BossBase`), y el Escupesol
+  mientras apunta o dispara, porque su línea y su rayo llegan hasta el
+  raider, que está en pantalla. Un cuerpo que se salta el tick no llama a
+  `EnemySeparation.follow`: no se movió.
+- **El zombi** (el enemigo más común): la importación del `.glb` salta el
+  bigote y la «quemadura», dos mallas que el modelo trae con alfa 0 (5 170 de
+  sus 9 788 triángulos, con sombra) y que solo aparecían como un fantasma
+  cuando un overlay las pintaba (destello de golpe, shiny, veneno). Se van
+  con ellas sus tres `BoneAttachment3D`. Su `AnimationEnabler`
+  (`VisibleOnScreenEnabler3D`) pausa la caminata fuera de cámara (animar el
+  esqueleto costaba ~20 µs por zombi y por frame dibujado), y el
+  `AnimationPlayer` va con `deterministic = false`. Sin ventana no se dibuja
+  nada, así que en los soaks los zombis no animan.
+- **El borde no proyecta sombra**: `outline.gdshader` descarta sus triángulos
+  en el pase de sombras (`IN_SHADOW_PASS`). Antes el casco inflado engordaba
+  la sombra de cada cuerpo y se dibujaba en cada corte del sol.
+- **Jolt**: `physics/jolt_physics_3d/motion_queries/recovery_iterations` baja
+  de 4 a 2: un enemigo apoyado en el suelo hacía las cuatro iteraciones en
+  cada `move_and_slide` (−14 % de física con 400). Contra muros el raider se
+  mueve igual que con 4: resbala a la misma velocidad, sale de un rincón y
+  derrapa igual, y apretado en un rincón por 150 zombis entra menos de 1 mm
+  en el muro.
+- **Tope de pasos de física**: `max_physics_steps_per_frame` baja de 10 a 4.
+  Por debajo de 12 FPS el juego se pone en cámara lenta en vez de caer a 2.
+- **MSAA por calidad** (arriba, «Calidad gráfica»).
 
 ## Verificación
 
@@ -2031,6 +2092,8 @@ Hace `godot --headless --import`, el **lint de catálogos** y el **harness de UI
 - **jefe de etapa** (paso `mythos`): Mythos viaja a su templo. El paso guarda sus comprobaciones de siempre y pasa el log por `revisar_mythos` (`tools/revisar_mythos.sh`, cargada por `verificar.sh` y también `tools/verificar.sh --revisar-mythos <log>`), armada como `revisar_minijefe`: cada línea del viaje exactamente una vez antes de `Stage advanced: 1 -> 2` (el presagio, `Spawns held:`, el botín tomado, `left hollow_woods for sun_temple`, `entered`, `Boss spawned:`, `Stage boss slain:`, `Stage gate: … boss=true`, `portal opened … closes_in=never`, `advancing reason=portal`, un `Stage sweep:` limpio), ninguna `Stage gate: … boss=false`, `Exit portal opened` ni `Boss arena: abandoned` antes del cruce, y en el log entero las líneas del viaje: el botín pagado entero fuera de la calma, el equipo sin pérdidas en el rapto, al llegar y al pelear, un solo mundo fuera, la pantalla tomada en el bosque y en la plaza y devuelta al terminar, la calma entera sin cambios de vida, pelea sola, el renacer, cada plano con `blocking=0`, los seis pasos del infierno en orden, el barrido del infierno sobre el templo (`Probe trip hell: … unburnt=0`), los braseros encendidos al llegar Mythos, tres soles distintos (infierno, renacido, carbonizado), ningún círculo del Amanecer fuera del suelo ni sobre una cobertura, Mythos sin pasar 3 s fuera del claro ni meterse en lo sólido, al menos un Rito del sol (`Mythos rite: seals=…`) y ninguno que termine más veces de las que empezó, los relojes quietos mientras el portal espera (`Probe portal wait: … +0.0 …`), la etapa acreditada una vez y nada del viaje vivo después del cruce. Quitarle a un log que pasa cualquiera de esas líneas, o duplicar una de las de una vez, da FALLO, y un log del camino sin fila también.
 - **Mythos en el bosque** (paso `mythos_bosque`): el paso `mythos` de antes, tal cual, con `BONK_ARENA_OFF=mythos`: Mythos sin fila sigue llegando al bosque, peleando ahí y abriendo el `ExitPortal` del mapa. Lleva además `BONK_LUCKY_REWARD=points`: sin eso, uno de cada diez bloques de la suerte que suelta Mythos despierta a otro jefe, que detiene el reloj de etapa mientras vive, y el soak termina sin que la puerta se abra.
 - **jefe de etapa, camino sin fila** (lo que exige `mythos_bosque`): al soak le falta `Boss spawned: Mythos at`, la línea `Probe calm:` no termina en `changed=0 born=0` (algo cambió de vida o apareció durante la calma), falta `Probe alone: held=true … others_max_after_purge=0` (quedó o apareció algún enemigo normal durante la pelea), el `Probe stage: reason=calm_end` no muestra el HUD de vuelta, la cámara de cinemática suelta, el mundo descongelado y el reloj corriendo, hay menos de dos líneas `Mythos scaling: life=` (no renació), `Stage boss slain: Mythos at` no sale **exactamente una vez**, o falta `Stage gate: … boss=true`, `Exit portal opened`, el cruce a `ash_dunes` o un `Stage sweep:` limpio.
+- **co-op** (iteración 57): el quinto soak no arrancó con dos raiders (`ArenaProbe: players=2`), no cruzó de etapa, ensució un `Stage sweep:` o no produjo ningún `Player revived:`. Desde la iteración 64 corre en calidad Media y además falla sin la línea `Graphics: quality=1 scale=0.75 suns=1 views=2 msaa=1` (el preset llegó al sol, a las dos `SubViewport` y al MSAA 2x).
+- **jefe de etapa**: al sexto soak le falta `Boss spawned: Mythos at`, la línea `Probe calm:` no termina en `changed=0 born=0` (algo cambió de vida o apareció durante la calma), falta `Probe alone: held=true … others_max_after_purge=0` (quedó o apareció algún enemigo normal durante la pelea), el `Probe stage: reason=calm_end` no muestra el HUD de vuelta, la cámara de cinemática suelta, el mundo descongelado y el reloj corriendo, hay menos de dos líneas `Mythos scaling: life=` (no renació), `Stage boss slain: Mythos at` no sale **exactamente una vez**, o falta `Stage gate: … boss=true`, `Exit portal opened`, el cruce a `ash_dunes` o un `Stage sweep:` limpio.
 - **minijefe**: el séptimo soak no muestra el viaje entero a la arena de la Langosta Azul. La función es `revisar_minijefe` y no tiene ramas que se salten nada: cada línea del viaje tiene que salir **exactamente una vez** (`Boss omen:`, `Spawns held: mini boss fights alone`, `Boss arena: left hollow_woods for ship_graveyard`, `entered`, `Boss spawned: Langosta Azul`, `Langosta Azul scaling: life=1`, `purge:`, `fight over:`, `Boss arena: portal opened`, `returning reason=portal|timeout`, `back in hollow_woods`, `Lobster tide: rising` y `gone`); el presagio tiene que cambiar la luz (los dos soles de `sun=` distintos); `Probe mini calm:` termina en `changed=0 born=0` y sus frames cubren la cinemática entera; `Probe mini stage:` muestra la pantalla y el mundo tomados en el rapto (`reason=entrance`, sin canción) y en el fondo del mar (`reason=seabed`, con la canción) y devueltos con la marea alta al terminar (`reason=entrance_end … tide=high`); ningún plano tiene `blocking` distinto de 0; hay un solo mundo fuera y de vuelta (`Probe mini world: where=away … live=ship_graveyard … stage_markers=0 … maps_shown=0` y `where=back … live=hollow_woods`, todos los contadores en 1; la de afuera se toma ya en la pelea, así `maps_shown=0` dice que el minimapa y el mapa de Tab están ocultos por el viaje y no por la cinemática); el bosque vuelve como quedó (`Probe mini trip: snapshot equal=true diffs=0 sky=equal enemies_left=0`); el equipo no pierde nada (`Probe mini party:` tres veces con `lost=0`) y cada raider vuelve a su lugar (`Probe mini spots: … within=true off_floor=0 unanchored=0`); pelea sola (`Probe mini alone: held=true others_max_after_purge=0`; `held` se le pregunta al spawner del bosque suspendido, no al de la arena, que nunca saca a nadie) con al menos tres ataques distintos; el botín cae en arena pisable (`Probe mini loot: … off_sand=0`), el portal se abre bien (`Probe mini portal: can_place=true … arrow=true … prompt=true`) y al salir no quedan gemas ni orbes sin repartir (`Probe mini return loot: gems_left=0 orbs_left=0`); 5 s después de morir no queda nada suyo (`Probe mini hazards: … total=0 body=false song_playing=false died_signals=1`) y tras la vuelta tampoco de la arena (`Probe mini leftovers:` todo en 0, `Probe mini tide: left=none`); no hay líneas `Stage sweep:` ni `Stage carry:`; y los spawns vuelven después de la vuelta (`Spawns resumed at` no antes que `Boss arena: back in`). `tools/verificar.sh --revisar-minijefe <log>` corre solo esa función sobre un log ya escrito (sin log, falla): quitarle a un log que pasa cualquiera de esas líneas tiene que dar FALLO. El soak trae a la langosta a los 150 s (`BONK_MINI_BOSS_AT=150`) y dura 390 s: mientras el equipo está en la arena la niebla del bosque no avanza y a la vuelta la horda ya no deja caminar al recorrido, así que lo que la puerta de niebla exige se explora antes del viaje.
 - **campo de las arenas de jefe**: `BossFieldProbe` no termina en `Probe field: done arenas=N failed=0` (ver abajo).
 - **tope de cofres** (iteración 64): a cualquiera de los siete soaks le falta `Probe bounty chests: max=N cap=M`, o `N` pasa de `M`. El conteo cuenta los cofres que hay, no pasa por el tope, así que quitar el tope se ve en cuanto un soak deja caer más de 30 — cosa que no pasa siempre: de las dos corridas que cerraron la iteración 64, el soak de etapa llegó a 30 en una y a 6 en la otra.
