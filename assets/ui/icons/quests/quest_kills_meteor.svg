@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Bajas: un meteorito en llamas. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M20 20 L66 50 M40 12 L76 40 M12 44 L50 70" fill="none" stroke="#ffa62b" stroke-width="10"/>
+<path d="M58 34 C82 22 110 40 112 68 C114 94 92 114 66 112 C40 110 26 86 34 62 Z" fill="#f2542d"/>
+<circle cx="78" cy="70" r="14" fill="#c46a2a" stroke-width="6"/><circle cx="58" cy="92" r="8" fill="#c46a2a" stroke-width="6"/><circle cx="94" cy="96" r="6" fill="#c46a2a" stroke-width="5"/>
+  </g>
+</svg>

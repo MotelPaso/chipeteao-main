@@ -76,7 +76,7 @@ const FALLBACK_LIBRARIES: Array[String] = [ICON_LIBRARY_WEAPONS, ICON_LIBRARY_EV
 @export var compact_glyph_font_size: int = 14
 ## Tamaño de fuente de la esquina en una casilla chica, en píxeles. El de la
 ## casilla normal es el de Corner en LoadoutTile.tscn.
-@export var compact_corner_font_size: int = 11
+@export var compact_corner_font_size: int = 14
 
 var _compact: bool = false
 ## Tamaño de la casilla normal (el de la escena), para volver de la chica.

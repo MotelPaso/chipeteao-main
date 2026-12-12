@@ -77,8 +77,11 @@ const VOLUME_MAX := 100.0
 @onready var _quality_buttons: Array[Button] = [%QualityHigh as Button,
 		%QualityMedium as Button, %QualityLow as Button]
 @onready var _back_button: Button = %BackButton
+@onready var _dim: ColorRect = $Dim
+@onready var _title_label: Label = %TitleLabel
 
 var _open_tween: Tween = null
+var _close_tween: Tween = null
 
 
 func _ready() -> void:
@@ -104,7 +107,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _is_closing() and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -113,10 +116,12 @@ func _unhandled_input(event: InputEvent) -> void:
 ## con un pop rápido (interrumpible; close fija el estado final).
 func open() -> void:
 	_refresh_controls()
+	_finish_close()
 	visible = true
 	_back_button.grab_focus()
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
+	_dim.modulate.a = 1.0
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.scale = Vector2.ONE * open_start_scale
 	_panel.modulate.a = 0.0
@@ -127,16 +132,30 @@ func open() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Guarda y avisa en el acto; el panel sale con un ease-out corto
+## (UiRoles.modal_out) y se oculta al terminar.
 func close() -> void:
-	if not visible:
+	if not visible or _is_closing():
 		return
-	visible = false
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
-	_panel.scale = Vector2.ONE
-	_panel.modulate.a = 1.0
+	_close_tween = UiRoles.modal_out(_dim, _panel, _finish_close)
 	Settings.flush_save()
 	closed.emit()
+
+
+func _finish_close() -> void:
+	if _close_tween != null and _close_tween.is_valid():
+		_close_tween.kill()
+	_close_tween = null
+	visible = false
+	_dim.modulate.a = 1.0
+	_panel.scale = Vector2.ONE
+	_panel.modulate.a = 1.0
+
+
+func _is_closing() -> bool:
+	return _close_tween != null and _close_tween.is_valid()
 
 
 ## set_value_no_signal para que refrescar nunca vuelva a aplicar (ni a
@@ -293,8 +312,9 @@ func _apply_styles() -> void:
 	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
 		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	# Calidad: el preset elegido usa el estado seleccionado de UiTheme (tinta y
-	# borde crema), distinto del anillo amarillo del foco.
+	# Calidad: el preset elegido usa el estado seleccionado de UiTheme
+	# (amarillo con tinta); el foco sigue siendo el anillo.
 	for button: Button in _quality_buttons:
 		UiTheme.style_choice(button)
-	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)

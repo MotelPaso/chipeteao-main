@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Jefes: un gusano que asoma de la tierra. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M8 108 C30 96 98 96 120 108 Z" fill="#c46a2a"/>
+<path d="M40 104 C40 70 44 40 64 30 C84 20 104 34 100 54 C98 66 88 70 80 66" fill="none" stroke-width="30"/>
+<path d="M40 104 C40 70 44 40 64 30 C84 20 104 34 100 54 C98 66 88 70 80 66" fill="none" stroke="#f2a0b4" stroke-width="16"/>
+<circle cx="84" cy="40" r="4" fill="#15131a" stroke-width="3"/>
+<path d="M46 74 L58 76 M50 54 L60 58" fill="none" stroke-width="4"/>
+  </g>
+</svg>

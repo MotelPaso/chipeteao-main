@@ -1,36 +1,35 @@
 extends MetaScreen
-## Registro de misiones (GDD 8), abierto desde la tarjeta Misiones del menú:
-## cada desafío de QuestCatalog como una tarjeta (QuestCard.tscn), en grupos
-## con un título pequeño. Arriba van las completas sin reclamar («Para
-## reclamar»), después las que siguen en curso agrupadas por tipo (bajas,
-## jefes, altares… según QuestTypes) y al final las ya reclamadas, atenuadas.
-## Reclamar es el pago manual que acredita las esquirlas (SaveData guarda al
-## instante).
+## Registro de misiones (GDD 8), abierto desde la tarjeta Misiones del menú.
+## Arriba un resumen grande (%Summary: completadas, saldo, esquirlas por
+## reclamar y «Reclamar todo»), debajo las categorías como pestañas con icono
+## (%Tabs: Para reclamar, Bajas, Jefes… según QuestTypes) y la lista de la
+## categoría elegida: cada misión de QuestCatalog como una tarjeta sticker
+## (QuestCard.tscn). En cada categoría van primero las listas para reclamar,
+## luego las que siguen en curso y al final las reclamadas, atenuadas.
 ##
-## El aspecto de cada tarjeta vive en QuestCard.tscn. El cromo, la salida con
-## Esc/Volver y el pago (la tarjeta destella en oro y el saldo cuenta y salta)
-## vienen de MetaScreen. La entrada es propia: las tarjetas llegan una tras
-## otra en vez de deslizarse toda la pantalla.
+## Navegación: L1/R1 (Q/E en teclado) cambian de categoría desde cualquier
+## parte; con la cruceta, arriba desde la lista sube a las pestañas, y
+## izquierda/derecha sobre ellas también cambian. El foco empieza en la
+## primera misión para reclamar.
+##
+## Reclamar: cae el sello «¡COMPLETADA!», las esquirlas vuelan al saldo
+## (%ClaimFx), el saldo cuenta y la tarjeta se va a las completadas. SaveData
+## acredita y guarda al instante, antes de la animación.
 
 const CARD_SCENE: PackedScene = preload("res://scenes/ui/meta/QuestCard.tscn")
+## Id de la pestaña de misiones para reclamar (no es un tipo de QuestTypes).
+const CLAIMABLE_TAB := "claimable"
+## Acciones del Input Map que cambian de categoría.
+const TAB_PREV_ACTION := &"ui_tab_prev"
+const TAB_NEXT_ACTION := &"ui_tab_next"
 
-@export_group("Grupos")
-## Título del grupo de misiones completas sin reclamar.
+@export_group("Pestañas")
+## Nombre de la pestaña de misiones listas para reclamar.
 @export var claimable_title: String = "Para reclamar"
-## Título del grupo de misiones ya reclamadas.
-@export var claimed_title: String = "Reclamadas"
-## Título de cada grupo: su nombre y cuántas misiones tiene.
-@export var group_title_format: String = "%s · %d"
-## Tamaño de fuente del título de cada grupo, en píxeles.
-@export var group_title_font_size: int = 15
-## Color del título de cada grupo.
-@export var group_title_color: Color = UiTheme.ACCENT
-## Color del título del grupo de reclamadas.
-@export var claimed_title_color: Color = UiTheme.TEXT_FAINT
-## Espacio extra entre las letras del título de cada grupo, en píxeles.
-@export var group_title_spacing: int = 1
-## Aire sobre el título de un grupo, en píxeles (separa un grupo del anterior).
-@export var group_gap: float = 8.0
+## Icono de la pestaña de misiones listas para reclamar.
+@export var claimable_icon: Texture2D = preload("res://assets/ui/icons/quests/quest_tab_claim.svg")
+## Indicación de L1/R1 bajo Volver.
+@export var tabs_hint_text: String = "Categoría"
 
 @export_group("Entrada")
 ## Espera entre la primera tarjeta y la segunda al abrir, en segundos.
@@ -40,15 +39,65 @@ const CARD_SCENE: PackedScene = preload("res://scenes/ui/meta/QuestCard.tscn")
 ## Desde esta tarjeta todas llegan juntas: las de más abajo no se ven al abrir.
 @export var card_stagger_cap: int = 6
 
+## Categoría elegida (CLAIMABLE_TAB o un id de QuestTypes).
+var _tab: String = ""
+## True mientras corre la animación de reclamar: no se reclama otra ni se
+## cambia de categoría hasta que termina.
+var _claiming: bool = false
+
+@onready var _summary: QuestSummary = %Summary
+@onready var _tabs: QuestTabs = %Tabs
+@onready var _fx: QuestClaimFx = %ClaimFx
+
+
+func _ready() -> void:
+	_tabs.tab_chosen.connect(_on_tab_chosen)
+	_summary.claim_all_pressed.connect(_on_claim_all_pressed)
+	super()
+	if _row_buttons().is_empty() and _tabs.selected_button() != null:
+		_tabs.selected_button().grab_focus()
+
+
+## Con el foco en «Reclamar todo», arriba/abajo mueven el foco y no desplazan
+## la lista (MetaScreen desplaza cuando no hay botones de fila).
+func _input(event: InputEvent) -> void:
+	var claim_all := _summary.claim_all_button()
+	if claim_all != null and get_viewport().gui_get_focus_owner() == claim_all:
+		return
+	super(event)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	super(event)
+	var direction := 0
+	if event.is_action_pressed(TAB_PREV_ACTION):
+		direction = -1
+	elif event.is_action_pressed(TAB_NEXT_ACTION):
+		direction = 1
+	if direction == 0 or _claiming:
+		return
+	get_viewport().set_input_as_handled()
+	var was_on_tabs := _tabs.owns(get_viewport().gui_get_focus_owner())
+	_tabs.step(direction)
+	var buttons := _row_buttons()
+	if was_on_tabs or buttons.is_empty():
+		_tabs.selected_button().grab_focus()
+	else:
+		buttons[0].grab_focus()
+
+
+func _extra_hints() -> Array:
+	return [[[String(TAB_PREV_ACTION), String(TAB_NEXT_ACTION)], tabs_hint_text]]
+
 
 func _slides_in() -> bool:
 	return false
 
 
 ## Entrada al abrir: las tarjetas llegan una tras otra con esperas que se
-## acortan, y desde card_stagger_cap todas juntas. Los títulos de grupo, el
-## título y Volver ya están ahí: una sola entrada por pantalla. Es decorativa:
-## el foco y los botones funcionan desde el primer frame.
+## acortan, y desde card_stagger_cap todas juntas. El resumen, las pestañas y
+## Volver ya están ahí: una sola entrada por pantalla. Es decorativa: el foco
+## y los botones funcionan desde el primer frame.
 func play_entrance() -> void:
 	var index := 0
 	for child: Node in _list.get_children():
@@ -60,60 +109,172 @@ func play_entrance() -> void:
 
 
 func _build_rows(list_node: VBoxContainer) -> void:
-	var claimable: Array[Dictionary] = []
-	var claimed: Array[Dictionary] = []
-	var by_type: Dictionary[String, Array] = {}
-	for quest: Dictionary in QuestCatalog.QUEST_LIBRARY:
-		var quest_id := String(quest.id)
-		if SaveData.is_quest_claimed(quest_id):
-			claimed.append(quest)
-		elif SaveData.is_quest_completed(quest_id):
-			claimable.append(quest)
-		else:
-			var type_id := QuestTypes.type_of(String(quest.stat))
-			if not by_type.has(type_id):
-				by_type[type_id] = []
-			by_type[type_id].append(quest)
-	_add_group(list_node, claimable_title, group_title_color, claimable,
-			QuestCard.State.CLAIMABLE)
+	var by_tab := _sort_quests()
+	var tab_rows: Array[Dictionary] = []
+	var claimable: Array = by_tab.get(CLAIMABLE_TAB, [])
+	if not claimable.is_empty():
+		tab_rows.append({"id": CLAIMABLE_TAB, "title": claimable_title,
+			"icon": claimable_icon, "badge": claimable.size()})
 	for type_id: String in QuestTypes.ids():
-		var quests: Array[Dictionary] = []
-		quests.assign(by_type.get(type_id, []))
-		_add_group(list_node, QuestTypes.title(type_id), group_title_color, quests,
-				QuestCard.State.IN_PROGRESS)
-	_add_group(list_node, claimed_title, claimed_title_color, claimed,
-			QuestCard.State.CLAIMED)
-
-
-## Un grupo: su título y una tarjeta por misión. Un grupo vacío no se dibuja.
-func _add_group(list_node: VBoxContainer, title: String, title_color: Color,
-		quests: Array[Dictionary], state: QuestCard.State) -> void:
-	if quests.is_empty():
-		return
-	list_node.add_child(_group_title(group_title_format % [title, quests.size()],
-			title_color, list_node.get_child_count() > 0))
-	for quest: Dictionary in quests:
+		var rows: Array = by_tab.get(type_id, [])
+		if rows.is_empty():
+			continue
+		var ready := rows.filter(func(row: Dictionary) -> bool:
+			return row.state == QuestCard.State.CLAIMABLE).size()
+		tab_rows.append({"id": type_id, "title": QuestTypes.title(type_id),
+			"icon": QuestTypes.texture(type_id), "badge": ready})
+	_tabs.set_tabs(tab_rows)
+	if _tab.is_empty() or not by_tab.has(_tab):
+		_tab = _tabs.selected_id()
+	_tabs.select(_tab)
+	_show_summary(by_tab)
+	for row: Dictionary in by_tab.get(_tab, []):
 		var card: QuestCard = CARD_SCENE.instantiate()
 		list_node.add_child(card)
-		card.show_quest(quest, state, SaveData.stat(String(quest.stat)))
+		card.show_quest(row.quest, row.state, SaveData.stat(String(row.quest.stat)))
 		card.claim_pressed.connect(_on_claim_pressed.bind(card))
 
 
-func _group_title(text: String, color: Color, spaced: bool) -> Control:
-	var title := MetaScreen.label(text, group_title_font_size, color)
-	title.add_theme_font_override("font", UiTheme.display_font(group_title_spacing))
-	if not spaced:
-		return title
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_top", int(group_gap))
-	margin.add_child(title)
-	return margin
+## Cada misión en su pestaña (id -> filas {quest, state}), en el orden de la
+## lista: listas para reclamar, en curso y reclamadas. Las listas para
+## reclamar van además en CLAIMABLE_TAB.
+func _sort_quests() -> Dictionary:
+	var by_tab: Dictionary = {}
+	for state: QuestCard.State in [QuestCard.State.CLAIMABLE,
+			QuestCard.State.IN_PROGRESS, QuestCard.State.CLAIMED]:
+		for quest: Dictionary in QuestCatalog.QUEST_LIBRARY:
+			if _state_of(String(quest.id)) != state:
+				continue
+			var row := {"quest": quest, "state": state}
+			var type_id := QuestTypes.type_of(String(quest.stat))
+			if not by_tab.has(type_id):
+				by_tab[type_id] = []
+			by_tab[type_id].append(row)
+			if state == QuestCard.State.CLAIMABLE:
+				if not by_tab.has(CLAIMABLE_TAB):
+					by_tab[CLAIMABLE_TAB] = []
+				by_tab[CLAIMABLE_TAB].append(row)
+	return by_tab
 
 
-## El pago: acredita las esquirlas y deja que MetaScreen haga destellar la
-## tarjeta, cuente el saldo y reordene la lista.
-func _on_claim_pressed(quest_id: String, card: QuestCard) -> void:
-	var before := SaveData.shards
-	if SaveData.claim_quest(quest_id) <= 0:
+func _state_of(quest_id: String) -> QuestCard.State:
+	if SaveData.is_quest_claimed(quest_id):
+		return QuestCard.State.CLAIMED
+	if SaveData.is_quest_completed(quest_id):
+		return QuestCard.State.CLAIMABLE
+	return QuestCard.State.IN_PROGRESS
+
+
+func _show_summary(by_tab: Dictionary) -> void:
+	var completed := 0
+	for quest: Dictionary in QuestCatalog.QUEST_LIBRARY:
+		if _state_of(String(quest.id)) != QuestCard.State.IN_PROGRESS:
+			completed += 1
+	var pending := 0
+	var claimable: Array = by_tab.get(CLAIMABLE_TAB, [])
+	for row: Dictionary in claimable:
+		pending += int(row.quest.reward)
+	_summary.show_counts(completed, QuestCatalog.QUEST_LIBRARY.size(), pending,
+			claimable.size())
+
+
+## Agrega las pestañas y «Reclamar todo» al ciclo del control de MetaScreen:
+## arriba desde la primera misión sube a la pestaña elegida, abajo desde
+## Volver también, y desde las pestañas arriba va a «Reclamar todo» (o a
+## Volver si está oculto).
+func _link_row_focus() -> Array[Button]:
+	var buttons := super()
+	var chip := _tabs.selected_button()
+	if chip == null:
+		return buttons
+	var first: Control = buttons[0] if not buttons.is_empty() else _back_button
+	var claim_all := _summary.claim_all_button()
+	_tabs.link_vertical(claim_all if claim_all != null else _back_button, first)
+	MenuFocus.wire(first, SIDE_TOP, chip)
+	MenuFocus.wire(_back_button, SIDE_BOTTOM, claim_all if claim_all != null else chip)
+	if claim_all != null:
+		MenuFocus.wire(claim_all, SIDE_TOP, _back_button)
+		MenuFocus.wire(claim_all, SIDE_BOTTOM, chip)
+	return buttons
+
+
+func _on_tab_chosen(tab_id: String) -> void:
+	if _claiming:
+		_tabs.select(_tab)
 		return
-	payoff(card, before, SaveData.shards, &"gem_pickup")
+	_tab = tab_id
+	rebuild()
+	_scroll.scroll_vertical = 0
+
+
+func _on_claim_pressed(quest_id: String, card: QuestCard) -> void:
+	_claim([quest_id], [card])
+
+
+func _on_claim_all_pressed() -> void:
+	var ids: Array[String] = []
+	for quest: Dictionary in QuestCatalog.QUEST_LIBRARY:
+		if _state_of(String(quest.id)) == QuestCard.State.CLAIMABLE:
+			ids.append(String(quest.id))
+	var cards: Array[QuestCard] = []
+	for child: Node in _list.get_children():
+		var card := child as QuestCard
+		if card != null and card.state() == QuestCard.State.CLAIMABLE:
+			cards.append(card)
+	_claim(ids, cards)
+
+
+## El pago: SaveData acredita y guarda todo de una vez; después cae el sello
+## en cada tarjeta a la vista, las esquirlas vuelan al saldo (que cuenta
+## cuando llega la primera), las tarjetas se van y la lista se rearma.
+func _claim(ids: Array[String], cards: Array[QuestCard]) -> void:
+	if _claiming:
+		return
+	var before := SaveData.shards
+	var paid := 0
+	for quest_id: String in ids:
+		paid += SaveData.claim_quest(quest_id)
+	if paid <= 0:
+		return
+	_claiming = true
+	var origins: Array[Vector2] = []
+	var leave_time := 0.0
+	var visible_area := _scroll.get_global_rect()
+	for card: QuestCard in cards:
+		card.stamp()
+		leave_time = maxf(leave_time, card.leave_time)
+		# Las esquirlas solo salen de tarjetas a la vista; las demás pagan
+		# desde el resumen.
+		if visible_area.has_point(card.reward_center()):
+			origins.append(card.reward_center())
+	if origins.is_empty():
+		origins.append(_summary.pending_center())
+	# claim_quest ya avisó el saldo nuevo; el contador vuelve al de antes y
+	# cuenta cuando llega la primera esquirla.
+	var after := SaveData.shards
+	set_badge_count(before)
+	var flight := _fx.fly(origins, _summary.balance_target(), func() -> void:
+		Sfx.play(&"gem_pickup")
+		_count_balance(before, after))
+	var sequence := create_tween()
+	sequence.set_ignore_time_scale(true)
+	sequence.tween_interval(flight)
+	for card: QuestCard in cards:
+		sequence.tween_callback(card.leave)
+	sequence.tween_interval(leave_time)
+	sequence.tween_callback(_finish_claim)
+
+
+## Rearma la lista con la tarjeta ya en las completadas. El foco sigue en la
+## siguiente misión para reclamar; sin ninguna, va a la pestaña elegida.
+func _finish_claim() -> void:
+	_claiming = false
+	rebuild()
+	var buttons := _row_buttons()
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	if buttons.has(focus_owner):
+		return
+	if not buttons.is_empty():
+		buttons[0].grab_focus()
+	elif _tabs.selected_button() != null:
+		_tabs.selected_button().grab_focus()

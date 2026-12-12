@@ -60,8 +60,8 @@ const CARD_SCENE: PackedScene = preload("res://scenes/ui/meta/character_select/C
 @export var shards_pop_time: float = 0.22
 
 @export_group("Textos")
-## Botón Iniciar en solo (%s = nombre del raider).
-@export var start_solo_format: String = "Iniciar incursión — %s"
+## Botón Iniciar en solo (el nombre del raider ya se ve en el panel).
+@export var start_solo_text: String = "Iniciar incursión"
 ## Botón Iniciar en co-op (%d = jugadores).
 @export var start_party_format: String = "Iniciar incursión — %d jugadores"
 ## Botón de la Cacería diaria cuando ya hay marca hoy (%d = mejor puntaje);
@@ -211,14 +211,15 @@ func _update_grid_columns() -> void:
 ## más fuerte ANTES de que style_button ponga el de por defecto.
 func _style_buttons() -> void:
 	UiTheme.attach_motion(_start_button, start_hover_grow, start_press_squash)
-	UiTheme.style_button(_start_button, UiTheme.ACCENT, true)
-	UiTheme.style_button(_back_button)
-	UiTheme.style_button(_settings_button)
+	UiRoles.style_title(_title_label)
+	UiRoles.primary(_start_button)
+	UiRoles.secondary(_back_button)
+	UiRoles.secondary(_settings_button)
 	_start_button.pressed.connect(_on_start_pressed)
 	var best := DailyHunt.best_today()
 	if best > 0:
 		_daily_button.text = daily_best_format % best
-	UiTheme.style_button(_daily_button, UiTheme.ACCENT_AMBER)
+	UiRoles.secondary(_daily_button)
 	_daily_button.pressed.connect(_on_daily_pressed)
 
 
@@ -275,8 +276,7 @@ func _refresh_start_button() -> void:
 	if _lobby.is_party():
 		_start_button.text = start_party_format % _lobby.party_size()
 	else:
-		var picked := CharacterCatalog.by_id_or_default(GameConfig.selected_character_id)
-		_start_button.text = start_solo_format % String(picked.display_name)
+		_start_button.text = start_solo_text
 
 
 ## --- Selección y desbloqueo -----------------------------------------------

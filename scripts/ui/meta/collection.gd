@@ -53,10 +53,12 @@ var _entrance_tween: Tween = null
 @onready var _footer: Control = %Footer
 @onready var _hints_slot: HBoxContainer = %HintsSlot
 @onready var _back_button: Button = %BackButton
+@onready var _title_label: Label = %TitleLabel
 
 
 func _ready() -> void:
-	UiTheme.style_button(_back_button)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)
 	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
 			[["ui_accept", choose_hint], ["ui_cancel", back_hint]])
 	var found := 0

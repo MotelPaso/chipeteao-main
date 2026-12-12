@@ -32,9 +32,11 @@ extends Node
 const HUD_SCENE: PackedScene = preload("res://scenes/ui/HUD.tscn")
 ## Ventanas a probar. El proyecto estira un lienzo de 1280x720, así que
 ## 1920x1080 es el mismo layout a 1.5x.
-## 1470x956 es más alto que 16:9: el lienzo crece a 1280x832.
+## 1470x956 es más alto que 16:9: el lienzo crece a 1280x832. 1512x982 es la
+## pantalla mínima de la feria (16:10, la misma a 2x en 3024x1964): lienzo de
+## 1280x831.
 const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080),
-	Vector2i(1470, 956)]
+	Vector2i(1470, 956), Vector2i(1512, 982)]
 ## Armas y tomos del caso extremo: el tope de Player (max_weapons, max_tomes).
 const MAX_SLOTS: int = 4
 ## Objetos del caso extremo: en solitario, más que las filas de ItemCatalog

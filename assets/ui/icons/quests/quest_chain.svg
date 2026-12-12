@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: eslabones de cadena. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<rect x="10" y="44" width="56" height="40" rx="20" fill="none" stroke-width="22"/>
+<rect x="10" y="44" width="56" height="40" rx="20" fill="none" stroke="#c3d6d0" stroke-width="10"/>
+<rect x="62" y="44" width="56" height="40" rx="20" fill="none" stroke-width="22"/>
+<rect x="62" y="44" width="56" height="40" rx="20" fill="none" stroke="#93b0ab" stroke-width="10"/>
+<path d="M66 50 L66 78" fill="none" stroke="#c3d6d0" stroke-width="10"/>
+  </g>
+</svg>

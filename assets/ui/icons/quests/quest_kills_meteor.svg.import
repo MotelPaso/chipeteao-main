@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ww3c5evg1xcp"
-path="res://.godot/imported/blacksmith.svg-173da1bd86cd53c2b9a8723100ef54a1.ctex"
+uid="uid://dunb6kgr2upkh"
+path="res://.godot/imported/quest_kills_meteor.svg-9132b1fa8f4a6bfd12af684c4848b839.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/shopkeeper/blacksmith.svg"
-dest_files=["res://.godot/imported/blacksmith.svg-173da1bd86cd53c2b9a8723100ef54a1.ctex"]
+source_file="res://assets/ui/icons/quests/quest_kills_meteor.svg"
+dest_files=["res://.godot/imported/quest_kills_meteor.svg-9132b1fa8f4a6bfd12af684c4848b839.ctex"]
 
 [params]
 
@@ -38,6 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

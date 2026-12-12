@@ -5,20 +5,6 @@
 [ext_resource type="Script" path="res://scripts/ui/game/upgrade_card_ui/pick_motion.gd" id="3_motion"]
 [ext_resource type="Script" path="res://scripts/ui/game/pick_gate.gd" id="4_pickgate"]
 
-[sub_resource type="Shader" id="Shader_radialdim"]
-code = "shader_type canvas_item;
-// Oscurecido radial de la pantalla de elección: más oscuro en los bordes para
-// que las cartas queden en un foco de luz. El alfa del fundido de entrada va
-// en el modulate del rectángulo.
-void fragment() {
-	float d = length(UV - 0.5);
-	float dark = mix(0.5, 0.92, smoothstep(0.12, 0.72, d));
-	COLOR = vec4(vec3(0.018, 0.022, 0.04), dark);
-}"
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_radialdim"]
-shader = SubResource("Shader_radialdim")
-
 [node name="UpgradeCardUI" type="CanvasLayer" unique_id=202503535]
 process_mode = 3
 layer = 10
@@ -32,10 +18,10 @@ script = ExtResource("4_pickgate")
 
 [node name="Dim" type="ColorRect" parent="." unique_id=1199190599]
 unique_name_in_owner = true
-material = SubResource("ShaderMaterial_radialdim")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+color = Color(0.03, 0.03, 0.05, 0.78)
 
 [node name="Center" type="CenterContainer" parent="." unique_id=167809616]
 anchors_preset = 15
@@ -46,14 +32,20 @@ anchor_bottom = 1.0
 layout_mode = 2
 theme_override_constants/separation = 30
 
-[node name="TitleRow" type="HBoxContainer" parent="Center/VBox" unique_id=1509872214]
+[node name="TitleFrame" type="PanelContainer" parent="Center/VBox"]
+unique_name_in_owner = true
+editor_description = "Marco sticker del título (UiTheme.panel); margen en upgrade_card_ui.gd, grupo «Título»."
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="TitleRow" type="HBoxContainer" parent="Center/VBox/TitleFrame" unique_id=1509872214]
 unique_name_in_owner = true
 editor_description = "El título y, en co-op, la chapa del jugador que elige (J1-J4 con su color)."
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 18
 
-[node name="PlayerTag" type="Label" parent="Center/VBox/TitleRow" unique_id=1337095822]
+[node name="PlayerTag" type="Label" parent="Center/VBox/TitleFrame/TitleRow" unique_id=1337095822]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -61,13 +53,10 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 28
 text = "J1 elige"
 
-[node name="LevelLabel" type="Label" parent="Center/VBox/TitleRow" unique_id=2054016027]
+[node name="LevelLabel" type="Label" parent="Center/VBox/TitleFrame/TitleRow" unique_id=2054016027]
+editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.93, 0.82, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 36
 text = "¡Subiste de nivel!"
 horizontal_alignment = 1
 

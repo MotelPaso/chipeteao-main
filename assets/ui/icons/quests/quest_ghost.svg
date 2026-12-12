@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Bajas: un espectro. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M24 112 L24 56 C24 28 42 12 64 12 C86 12 104 28 104 56 L104 112 L88 100 L76 112 L64 100 L52 112 L40 100 Z" fill="#c3d6d0"/>
+<ellipse cx="50" cy="56" rx="8" ry="11" fill="#15131a"/><ellipse cx="78" cy="56" rx="8" ry="11" fill="#15131a"/>
+<ellipse cx="64" cy="82" rx="7" ry="9" fill="#12343b" stroke-width="5"/>
+  </g>
+</svg>

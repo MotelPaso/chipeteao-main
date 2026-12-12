@@ -22,8 +22,8 @@ const BUS_NAME := &"Sfx"
 ## él). Se crea aquí junto al bus Sfx para que los buses hechos en código
 ## tengan un solo dueño; el autoload Settings solo les pone volumen.
 const AMBIENT_BUS_NAME := &"Ambient"
-## Bus de la música (hoy, la canción de un jefe de etapa: mythos_cinematic.gd
-## sale por él). Toda música del juego va por este bus y su slider.
+## Bus de la música: los temas de menú y de mapa (MusicDirector) y las
+## canciones de jefe (BossSong). Toda música del juego va por este bus y su slider.
 const MUSIC_BUS_NAME := &"Music"
 
 ## Los sonidos, uno por id. Sus filas se editan en

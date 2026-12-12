@@ -4,10 +4,6 @@
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/focus_rows.gd" id="focus_rows"]
 
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("font_display")
-spacing_glyph = 1
-
 [sub_resource type="FontVariation" id="FontVariation_section"]
 base_font = ExtResource("font_display")
 spacing_glyph = 1
@@ -20,7 +16,7 @@ script = ExtResource("1_settings")
 [node name="Dim" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.03, 0.03, 0.05, 0.6)
+color = Color(0.03, 0.03, 0.05, 0.78)
 
 [node name="Center" type="CenterContainer" parent="."]
 anchor_right = 1.0
@@ -34,12 +30,8 @@ script = ExtResource("focus_rows")
 theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="Center/Panel/VBox"]
+editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
-theme_override_colors/font_color = Color(0.96, 0.93, 0.82, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 8
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 text = "AJUSTES"
 
@@ -49,7 +41,7 @@ theme_override_constants/separation = 4
 [node name="Label" type="Label" parent="Center/Panel/VBox/SoundHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 16
 text = "SONIDO"
 
 [node name="Rule" type="ColorRect" parent="Center/Panel/VBox/SoundHeader"]
@@ -77,7 +69,7 @@ value = 100.0
 [node name="SfxValue" type="Label" parent="Center/Panel/VBox/SfxRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
-theme_override_colors/font_color = Color(0.357, 0.839, 0.627, 1)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
@@ -102,7 +94,7 @@ value = 100.0
 [node name="AmbientValue" type="Label" parent="Center/Panel/VBox/AmbientRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
-theme_override_colors/font_color = Color(0.357, 0.839, 0.627, 1)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
@@ -127,7 +119,7 @@ value = 100.0
 [node name="MusicValue" type="Label" parent="Center/Panel/VBox/MusicRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
-theme_override_colors/font_color = Color(0.357, 0.839, 0.627, 1)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
@@ -138,7 +130,7 @@ theme_override_constants/separation = 4
 [node name="Label" type="Label" parent="Center/Panel/VBox/ControlsHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 16
 text = "CONTROLES"
 
 [node name="Rule" type="ColorRect" parent="Center/Panel/VBox/ControlsHeader"]
@@ -168,7 +160,7 @@ value = 1.0
 [node name="SensitivityValue" type="Label" parent="Center/Panel/VBox/SensitivityRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
-theme_override_colors/font_color = Color(0.357, 0.839, 0.627, 1)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "1.00x"
@@ -179,7 +171,7 @@ theme_override_constants/separation = 4
 [node name="Label" type="Label" parent="Center/Panel/VBox/ScreenHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 16
 text = "PANTALLA"
 
 [node name="Rule" type="ColorRect" parent="Center/Panel/VBox/ScreenHeader"]
@@ -241,26 +233,26 @@ theme_override_constants/separation = 8
 [node name="QualityHigh" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Alta"
 
 [node name="QualityMedium" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Media"
 
 [node name="QualityLow" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Baja"
 
 [node name="BackButton" type="Button" parent="Center/Panel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 20
 text = "Volver"

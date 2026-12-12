@@ -17,27 +17,15 @@ signal slots_rebuilt
 @export_group("Botones de cantidad")
 ## Escala de un botón de cantidad al pasar el mouse.
 @export var count_hover_grow: float = 1.06
-## Texto de la cantidad elegida (su cuerpo y borde son el estado
-## seleccionado de UiTheme: tinta y crema).
-@export var count_selected_color: Color = UiTheme.SELECTED_TEXT
-## Texto de una cantidad que se puede elegir.
-@export var count_usable_color: Color = UiTheme.TEXT_NORMAL
-## Texto de una cantidad que pide más controles de los conectados.
-@export var count_unusable_color: Color = UiTheme.TEXT_FAINT
-## Borde de una cantidad que se puede elegir.
-@export var count_usable_border: Color = UiTheme.BORDER_DIM
-## Borde de una cantidad sin controles suficientes.
-@export var count_unusable_border: Color = UiTheme.BORDER_LOCKED
-## Grosor del borde de la cantidad elegida, en píxeles.
-@export var count_selected_border_width: int = 3
-## Grosor del borde de las demás cantidades, en píxeles.
-@export var count_idle_border_width: int = 2
+## Texto de una cantidad que pide más controles de los conectados (el cuerpo
+## es el botón secundario de UiRoles; la cantidad elegida es el principal).
+@export var count_unusable_color: Color = Color("15131a", 0.62)
 
 @export_group("Botones de slot")
 ## Tamaño mínimo (píxeles) de cada botón de slot.
 @export var slot_button_size: Vector2 = Vector2(150, 36)
 ## Tamaño de fuente del texto de un slot.
-@export var slot_font_size: int = 13
+@export var slot_font_size: int = 16
 ## Escala de un botón de slot al pasar el mouse.
 @export var slot_hover_grow: float = 1.05
 ## Cuánto se aclara el tinte del raider para el texto del slot en edición (0-1).
@@ -247,15 +235,14 @@ func _refresh_rows() -> void:
 		var count := i + 1
 		var selected := count == _count
 		var usable := count <= supported
-		_count_buttons[i].add_theme_color_override("font_color",
-				count_selected_color if selected
-				else (count_usable_color if usable else count_unusable_color))
+		var button := _count_buttons[i]
 		if selected:
-			UiTheme.style_selected_card(_count_buttons[i], count_selected_border_width)
+			UiRoles.primary(button)
 		else:
-			UiTheme.style_card(_count_buttons[i],
-					count_usable_border if usable else count_unusable_border,
-					count_idle_border_width, false)
+			UiRoles.secondary(button)
+		if not usable and not selected:
+			for color_name: String in ["font_color", "font_hover_color", "font_focus_color"]:
+				button.add_theme_color_override(color_name, count_unusable_color)
 	var pads := Input.get_connected_joypads().size()
 	if _count > 2:
 		_hint.text = party_hint_format % [_count, pads]

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Mapas: un cactus en la arena. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M8 112 C40 100 88 100 120 112 Z" fill="#ffa62b"/>
+<path d="M52 104 L52 26 C52 14 76 14 76 26 L76 104 Z" fill="#5bd6a0"/>
+<path d="M52 72 L34 72 C28 72 26 68 26 62 L26 46" fill="none" stroke-width="20"/>
+<path d="M52 72 L34 72 C28 72 26 68 26 62 L26 46" fill="none" stroke="#5bd6a0" stroke-width="8"/>
+<path d="M76 62 L92 62 C98 62 100 58 100 52 L100 38" fill="none" stroke-width="20"/>
+<path d="M76 62 L92 62 C98 62 100 58 100 52 L100 38" fill="none" stroke="#5bd6a0" stroke-width="8"/>
+  </g>
+</svg>
