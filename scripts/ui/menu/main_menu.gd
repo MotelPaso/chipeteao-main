@@ -54,8 +54,8 @@ func _ready() -> void:
 	_settings_button.pressed.connect(_settings_panel.open)
 	_settings_panel.closed.connect(func() -> void: _settings_button.grab_focus())
 	_quit_button.pressed.connect(_on_quit_pressed)
-	# En el navegador no hay ventana que cerrar.
-	_quit_button.visible = not OS.has_feature("web")
+	# En el navegador no hay ventana que cerrar; en modo feria nadie debe cerrar el juego.
+	_quit_button.visible = not OS.has_feature("web") and not GameConfig.feria_mode
 	MenuNav.setup_screen(null, Callable(), _hints_slot, [["ui_accept", choose_hint]])
 	_version_label.text = version_format % String(
 			ProjectSettings.get_setting("application/config/version", "0.0.0"))

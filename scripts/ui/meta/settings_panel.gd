@@ -166,7 +166,9 @@ func _refresh_controls() -> void:
 	_ambient_slider.set_value_no_signal(SaveData.ambient_volume)
 	_music_slider.set_value_no_signal(SaveData.music_volume)
 	_sensitivity_slider.set_value_no_signal(SaveData.mouse_sensitivity)
-	_fullscreen_check.set_pressed_no_signal(SaveData.fullscreen)
+	_fullscreen_check.set_pressed_no_signal(SaveData.fullscreen or GameConfig.feria_mode)
+	# En modo feria la pantalla completa no se puede apagar.
+	_fullscreen_check.disabled = GameConfig.feria_mode
 	_fps_check.set_pressed_no_signal(SaveData.show_fps)
 	_ground_check.set_pressed_no_signal(SaveData.show_ground_cover)
 	for index in _quality_buttons.size():

@@ -47,6 +47,8 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 }
 
 @export_group("Textos")
+## Texto del botón Salir en modo feria, donde vuelve al menú principal.
+@export var feria_quit_text: String = "Menú"
 ## Indicación del botón de aceptar, bajo los botones.
 @export var accept_hint_text: String = "Elegir"
 ## Línea de etapas superadas en la partida (%d = etapas).
@@ -132,6 +134,8 @@ func _ready() -> void:
 	_pick_gate.hint = hints
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_menu_button.pressed.connect(_on_menu_pressed)
+	if GameConfig.feria_mode:
+		_quit_button.text = feria_quit_text
 
 
 ## Contrato de BlockingUi (grupo BlockingUi.GROUP): la pantalla de fin es dueña
@@ -147,7 +151,11 @@ func open(victory: bool) -> void:
 		return
 	# Ningún reloj termina la partida: victoria es haber cumplido la meta de
 	# supervivencia antes del final (muerte o extracción).
-	var ending: Dictionary = ENDINGS[_ending_key(victory, not _party_wiped())]
+	# En modo feria la victoria la cierra el juego, no una extracción: se
+	# muestra como incursión completa.
+	var extracted := not _party_wiped() and not (GameConfig.feria_mode and victory)
+	var ending: Dictionary = ENDINGS[_ending_key(victory, extracted)]
+	_title_label.add_theme_color_override("font_color", ending.color as Color)
 	_title_label.text = String(ending.title)
 	_subtitle_label.text = String(ending.subtitle)
 	_style_result(bool(ending.victory))
@@ -302,6 +310,19 @@ func _on_menu_pressed() -> void:
 
 ## Roles de UiRoles: título de pantalla, Otra vez como principal y Menú como
 ## secundario. La tabla y las esquirlas se pintan solas.
+func _on_quit_pressed() -> void:
+	# En modo feria nadie cierra el juego: vuelve al menú principal.
+	if GameConfig.feria_mode:
+		ScreenFade.leave_run(ScenePaths.MAIN_MENU)
+		return
+	Settings.flush_save()
+	Sfx.stop_all_loops()
+	get_tree().quit()
+
+
+## Sistema de diseño UiTheme: panel de estadísticas con línea de acento y
+## Reintentar turquesa como botón principal. La tipografía del título y del
+## subtítulo vive en la escena; el color del título lo elige el final.
 func _apply_styles() -> void:
 	UiRoles.style_title(_title_label)
 	UiRoles.primary(_retry_button)

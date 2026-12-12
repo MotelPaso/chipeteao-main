@@ -829,3 +829,14 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 | Margen y separación del contenido de las cartas de la tienda | `scripts/ui/card_factory.gd` (bloque «Edita aquí») | `CARD_BOX_MARGIN`, `CARD_BOX_SEPARATION` |
 | Precios y oferta del vendedor de objetos | `scenes/world/Vendor.tscn` > Vendor | `item_price_factors` (precio = precio actual del cofre × factor de la rareza: 1.2/2.5/5/9), `item_offers` (4). Cada compra sube todos los vendedores con `VENDOR_PRICE_GROWTH` de `run_state.gd` (los cofres no) |
 | Aspecto del puesto del vendedor (mostrador, postes, toldo, repisa, sacos, farol, alfombra, sombrero) | `Vendor.tscn` > Look («Medidas», «Colores»); la figura, el toldo (nodo Sign) y la luz son nodos de Vendor.tscn | `counter_size`, `canopy_width`, `canopy_back_height`, `canopy_front_height`, `scallops`, colores; el color de la figura, el toldo y la luz sale del campo `color` de su fila en `VENDOR_LIBRARY` (`scripts/world/interactables/vendor.gd`) |
+
+## Modo feria
+
+Se enciende con la variable `BONK_FERIA=1` (la pone `demo-feria.bat`). Sin ella el juego no cambia.
+
+| Qué | Dónde | Valor |
+|---|---|---|
+| Segundos entre superar la etapa y la pantalla de victoria | `RunSystems.tscn` > RunManager (grupo «Modo feria») | `feria_end_delay` (5) |
+| Texto del botón Salir de la pantalla final (en modo feria vuelve al menú) | `RunEndScreen.tscn` > raíz (grupo «Textos») | `feria_quit_text` |
+| Cuánto más cortas son las peleas de jefe en modo feria (0.6 = 60 % del tiempo objetivo) | `scripts/enemies/boss/stage_boss_scaling.gd` (Langosta: `BlueLobster.tscn` > Scaling) | `feria_fight_scale` |
+| Qué hace el modo feria (pantalla completa, sin Salir, sin Cacería diaria) | `scripts/systems/autoloads/game_config.gd` | `feria_mode` |

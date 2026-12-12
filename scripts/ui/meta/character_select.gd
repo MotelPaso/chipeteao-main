@@ -221,6 +221,8 @@ func _style_buttons() -> void:
 		_daily_button.text = daily_best_format % best
 	UiRoles.secondary(_daily_button)
 	_daily_button.pressed.connect(_on_daily_pressed)
+	# En modo feria la diaria se oculta: arma una partida de 1 jugador.
+	_daily_button.visible = not GameConfig.feria_mode
 
 
 ## La píldora del saldo (en el color de texto que tiene en la escena) y el

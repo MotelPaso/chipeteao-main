@@ -81,7 +81,8 @@ func apply_all() -> void:
 	_apply_bus_volume(Sfx.BUS_NAME, SaveData.sfx_volume)
 	_apply_bus_volume(Sfx.AMBIENT_BUS_NAME, SaveData.ambient_volume)
 	_apply_bus_volume(Sfx.MUSIC_BUS_NAME, SaveData.music_volume)
-	_apply_fullscreen(SaveData.fullscreen)
+	# En modo feria siempre va a pantalla completa, sin cambiar lo guardado.
+	_apply_fullscreen(SaveData.fullscreen or GameConfig.feria_mode)
 	apply_graphics()
 
 
@@ -115,7 +116,8 @@ func set_mouse_sensitivity(value: float) -> void:
 
 func set_fullscreen(on: bool) -> void:
 	SaveData.fullscreen = on
-	_apply_fullscreen(on)
+	# En modo feria nadie puede volver a ventana desde Ajustes.
+	_apply_fullscreen(on or GameConfig.feria_mode)
 	_request_save()
 
 
