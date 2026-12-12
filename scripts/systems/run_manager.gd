@@ -31,6 +31,13 @@ const STAGE_GOAL_ENV: String = "BONK_STAGE_GOAL"
 ## habla de la puerta que se acaba de abrir, no de un número.
 @export var survival_text: String = "¡Etapa superada! Se abrió el portal — quédate cuanto quieras"
 
+@export_group("Modo feria")
+## Segundos de juego entre superar la etapa y la pantalla de victoria, en modo
+## feria (BONK_FERIA=1). Da tiempo a leer el aviso de etapa superada.
+@export var feria_end_delay: float = 5.0
+## Aviso de etapa superada en modo feria (la partida se cierra enseguida).
+@export var feria_survival_text: String = "¡Etapa superada!"
+
 @export_group("Dificultad por minuto")
 ## Dificultad, en %, que sube cada minuto de partida (15 = +15% por minuto, acumulado). 0 = no sube con el tiempo.
 @export var difficulty_per_minute: float = 15.0
@@ -43,6 +50,8 @@ var _difficulty_minutes: int = 0
 var _stage_fast: bool = false
 ## Segundos de la mitad de tiempo con BONK_STAGE_GOAL (-1 = sin interruptor).
 var _stage_goal_override: float = -1.0
+## Cuenta atrás hacia la victoria en modo feria (-1 = no corre).
+var _feria_end_left: float = -1.0
 
 ## El Health de cada miembro de la party, conectado un frame después de
 ## _ready (el co-op crea los cuerpos extra en RunSystems._ready, que corre
@@ -93,17 +102,36 @@ func _on_player_died() -> void:
 	_end_run(goal_reached())
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	# Modo de proceso pausable: mientras la UI de cartas pausa el árbol, este
 	# chequeo se congela junto con RunState.stage_time.
 	_tick_difficulty_per_minute()
+	_tick_feria_end(delta)
 	if not RunState.stage_cleared and _stage_gate_open():
 		RunState.mark_stage_cleared(GameConfig.selected_map_id)
-		get_tree().call_group("boss_ui", "announce_major", survival_text)
+		get_tree().call_group("boss_ui", "announce_major",
+				feria_survival_text if GameConfig.feria_mode else survival_text)
 		# Log de una línea (convención de RunManager): el momento en que el
 		# portal de salida puede aparecer, con las dos mitades de la puerta.
 		print("Stage gate: time=%.1f boss=%s" % [
 				RunState.stage_time, RunState.stage_boss_dead])
+		if GameConfig.feria_mode and _feria_end_left < 0.0:
+			_feria_end_left = feria_end_delay
+
+
+## Modo feria: al terminar la cuenta tras superar la etapa, la partida se
+## cierra como victoria, para que el grupo vea su pantalla de logro.
+func _tick_feria_end(delta: float) -> void:
+	if _feria_end_left < 0.0:
+		return
+	_feria_end_left = maxf(_feria_end_left - delta, 0.0)
+	# Con un fundido en curso (cambio de etapa o de arena) se espera a que
+	# termine: cerrar la partida a mitad dejaría la pantalla en negro.
+	if _feria_end_left > 0.0 or ScreenFade.is_busy():
+		return
+	_feria_end_left = -1.0
+	if _end_run(goal_reached()):
+		print("Run ended by feria mode at %.1fs" % RunState.run_time)
 
 
 ## Cada minuto completo de partida suma difficulty_per_minute a la

@@ -70,6 +70,11 @@ class LifePlan:
 ## Segundos mínimos presupuestados para una vida, aunque la pelea ya vaya larga.
 @export var min_life_seconds: float = 14.0
 
+@export_group("Modo feria")
+## Multiplica target_fight_seconds y min_fight_seconds en modo feria
+## (BONK_FERIA=1), para que una partida corta llegue a la victoria. 1 = igual.
+@export var feria_fight_scale: float = 0.6
+
 @export_group("Vida")
 ## Fracción (0-1) de la ventaja de daño de la party que el jefe absorbe como vida extra; el resto acorta la pelea.
 @export_range(0.0, 1.0) var advantage_absorbed: float = 0.78
@@ -123,6 +128,12 @@ var _interlude_seconds: float = 0.0
 ## Daño recibido y segundos vulnerables de las vidas ya terminadas.
 var _fight_damage: float = 0.0
 var _fight_seconds: float = 0.0
+
+
+func _ready() -> void:
+	if GameConfig.feria_mode:
+		target_fight_seconds *= feria_fight_scale
+		min_fight_seconds *= feria_fight_scale
 
 
 ## Cantidad de vidas del jefe.

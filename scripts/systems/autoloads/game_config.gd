@@ -19,6 +19,14 @@ var selected_map_id: String = MapCatalog.DEFAULT_ID
 ## "prueba este mapa", y empezar más adelante solo llega antes a la vuelta 1.
 var start_map_id: String = MapCatalog.DEFAULT_ID
 
+## --- Modo feria ----------------------------------------------------------
+## Variable de entorno que enciende el modo feria (la pone demo-feria.bat).
+const FERIA_ENV: String = "BONK_FERIA"
+## True con BONK_FERIA=1: pantalla completa siempre, sin botones que cierren
+## el juego, sin Cacería diaria y la partida termina en victoria al superar
+## la primera etapa. Sin la variable el juego no cambia en nada.
+var feria_mode: bool = OS.get_environment(FERIA_ENV) == "1"
+
 ## --- Cacería diaria -------------------------------------------------------
 ## True mientras la partida próxima/actual es el desafío diario con semilla:
 ## personaje y mapa fijos para todos ese día, RNG determinista (RunState

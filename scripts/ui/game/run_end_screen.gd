@@ -44,6 +44,8 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 }
 
 @export_group("Textos")
+## Texto del botón Salir en modo feria, donde vuelve al menú principal.
+@export var feria_quit_text: String = "Menú"
 ## Indicación del botón de aceptar, bajo los botones.
 @export var accept_hint_text: String = "Elegir"
 ## Línea de etapas superadas en la partida (%d = etapas).
@@ -126,6 +128,8 @@ func _ready() -> void:
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_change_character_button.pressed.connect(_on_change_character_pressed)
 	_quit_button.pressed.connect(_on_quit_pressed)
+	if GameConfig.feria_mode:
+		_quit_button.text = feria_quit_text
 
 
 ## Contrato de BlockingUi (grupo BlockingUi.GROUP): la pantalla de fin es dueña
@@ -141,7 +145,10 @@ func open(victory: bool) -> void:
 		return
 	# Ningún reloj termina la partida: victoria es haber cumplido la meta de
 	# supervivencia antes del final (muerte o extracción).
-	var ending: Dictionary = ENDINGS[_ending_key(victory, not _party_wiped())]
+	# En modo feria la victoria la cierra el juego, no una extracción: se
+	# muestra como incursión completa.
+	var extracted := not _party_wiped() and not (GameConfig.feria_mode and victory)
+	var ending: Dictionary = ENDINGS[_ending_key(victory, extracted)]
 	_title_label.add_theme_color_override("font_color", ending.color as Color)
 	_title_label.text = String(ending.title)
 	_subtitle_label.text = String(ending.subtitle)
@@ -268,6 +275,10 @@ func _on_change_character_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
+	# En modo feria nadie cierra el juego: vuelve al menú principal.
+	if GameConfig.feria_mode:
+		ScreenFade.leave_run(ScenePaths.MAIN_MENU)
+		return
 	Settings.flush_save()
 	Sfx.stop_all_loops()
 	get_tree().quit()
