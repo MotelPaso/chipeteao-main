@@ -16,7 +16,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 11. IDs, node_name, grupos, StringName &"...", rutas res://, claves de SaveData, identificadores de código y todo print()/push_warning()/push_error() quedan en inglés y sin tocar. **Los comentarios del código y los tooltips `##` del Inspector sí van en español (es-419)**, con las mismas reglas de este glosario: el equipo los lee para editar valores a mano.
 12. La sigla de un tomo en el HUD es el `glyph` de su fila en `TOME_LIBRARY`; solo una fila sin `glyph` usa la sigla de respaldo, que se arma quitando el prefijo con `TOME_NAME_PREFIXES` (`scripts/ui/game/hud/loadout_strip.gd`), EN ESTE ORDEN: «Tomo del » antes que «Tomo de » — al revés «Tomo del Azar» quedaría como «l Azar». Un prefijo nuevo se añade ahí respetando el orden del más largo al más corto.
 13. Cartas por arma (`UpgradePool.WEAPON_STAT_CARDS`): las descripciones genéricas **no nombran el arma** («Aumenta el daño en un %d%%»); la carta muestra el arma en su propia etiqueta. Así el texto y el conteo de marcadores no dependen del nombre del arma.
-14. La pantalla final (`run_end_screen.gd`) dice "+%d esquirlas · %d %s — reclámalas en el registro", y el tercer argumento es la frase completa: «misión completada» si es una, si no «misiones completadas». Prohibido «misión%s» (da «misiónes») y prohibido dejar «(s)» suelto.
+14. La pantalla final (`run_end/shard_counter.gd`) concuerda la frase entera con la cantidad: «Reclámalas en Misiones (1 misión nueva)» con una, «(%d misiones nuevas)» con varias. Prohibido «misión%s» (da «misiónes») y prohibido dejar «(s)» suelto.
 15. `evolution_catalog.gd` busca el `display_name` traducido en `WeaponCatalog.WEAPON_LIBRARY`, nunca capitaliza el id: «¡%s evolucionó a %s!» y «¡%s asciende!» para los hitos posteriores (ascender = subir un escalón de arma cada 10 niveles; no es «evolucionar», que sigue siendo el cambio de nombre y de forma). Los dos textos son consts de `scripts/systems/catalogs/evolution_ceremony.gd`. Bug conocido: hoy el primer %s del banner de evolución sale con el nombre ya evolucionado; lo correcto es el nombre base primero.
 16. Co-op: los textos del lobby (`scripts/ui/meta/character_select/coop_lobby.gd`) usan control / mouse / J1 según la tabla ui_chrome («J1 teclado+mouse · J2 control»).
 17. La ruleta es RULETA (RULETA DE LA FORTUNA + «[E] Girar la ruleta» + «Altar de la ruleta»); nunca «rueda», que en México es la vuelta al mundo.
@@ -654,7 +654,6 @@ evolución.
 | `Conecta mandos para co-op local` | Conecta controles para co-op local |
 | `J%d: %s` | J%d: %s |
 | `Start Run — %d jugadores` | Iniciar incursión — %d jugadores |
-| `Start Run — %s` | Iniciar incursión — %s |
 | `Shards: %d` | Esquirlas: %d |
 | `Collection` | Colección |
 | `Armory` | Armería |
@@ -689,6 +688,12 @@ evolución.
 | `Resume` | Continuar |
 | `Extract (end run)` | Extraerse (terminar incursión) |
 | `Quit to Menu` | Salir al menú |
+| `Leave the run?` (confirmación de Extraerse y Salir al menú) | ¿Salir de la incursión? |
+| `You end the run and keep what you earned.` | Terminas la incursión y te llevas lo que ganaste. |
+| `Back to the select screen. This run is not saved.` | Vuelves al selector. Lo de esta incursión no se guarda. |
+| `Keep playing` | Seguir jugando |
+| `Extract` (botón rojo de la confirmación) | Extraerse |
+| `Quit` (botón rojo de la confirmación) | Salir |
 | `Lv 1` | Nv 1 |
 | `Lv %d` | Nv %d |
 | `00:00` | 00:00 |
@@ -712,16 +717,19 @@ evolución.
 | `QUEST LOG` | REGISTRO DE MISIONES |
 | `Claim` | Reclamar |
 | `CLAIMED` | RECLAMADA |
-| `Ready!` (sello de misión completa) | ¡Lista! |
-| `To claim` | Para reclamar |
-| `Claimed` (título de grupo) | Reclamadas |
-| `%d left` | Faltan %d / Falta 1 |
-| Frases del vendedor de la Armería | «¿Qué quieres, pequeño superviviente?», «Mira sin tocar. Tocar cuesta esquirlas.», «Trato hecho. No acepto devoluciones.», «Con eso no te vendo ni el polvo.», «Más de eso ya no cabe en ti.», «Me dejaste sin mercancía. Largo.» |
-| Grupos de misiones | Bajas, Jefes, Altares, Cofres, Personajes, Mapas, Vueltas, Evoluciones, Incursiones |
+| `COMPLETED!` (sello al reclamar una misión) | ¡COMPLETADA! |
+| `To claim` (pestaña y rótulo del resumen) | Para reclamar / Por reclamar |
+| `Completed` (resumen del registro) | Completadas |
+| `Claim all` | Reclamar todo |
+| `Category` (indicación de L1/R1) | Categoría |
+| Frases del vendedor de la Armería | Español neutro con toques chilenos suaves («al tiro», «no más», «harto», «compadre», «tan luego»), tuteo, frases cortas de una o dos líneas. Viven en `shopkeeper.gd` (grupo «Frases»). Ejemplos: «¿Qué quieres, pequeño superviviente?», «Aquí no se fía, compadre.», «Al tiro te lo envuelvo. Ya, listo.», «Ya, anda. Y no te mueras tan luego.» |
+| Pestañas de misiones | Bajas, Jefes, Altares, Cofres, Personajes, Mapas, Vueltas, Evoluciones, Incursiones |
 | `+%d Shards` | +%d esquirlas |
 | `%d/%d` | %d/%d |
 | `ARMORY` | ARMERÍA |
 | `MAX` | MÁX |
+| `MAXED` (sello de una reliquia al tope, en la Armería) | MÁXIMO |
+| `Rank %d/%d` (Armería) | Rango %d/%d |
 | `SETTINGS` | AJUSTES |
 | `SFX Volume` | Volumen de efectos |
 | `Ambient Volume` | Volumen ambiente |
@@ -745,15 +753,19 @@ evolución.
 | `You survived!` | ¡Sobreviviste! |
 | `You made it out.` | Saliste con vida. |
 | `Out before the goal.` | Saliste antes de la meta. |
-| `Time survived` | Tiempo con vida |
-| `Level reached` | Nivel alcanzado |
-| `Total kills` | Bajas totales |
-| `+0 shards` | +0 esquirlas |
-| `Retry` | Reintentar |
-| `Change Character` | Cambiar raider |
-| `Quit` | Salir |
-| `+%d shards · %d quest%s completed — claim in the quest log` | +%d esquirlas · %d %s — reclámalas en el registro |
-| `"" if quest_count == 1 else "s"  (arg 3 de run_end_screen.gd:82)` | "misión completada" if quest_count == 1 else "misiones completadas" |
+| `Defeat` / `Victory` (pastilla bajo el título de fin) | Derrota / Victoria |
+| `Time` (fila de la tabla de fin) | Tiempo |
+| `Level` (fila) | Nivel |
+| `Kills` (fila) | Bajas |
+| `Bosses defeated` (fila) | Jefes derribados |
+| `Total damage` (fila) | Daño total |
+| `P%d` (cabecera de columna en co-op) | J%d |
+| `SHARDS EARNED` | ESQUIRLAS GANADAS |
+| `Claim them in Quests (1 new quest)` | Reclámalas en Misiones (1 misión nueva) |
+| `Claim them in Quests (%d new quests)` | Reclámalas en Misiones (%d misiones nuevas) |
+| `Complete quests to earn shards` | Completa misiones para ganar esquirlas |
+| `Play again` (fin de partida) | Otra vez |
+| `Menu` (fin de partida: vuelve al selector) | Menú |
 | `Daily score: %d — today's best: %d` | Puntaje diario: %d — mejor de hoy: %d |
 | `Level up!` | ¡Subiste de nivel! |
 | `Stage %d — %s` | Etapa %d — %s |

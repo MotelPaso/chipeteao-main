@@ -15,8 +15,9 @@ extends Panel
 @export_group("Aspecto")
 ## Color de la banda.
 @export var band_color: Color = Color(UiTheme.INK, 0.92)
-## Tamaño de letra de nivel, reloj, etapa, clima y bajas dentro de la franja, en píxeles.
-@export var label_font_size: int = 15
+## Tamaño de letra de nivel, reloj, etapa, clima y bajas dentro de la franja, en
+## píxeles del lienzo (16 = 18,9 px a 1512x982; la franja solo sale en co-op).
+@export var label_font_size: int = 16
 ## Alto de la barra de XP al pie de la franja, en píxeles del lienzo de
 ## 1280x720 (a 1080p se ve 1.5 veces más alta). El resto del alto de la
 ## franja es la fila de nivel, reloj y bajas.
@@ -46,6 +47,9 @@ extends Panel
 @export var event_burst: EventBurst
 
 var _notice_tween: Tween = null
+## Título y línea de abajo de la tarjeta de aviso que se muestra.
+var _notice_title: String = ""
+var _notice_subtitle: String = ""
 ## Alto de la franja según HUD.tscn.
 var _height: float = 0.0
 
@@ -64,6 +68,7 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", UiTheme.flat(band_color, 0))
 	UiTheme.style_badge(_notice, notice_text_color, notice_color)
 	_notice.visible = false
+	_center.resized.connect(_fit_notice)
 
 
 ## Muestra la franja y se lleva a ella las partes compartidas del HUD.
@@ -91,8 +96,10 @@ func half_height() -> float:
 ## La tarjeta de aviso (StickerNotice) en co-op: una ficha al centro. Se
 ## queda hasta hide_notice(); un cartel que pasa por encima la tapa un momento.
 func show_notice(title: String, subtitle: String) -> void:
-	_notice.text = notice_format % [title, subtitle] if not subtitle.is_empty() else title
+	_notice_title = title
+	_notice_subtitle = subtitle
 	_notice.visible = true
+	_fit_notice()
 	_refresh_notice()
 
 
@@ -165,6 +172,28 @@ func _refresh_notice() -> void:
 	_notice_tween = create_tween()
 	_notice_tween.tween_property(_notice, "modulate:a", 0.0 if covered else 1.0,
 			notice_fade_time).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+
+
+## Título y línea de abajo si caben en el centro; si no, solo el título, así
+## la ficha nunca tapa el reloj ni las bajas.
+func _fit_notice() -> void:
+	if not _notice.visible:
+		return
+	_notice.text = _notice_title
+	if _notice_subtitle.is_empty():
+		return
+	var full := notice_format % [_notice_title, _notice_subtitle]
+	var width := _notice_width(full)
+	if _center.size.x <= 0.0 or width <= _center.size.x:
+		_notice.text = full
+
+
+func _notice_width(text: String) -> float:
+	var font := _notice.get_theme_font(&"font")
+	var font_size := _notice.get_theme_font_size(&"font_size")
+	var box := _notice.get_theme_stylebox(&"normal")
+	var margins := box.get_minimum_size().x if box != null else 0.0
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + margins
 
 
 static func _fill(control: Control) -> void:

@@ -2,45 +2,47 @@ extends CanvasLayer
 ## Pantalla de fin de partida (GDD 9.6): la abre RunManager.run_ended con las
 ## estadísticas de RunState. Su capa (20, en RunEndScreen.tscn) dibuja sobre
 ## las cartas de mejora y process_mode ALWAYS mantiene la animación y los botones
-## vivos con el árbol en pausa. Reintentar recarga la partida (el _ready del
-## jugador recaptura el mouse), Cambiar raider hace la misma limpieza pero
-## vuelve al selector y Salir cierra el juego.
+## vivos con el árbol en pausa. Otra vez recarga la partida (el _ready del
+## jugador recaptura el mouse) y Menú hace la misma limpieza pero vuelve al
+## selector de personaje.
 ##
 ## Los cuatro finales (cumplió la meta o no × murió o se extrajo) son filas de
-## ENDINGS: texto, color del título y adorno viajan juntos, así que un quinto
-## final es una fila más.
+## ENDINGS: texto y adorno viajan juntos, así que un quinto final es una fila
+## más. El título siempre es el de toda pantalla (UiRoles); la pastilla de
+## abajo dice «Derrota» en rojo o «Victoria» en verde.
+##
+## Contenido: la tabla de estadísticas (StatsPanel, una columna por jugador en
+## co-op, con las cuentas del hijo RunTally), las esquirlas ganadas con su
+## cuenta hacia arriba (Shards) y una línea de etapas y puntaje diario.
 ##
 ## Aspecto: la derrota cae grande con una sacudida y la victoria aterriza con
-## un rebote y un brillo dorado en bucle; luego entran escalonados el panel
-## de estadísticas, las recompensas y los botones (~0.8 s). Los botones se
+## un rebote y un brillo en bucle; luego entran escalonados la tabla, las
+## esquirlas, la línea de notas y los botones (~0.8 s). Los botones se
 ## eligen con ui_pick, no con ui_accept, y responden pasada la espera del hijo
-## PickGate: morir apretando Cruz no salta esta pantalla. Salir pasa por ScreenFade.leave_run, dueño de
-## la limpieza, que mantiene el árbol en pausa durante el corte. Todos los
+## PickGate: morir apretando Cruz no salta esta pantalla. Otra vez y Menú
+## pasan por ScreenFade.leave_run, dueño de la limpieza, que mantiene el árbol
+## en pausa durante el corte. Todos los
 ## tweens ignoran la escala de tiempo (una muerte puede caer en pleno
 ## hit-stop).
 
-## Color del título en las derrotas y en las victorias.
-const DEFEAT_TITLE_COLOR := Color(0.9, 0.25, 0.2)
-const VICTORY_TITLE_COLOR := Color(0.96, 0.78, 0.3)
-
-## Una fila por final. `shake` es el golpe de la derrota y `shimmer` el
-## brillo dorado en bucle del título.
+## Una fila por final. `victory` elige la pastilla, `shake` es el golpe de la
+## derrota y `shimmer` el brillo en bucle del título.
 const ENDINGS: Dictionary[String, Dictionary] = {
 	"death_win": {
 		"title": "INCURSIÓN COMPLETA", "subtitle": "¡Sobreviviste!",
-		"color": VICTORY_TITLE_COLOR, "shake": false, "shimmer": true,
+		"victory": true, "shake": false, "shimmer": true,
 	},
 	"death_loss": {
 		"title": "MORISTE", "subtitle": "La horda te alcanzó.",
-		"color": DEFEAT_TITLE_COLOR, "shake": true, "shimmer": false,
+		"victory": false, "shake": true, "shimmer": false,
 	},
 	"exit_win": {
 		"title": "EXTRACCIÓN LOGRADA", "subtitle": "Saliste con vida.",
-		"color": VICTORY_TITLE_COLOR, "shake": false, "shimmer": true,
+		"victory": true, "shake": false, "shimmer": true,
 	},
 	"exit_loss": {
 		"title": "INCURSIÓN ABANDONADA", "subtitle": "Saliste antes de superar una etapa.",
-		"color": DEFEAT_TITLE_COLOR, "shake": false, "shimmer": false,
+		"victory": false, "shake": false, "shimmer": false,
 	},
 }
 
@@ -51,14 +53,19 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 @export var stages_format: String = "Etapas superadas: %d"
 ## Línea de vueltas completas al circuito de mapas (%d = vueltas); solo sale con al menos una.
 @export var laps_format: String = "Vueltas: %d"
-## Línea de misiones nuevas (%s = esquirlas ganadas, %d = misiones, %s = frase de misión).
-@export var quests_format: String = "%s · %d %s — reclámalas en el registro"
-## Frase de misión cuando se completó una sola.
-@export var quest_singular_text: String = "misión completada"
-## Frase de misión cuando se completaron varias.
-@export var quest_plural_text: String = "misiones completadas"
 ## Línea de la Cacería diaria (%d = puntaje de esta partida, %d = mejor de hoy).
 @export var daily_score_format: String = "Puntaje diario: %d — mejor de hoy: %d"
+## Separador entre las partes de la línea de notas.
+@export var notes_separator: String = "   ·   "
+
+@export_group("Resultado")
+## Texto de la pastilla en una derrota y en una victoria.
+@export var defeat_text: String = "Derrota"
+@export var victory_text: String = "Victoria"
+## Color de la pastilla en una derrota (rojo: peligro) y en una victoria
+## (verde: completado).
+@export var defeat_color: Color = UiTheme.ACCENT_RED
+@export var victory_color: Color = UiTheme.ACCENT_MINT
 
 @export_group("Animación")
 ## Duración del fundido de entrada del atenuado, en segundos.
@@ -70,7 +77,7 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 ## Duración de la caída del título en una derrota con golpe, en segundos.
 @export var title_slam_time: float = 0.14
 ## Duración de la caída con rebote del título en los demás finales, en segundos.
-@export var title_bounce_time: float = 0.3
+@export var title_bounce_time: float = 0.2
 ## Primer giro de la sacudida de la derrota, en grados.
 @export var shake_first_angle: float = -2.0
 ## Segundo giro de la sacudida de la derrota, en grados.
@@ -85,29 +92,24 @@ const ENDINGS: Dictionary[String, Dictionary] = {
 @export var section_delay: float = 0.22
 ## Retraso extra entre una sección y la siguiente, en segundos.
 @export var section_stagger: float = 0.09
-## Brillo (modulate) al que sube el título en el destello dorado de la victoria.
+## Brillo (modulate) al que sube el título en el destello de la victoria.
 @export var shimmer_color: Color = Color(1.3, 1.22, 1.0)
-## Duración de cada mitad del destello dorado, en segundos.
+## Duración de cada mitad del destello, en segundos.
 @export var shimmer_time: float = 0.9
-## Espera antes de cada subida del destello dorado, en segundos.
+## Espera antes de cada subida del destello, en segundos.
 @export var shimmer_delay: float = 0.4
-
-@export_group("Panel")
-## Margen interior del panel de estadísticas, en píxeles (horizontal, vertical).
-@export var panel_margin: Vector2 = Vector2(26.0, 16.0)
 
 @onready var _root: Control = %Root
 @onready var _title_label: Label = %TitleLabel
 @onready var _subtitle_label: Label = %SubtitleLabel
-@onready var _stats_panel: PanelContainer = %StatsPanel
-@onready var _time_value: Label = %TimeValue
-@onready var _level_value: Label = %LevelValue
-@onready var _kills_value: Label = %KillsValue
-@onready var _rewards_label: Label = %RewardsLabel
+@onready var _result_pill: Label = %ResultPill
+@onready var _stats_table: RunStatsTable = %StatsPanel
+@onready var _shards: ShardCounter = %Shards
+@onready var _notes_label: Label = %NotesLabel
+@onready var _tally: RunTally = %RunTally
 @onready var _buttons_row: Control = %Buttons
 @onready var _retry_button: Button = %RetryButton
-@onready var _change_character_button: Button = %ChangeCharacterButton
-@onready var _quit_button: Button = %QuitButton
+@onready var _menu_button: Button = %MenuButton
 ## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
 @onready var _pick_gate: PickGate = $PickGate
 
@@ -129,8 +131,7 @@ func _ready() -> void:
 	_buttons_row.get_parent().add_child(hints)
 	_pick_gate.hint = hints
 	_retry_button.pressed.connect(_on_retry_pressed)
-	_change_character_button.pressed.connect(_on_change_character_pressed)
-	_quit_button.pressed.connect(_on_quit_pressed)
+	_menu_button.pressed.connect(_on_menu_pressed)
 
 
 ## Contrato de BlockingUi (grupo BlockingUi.GROUP): la pantalla de fin es dueña
@@ -147,15 +148,12 @@ func open(victory: bool) -> void:
 	# Ningún reloj termina la partida: victoria es haber cumplido la meta de
 	# supervivencia antes del final (muerte o extracción).
 	var ending: Dictionary = ENDINGS[_ending_key(victory, not _party_wiped())]
-	_title_label.add_theme_color_override("font_color", ending.color as Color)
 	_title_label.text = String(ending.title)
 	_subtitle_label.text = String(ending.subtitle)
-	var total: int = int(RunState.run_time)
-	_time_value.text = "%02d:%02d" % [floori(total / 60.0), total % 60]
-	_level_value.text = str(RunState.level)
-	_kills_value.text = str(RunState.kills)
-	_rewards_label.text = "\n".join(_earning_lines())
-	_rewards_label.visible = not _rewards_label.text.is_empty()
+	_style_result(bool(ending.victory))
+	_fill_table()
+	_shards.show_amount(SaveData.last_reward_shards, SaveData.last_new_quest_ids.size())
+	_notes_label.text = notes_separator.join(_note_parts())
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
 	_pick_gate.open()
@@ -169,29 +167,58 @@ func _ending_key(victory: bool, extracted: bool) -> String:
 	return "death_win" if victory else "death_loss"
 
 
-## Ganancias meta del cierre de esta partida (RunManager lo corrió justo
-## antes de emitir run_ended): etapas y vueltas, las misiones nuevas cuyas
-## esquirlas esperan en el registro y el puntaje de la Cacería diaria.
-func _earning_lines() -> Array[String]:
-	var lines: Array[String] = []
-	# El avance por etapas va primero: es de lo que trató la partida.
-	lines.append(stages_format % RunState.stages_cleared_total)
+## Notas del cierre de esta partida (RunManager lo corrió justo antes de
+## emitir run_ended): etapas, vueltas y el puntaje de la Cacería diaria. Las
+## misiones nuevas van con las esquirlas (Shards).
+func _note_parts() -> PackedStringArray:
+	var parts := PackedStringArray()
+	parts.append(stages_format % RunState.stages_cleared_total)
 	if RunState.laps_completed > 0:
-		lines.append(laps_format % RunState.laps_completed)
-	var quest_count := SaveData.last_new_quest_ids.size()
-	if quest_count > 0:
-		# Concuerda la frase entera, no solo una letra plural: el español
-		# también flexiona el participio ("1 misión completada" / "3 misiones
-		# completadas"), así que la cantidad elige la frase.
-		var quest_phrase := quest_singular_text if quest_count == 1 else quest_plural_text
-		lines.append(quests_format % [
-				UiTheme.SHARDS_GAIN % SaveData.last_reward_shards, quest_count, quest_phrase])
-	# Línea del marcador de la Cacería diaria.
+		parts.append(laps_format % RunState.laps_completed)
 	if GameConfig.daily_mode:
-		lines.append(daily_score_format % [
+		parts.append(daily_score_format % [
 				GameConfig.last_daily_score,
 				SaveData.stat(DailyHunt.BEST_STAT_PREFIX + GameConfig.daily_date)])
-	return lines
+	return parts
+
+
+## Una columna por jugador. En solo valen los totales de la partida (bajas de
+## cualquier fuente, jefes por el contador meta); en co-op cada columna son las
+## cuentas de RunTally para ese jugador y el tiempo, igual para todos, va una
+## sola vez (fila 0 de la tabla). El nivel es el del grupo.
+func _fill_table() -> void:
+	var total := int(RunState.run_time)
+	var time_text := "%02d:%02d" % [floori(total / 60.0), total % 60]
+	var level_text := str(RunState.level)
+	var columns: Array[PackedStringArray] = []
+	var slots: Array[int] = []
+	var shared := {}
+	if not Coop.is_coop():
+		columns.append(PackedStringArray([time_text, level_text, _thousands(RunState.kills),
+				str(_tally.bosses_total()), _thousands(roundi(_tally.damage(0)))]))
+	else:
+		shared[0] = time_text
+		for slot in Coop.player_count:
+			slots.append(slot)
+			columns.append(PackedStringArray(["", level_text,
+					_thousands(_tally.kills(slot)), str(_tally.bosses(slot)),
+					_thousands(roundi(_tally.damage(slot)))]))
+	_stats_table.fill(columns, slots, shared)
+
+
+## 12345 -> "12.345": en la tele se lee mejor con separador de miles.
+static func _thousands(value: int) -> String:
+	var digits := str(absi(value))
+	var out := ""
+	while digits.length() > 3:
+		out = "." + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if value < 0 else "") + digits + out
+
+
+func _style_result(victory: bool) -> void:
+	_result_pill.text = victory_text if victory else defeat_text
+	UiTheme.style_badge(_result_pill, UiTheme.INK, victory_color if victory else defeat_color)
 
 
 ## True cuando nadie del grupo sigue en pie (una muerte terminó la partida,
@@ -218,7 +245,7 @@ func _play_entrance(ending: Dictionary) -> void:
 	_title_label.scale = Vector2.ONE * title_start_scale
 	_title_label.modulate = Color(1, 1, 1, 0)
 	_title_label.rotation_degrees = 0.0
-	var staggered: Array[Control] = [_stats_panel, _rewards_label, _buttons_row]
+	var staggered: Array[Control] = [_stats_table, _shards, _notes_label, _buttons_row]
 	for section: Control in staggered:
 		section.modulate.a = 0.0
 	_entrance_tween = create_tween()
@@ -244,7 +271,7 @@ func _play_entrance(ending: Dictionary) -> void:
 		_entrance_tween.parallel().tween_property(staggered[i], "modulate:a", 1.0,
 				section_fade_time).set_delay(section_delay + section_stagger * i)
 	if bool(ending.shimmer):
-		# Brillo dorado: el título respira más claro, en bucle.
+		# Brillo de la victoria: el título respira más claro, en bucle.
 		_shimmer_tween = create_tween().set_loops()
 		_shimmer_tween.set_ignore_time_scale(true)
 		_shimmer_tween.tween_property(_title_label, "modulate",
@@ -265,26 +292,17 @@ func _on_retry_pressed() -> void:
 		return
 
 
-## La limpieza de Reintentar, pero de vuelta al selector para elegir otro
+## La limpieza de Otra vez, pero de vuelta al selector para elegir otro
 ## raider (la elección en GameConfig sobrevive, así que el selector reabre
 ## en lo último elegido).
-func _on_change_character_pressed() -> void:
+func _on_menu_pressed() -> void:
 	if not ScreenFade.leave_run(ScenePaths.CHARACTER_SELECT):
 		return
 
 
-func _on_quit_pressed() -> void:
-	Settings.flush_save()
-	Sfx.stop_all_loops()
-	get_tree().quit()
-
-
-## Sistema de diseño UiTheme: panel de estadísticas con línea de acento y
-## Reintentar turquesa como botón principal. La tipografía del título y del
-## subtítulo vive en la escena; el color del título lo elige el final.
+## Roles de UiRoles: título de pantalla, Otra vez como principal y Menú como
+## secundario. La tabla y las esquirlas se pintan solas.
 func _apply_styles() -> void:
-	_stats_panel.add_theme_stylebox_override("panel",
-			UiTheme.panel(UiTheme.PANEL_BG, UiTheme.BORDER_DIM, panel_margin.x, panel_margin.y))
-	UiTheme.style_button(_retry_button, UiTheme.ACCENT, true)
-	UiTheme.style_button(_change_character_button)
-	UiTheme.style_button(_quit_button)
+	UiRoles.style_title(_title_label)
+	UiRoles.primary(_retry_button)
+	UiRoles.secondary(_menu_button)

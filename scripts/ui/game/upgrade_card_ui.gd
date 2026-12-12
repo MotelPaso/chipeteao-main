@@ -25,9 +25,9 @@ const KIND_BONUS := "bonus"
 const KIND_CHOICE := "choice"
 
 @export_group("Título")
-## Espaciado extra entre letras del título, en píxeles. Tamaño, color y contorno
-## del título están en el nodo LevelLabel de UpgradeCardUI.tscn.
-@export var title_letter_spacing: int = 1
+## Margen interior del marco sticker del título, en píxeles (horizontal,
+## vertical). El estilo del texto es el de todo título (UiRoles.style_title).
+@export var title_frame_margin: Vector2 = Vector2(28.0, 8.0)
 
 @export_group("Aviso del Tomo del Azar")
 ## Título del aviso de botín que lista las stats que movió el Tomo del Azar.
@@ -47,8 +47,8 @@ const KIND_CHOICE := "choice"
 ## Tiempos y escalas del reparto y de la elección (nodo Motion de esta escena).
 @onready var _motion: UpgradePickMotion = $Motion
 @onready var _level_label: Label = %LevelLabel
-## Fila del título: la chapa del jugador (co-op) y el título.
-@onready var _title_row: HBoxContainer = %TitleRow
+## Marco sticker del título; es lo que crece en el reparto.
+@onready var _title_frame: PanelContainer = %TitleFrame
 @onready var _player_tag: Label = %PlayerTag
 ## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
 @onready var _pick_gate: PickGate = $PickGate
@@ -84,10 +84,12 @@ func _ready() -> void:
 	add_to_group("upgrade_ui")
 	add_to_group(BlockingUi.GROUP)
 	RunState.leveled_up.connect(_on_leveled_up)
-	_level_label.add_theme_font_override("font", UiTheme.spaced_font(title_letter_spacing))
+	UiRoles.style_title(_level_label)
+	_title_frame.add_theme_stylebox_override("panel", UiTheme.panel(UiTheme.PANEL_BG,
+			UiTheme.BORDER_DIM, title_frame_margin.x, title_frame_margin.y))
 	# Indicación de botón bajo las cartas; sigue al último dispositivo usado.
 	var hints := InputHints.build([[PickGate.PICK_ACTION, accept_hint_text]])
-	_title_row.get_parent().add_child(hints)
+	_title_frame.get_parent().add_child(hints)
 	_pick_gate.hint = hints
 	for i in _cards.size():
 		_cards[i].pressed.connect(_on_card_pressed.bind(i))
@@ -242,7 +244,7 @@ func _reveal() -> void:
 ## Reparte la oferta en pantalla (quick = cambio en el lugar entre elecciones
 ## encadenadas) y enfoca la primera carta.
 func _deal(quick: bool) -> void:
-	_motion.deal(_dim, _title_row, _cards, quick)
+	_motion.deal(_dim, _title_frame, _cards, quick)
 	_pick_gate.open()
 	_focus_first_card()
 

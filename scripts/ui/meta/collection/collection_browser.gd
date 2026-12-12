@@ -67,7 +67,8 @@ var _entrance_tween: Tween = null
 
 
 func _ready() -> void:
-	UiTheme.style_button(_back_button)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)
 	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
 			[["ui_cancel", back_hint]])
 	# Un control que recorre las cartas debe ver siempre la enfocada.

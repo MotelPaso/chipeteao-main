@@ -121,7 +121,7 @@ func _ready() -> void:
 	mouse_exited.connect(_on_highlight_changed)
 	button_down.connect(_on_held_changed.bind(true))
 	button_up.connect(_on_held_changed.bind(false))
-	UiTheme.style_button(_unlock_yes, UiTheme.SHARD_BLUE, true)
+	UiRoles.primary(_unlock_yes)
 	_unlock_yes.pressed.connect(func() -> void: unlock_confirmed.emit(character_id))
 
 

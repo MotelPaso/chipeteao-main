@@ -95,10 +95,11 @@ const FOCUS_RING_WIDTH := 5
 const FOCUS_RING_EXPAND := 6.0
 ## Estado «seleccionado» (style_choice, style_selected_card): lo elegido en
 ## un grupo (calidad gráfica, cantidad de jugadores, el raider elegido). Es
-## tinta con borde crema, nunca amarillo: el amarillo es solo del foco.
-const SELECTED_BG := INK
-const SELECTED_BORDER := PAPER
-const SELECTED_TEXT := PAPER
+## amarillo, como el foco y la acción principal (ver UiRoles): cuerpo amarillo
+## con texto y borde de tinta, o borde amarillo en las cartas.
+const SELECTED_BG := ACCENT
+const SELECTED_BORDER := ACCENT
+const SELECTED_TEXT := INK
 ## Color de un interruptor encendido (verde: «activado»; el amarillo es del foco).
 const TOGGLE_ON := ACCENT_MINT
 
@@ -309,8 +310,9 @@ static func style_card(button: Button, border: Color, width: int = 3,
 static func selected_box(radius: int = BUTTON_RADIUS,
 		width: int = BUTTON_BORDER_WIDTH) -> StyleBoxFlat:
 	var box := flat(SELECTED_BG, radius)
-	box.border_color = SELECTED_BORDER
+	box.border_color = INK
 	box.set_border_width_all(width)
+	add_hard_shadow(box, BUTTON_SHADOW_OFFSET)
 	box.content_margin_left = BUTTON_MARGIN.x
 	box.content_margin_right = BUTTON_MARGIN.x
 	box.content_margin_top = BUTTON_MARGIN.y
@@ -319,7 +321,8 @@ static func selected_box(radius: int = BUTTON_RADIUS,
 
 
 ## Botón de un grupo de opciones (toggle_mode + ButtonGroup): papel en reposo,
-## seleccionado con selected_box y texto crema; el foco sigue siendo el anillo.
+## seleccionado con selected_box (amarillo, texto de tinta); el foco sigue
+## siendo el anillo.
 static func style_choice(button: Button) -> void:
 	style_button(button)
 	for state: String in ["pressed", "hover_pressed"]:
@@ -328,8 +331,8 @@ static func style_choice(button: Button) -> void:
 		button.add_theme_color_override(color_name, SELECTED_TEXT)
 
 
-## Carta de style_card en estado seleccionado: cuerpo de tinta y borde crema.
-## Conserva el anillo de foco de style_card.
+## Carta de style_card en estado seleccionado: cuerpo amarillo con borde de
+## tinta. Conserva el anillo de foco de style_card.
 static func style_selected_card(button: Button, width: int = 3) -> void:
 	style_card(button, SELECTED_BORDER, width, false)
 	var box := selected_box(RADIUS, width)

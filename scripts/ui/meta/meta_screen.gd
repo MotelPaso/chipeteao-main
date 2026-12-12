@@ -14,9 +14,10 @@ extends Control
 ## principal. El título vive entero en la escena (texto, fuente, color), y el
 ## color de texto de %BadgeLabel en la escena también pinta su píldora.
 ##
-## Ganchos de las subclases: _tracks_shards(), _slides_in() y _build_rows(list). Momentos
-## compartidos que llama una subclase: payoff() (reclamar / comprar),
-## reject() (no alcanza) y rebuild().
+## Ganchos de las subclases: _tracks_shards(), _slides_in(), _extra_hints() y
+## _build_rows(list). Momentos compartidos que llama una subclase: payoff()
+## (comprar en la Armería; el registro tiene su propio reclamo), reject() (no
+## alcanza) y rebuild().
 
 ## Margen interno (píxeles) de la tarjeta de cada fila: lados y arriba/abajo.
 const CARD_MARGIN_H := 16.0
@@ -60,6 +61,7 @@ const SCROLL_STEP := 110
 @onready var _badge_label: Label = %BadgeLabel
 @onready var _list: VBoxContainer = %List
 @onready var _back_button: Button = %BackButton
+@onready var _title_label: Label = %TitleLabel
 ## Todo el contenido de la pantalla (título, lista, Volver), sin el fondo: lo
 ## que MenuNav hace entrar y salir.
 @onready var _content: Control = $Center
@@ -74,10 +76,11 @@ func _ready() -> void:
 	UiTheme.style_badge(_badge_label, badge, UiTheme.PANEL_BG,
 			badge.darkened(UiTheme.BADGE_EDGE_DARKEN))
 	_badge_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
 	MenuNav.setup_screen(_back_button, _on_back_pressed, _back_button.get_parent(),
-			[["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]])
+			[["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]] + _extra_hints())
 	if _scroll != null:
 		# Un control que recorre los botones de las filas debe ver el enfocado.
 		_scroll.follow_focus = true
@@ -182,7 +185,7 @@ func _set_badge_step(value: float) -> void:
 
 # --- momentos compartidos ---------------------------------------------
 
-## El momento de pago (reclamar una misión, comprar un rango): cuenta el
+## El momento de pago (comprar un rango en la Armería): cuenta el
 ## saldo hacia arriba o abajo, hace destellar la fila en oro y reordena la
 ## lista cuando termina el destello.
 func payoff(row: Control, before: int, after: int, sound: StringName) -> void:
@@ -321,6 +324,12 @@ func _tracks_shards() -> bool:
 ## porque con el deslizamiento apagado nadie más la llama.
 func _slides_in() -> bool:
 	return true
+
+
+## Indicaciones de botones extra bajo Volver, después de Elegir y Volver:
+## pares [acción o lista de acciones, texto] como los de InputHints.build.
+func _extra_hints() -> Array:
+	return []
 
 
 ## Llena la lista. Se llama al abrir y después de cada pago.

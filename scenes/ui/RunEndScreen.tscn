@@ -1,15 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/game/run_end_screen.gd" id="1_runend"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="Script" path="res://scripts/ui/game/pick_gate.gd" id="2_pickgate"]
-
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("font_display")
-spacing_glyph = 1
-
-[sub_resource type="FontVariation" id="FontVariation_subtitle"]
-spacing_glyph = 1
+[ext_resource type="Script" path="res://scripts/ui/game/run_end/run_tally.gd" id="3_tally"]
+[ext_resource type="Script" path="res://scripts/ui/game/run_end/run_stats_table.gd" id="4_table"]
+[ext_resource type="Script" path="res://scripts/ui/game/run_end/shard_counter.gd" id="5_shards"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/shard.svg" id="6_shard_icon"]
 
 [node name="RunEndScreen" type="CanvasLayer"]
 process_mode = 3
@@ -31,89 +27,79 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="VBox" type="VBoxContainer" parent="Root/Center"]
-theme_override_constants/separation = 20
+theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="Root/Center/VBox"]
+editor_description = "El texto lo pone run_end_screen.gd según el final (ENDINGS, al comienzo del script); aquí se ve el de MORISTE. Estilo: UiRoles.style_title (scripts/ui/ui_roles.gd)."
 unique_name_in_owner = true
-editor_description = "El texto y el color del título los pone run_end_screen.gd según el final (ENDINGS, al comienzo del script); aquí se ven los de MORISTE."
-theme_override_colors/font_color = Color(0.949, 0.329, 0.176, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 14
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 72
 horizontal_alignment = 1
 text = "MORISTE"
 
-[node name="SubtitleLabel" type="Label" parent="Root/Center/VBox"]
+[node name="ResultRow" type="HBoxContainer" parent="Root/Center/VBox"]
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="ResultPill" type="Label" parent="Root/Center/VBox/ResultRow"]
 unique_name_in_owner = true
-editor_description = "El texto del subtítulo lo pone run_end_screen.gd según el final (ENDINGS, al comienzo del script); aquí se ve el de MORISTE."
+editor_description = "«Derrota» en rojo o «Victoria» en verde; texto y color en run_end_screen.gd (grupo «Resultado»)."
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 22
+text = "Derrota"
+
+[node name="SubtitleLabel" type="Label" parent="Root/Center/VBox/ResultRow"]
+unique_name_in_owner = true
+editor_description = "El texto lo pone run_end_screen.gd según el final (ENDINGS); aquí se ve el de MORISTE."
+size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_fonts/font = SubResource("FontVariation_subtitle")
 theme_override_font_sizes/font_size = 20
-horizontal_alignment = 1
 text = "La horda te alcanzó."
 
 [node name="StatsPanel" type="PanelContainer" parent="Root/Center/VBox"]
 unique_name_in_owner = true
+size_flags_horizontal = 4
+script = ExtResource("4_table")
 
-[node name="StatsBox" type="VBoxContainer" parent="Root/Center/VBox/StatsPanel"]
-theme_override_constants/separation = 8
-
-[node name="TimeRow" type="HBoxContainer" parent="Root/Center/VBox/StatsPanel/StatsBox"]
-custom_minimum_size = Vector2(360, 0)
-
-[node name="TimeName" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/TimeRow"]
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 18
-text = "Tiempo con vida"
-
-[node name="TimeValue" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/TimeRow"]
+[node name="Shards" type="VBoxContainer" parent="Root/Center/VBox"]
 unique_name_in_owner = true
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 2
-text = "00:00"
+editor_description = "Bloque centrado con la tabla y los botones: rótulo, ícono con el número y la nota debajo. Aspecto y textos en shard_counter.gd."
+theme_override_constants/separation = 0
+alignment = 1
+script = ExtResource("5_shards")
 
-[node name="LevelRow" type="HBoxContainer" parent="Root/Center/VBox/StatsPanel/StatsBox"]
-custom_minimum_size = Vector2(360, 0)
-
-[node name="LevelName" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/LevelRow"]
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 18
-text = "Nivel alcanzado"
-
-[node name="LevelValue" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/LevelRow"]
+[node name="ShardCaption" type="Label" parent="Root/Center/VBox/Shards"]
 unique_name_in_owner = true
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 2
-text = "1"
-
-[node name="KillsRow" type="HBoxContainer" parent="Root/Center/VBox/StatsPanel/StatsBox"]
-custom_minimum_size = Vector2(360, 0)
-
-[node name="KillsName" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/KillsRow"]
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 18
-text = "Bajas totales"
-
-[node name="KillsValue" type="Label" parent="Root/Center/VBox/StatsPanel/StatsBox/KillsRow"]
-unique_name_in_owner = true
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 2
-text = "0"
-
-[node name="RewardsLabel" type="Label" parent="Root/Center/VBox"]
-unique_name_in_owner = true
-visible = false
-theme_override_colors/font_color = Color(0.498, 0.831, 0.941, 1)
-theme_override_font_sizes/font_size = 18
+text = "ESQUIRLAS GANADAS"
 horizontal_alignment = 1
-text = "+0 esquirlas"
+
+[node name="Amount" type="HBoxContainer" parent="Root/Center/VBox/Shards"]
+size_flags_horizontal = 4
+theme_override_constants/separation = 14
+
+[node name="ShardIcon" type="TextureRect" parent="Root/Center/VBox/Shards/Amount"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 64)
+size_flags_vertical = 4
+texture = ExtResource("6_shard_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ShardNumber" type="Label" parent="Root/Center/VBox/Shards/Amount"]
+unique_name_in_owner = true
+text = "0"
+vertical_alignment = 1
+
+[node name="ShardNote" type="Label" parent="Root/Center/VBox/Shards"]
+unique_name_in_owner = true
+text = "Completa misiones para ganar esquirlas"
+horizontal_alignment = 1
+
+[node name="NotesLabel" type="Label" parent="Root/Center/VBox"]
+unique_name_in_owner = true
+editor_description = "Etapas, vueltas y puntaje diario; el texto lo arma run_end_screen.gd (grupo «Textos»)."
+theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+text = "Etapas superadas: 0"
 
 [node name="Buttons" type="HBoxContainer" parent="Root/Center/VBox"]
 unique_name_in_owner = true
@@ -122,21 +108,20 @@ alignment = 1
 
 [node name="RetryButton" type="Button" parent="Root/Center/VBox/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 46)
+custom_minimum_size = Vector2(200, 52)
 theme_override_font_sizes/font_size = 20
-text = "Reintentar"
+text = "Otra vez"
 
-[node name="ChangeCharacterButton" type="Button" parent="Root/Center/VBox/Buttons"]
+[node name="MenuButton" type="Button" parent="Root/Center/VBox/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 46)
+editor_description = "Vuelve al selector de personaje, como «Salir al menú» de la pausa."
+custom_minimum_size = Vector2(200, 52)
 theme_override_font_sizes/font_size = 20
-text = "Cambiar raider"
-
-[node name="QuitButton" type="Button" parent="Root/Center/VBox/Buttons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 46)
-theme_override_font_sizes/font_size = 20
-text = "Salir"
+text = "Menú"
 
 [node name="PickGate" type="Node" parent="."]
 script = ExtResource("2_pickgate")
+
+[node name="RunTally" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_tally")
