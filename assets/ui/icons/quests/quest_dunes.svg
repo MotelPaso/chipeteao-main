@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Mapas: dunas con sol. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<circle cx="88" cy="38" r="18" fill="#ffd23f"/>
+<path d="M8 112 C26 70 52 64 76 84 C88 74 104 74 120 88 L120 112 Z" fill="#ffa62b"/>
+<path d="M8 112 C30 92 56 92 84 112 Z" fill="#c46a2a"/>
+  </g>
+</svg>

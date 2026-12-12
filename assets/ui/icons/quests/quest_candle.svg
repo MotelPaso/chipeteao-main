@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una vela de ritual sobre su plato. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M14 104 C14 96 114 96 114 104 C114 114 14 114 14 104 Z" fill="#c46a2a"/>
+<path d="M44 102 L44 48 L84 48 L84 102 Z" fill="#fff4dc"/>
+<path d="M64 10 C76 24 80 32 76 40 C73 46 55 46 52 40 C48 32 52 24 64 10 Z" fill="#ffa62b"/>
+<path d="M84 60 C78 66 78 74 84 78" fill="none" stroke-width="6"/>
+  </g>
+</svg>

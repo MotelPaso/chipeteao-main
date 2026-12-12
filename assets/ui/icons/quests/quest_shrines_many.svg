@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Altares: tres velas encendidas. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M20 112 L20 70 L40 70 L40 112 Z M54 112 L54 56 L74 56 L74 112 Z M88 112 L88 76 L108 76 L108 112 Z" fill="#fff4dc"/>
+<path d="M30 40 C38 50 40 56 36 62 C33 66 27 66 24 62 C20 56 24 50 30 40 Z M64 24 C72 34 74 40 70 46 C67 50 61 50 58 46 C54 40 58 34 64 24 Z M98 46 C106 56 108 62 104 68 C101 72 95 72 92 68 C88 62 92 56 98 46 Z" fill="#f2542d" stroke-width="6"/>
+  </g>
+</svg>

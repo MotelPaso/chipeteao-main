@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una gema tallada. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M36 18 L92 18 L118 48 L64 114 L10 48 Z" fill="#f2542d"/>
+<path d="M10 48 L118 48 M36 18 L50 48 L64 114 L78 48 L92 18" fill="none" stroke-width="5"/>
+<path d="M36 18 L50 48 L10 48 Z" fill="#fff4dc" stroke-width="5"/>
+  </g>
+</svg>

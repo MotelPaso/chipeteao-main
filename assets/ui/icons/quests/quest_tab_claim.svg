@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Registro: un regalo con moño (misiones para reclamar). Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M18 52 L110 52 L110 74 L18 74 Z" fill="#f2542d"/>
+<path d="M26 74 L102 74 L102 114 L26 114 Z" fill="#ffd23f"/>
+<path d="M56 52 L72 52 L72 114 L56 114 Z" fill="#f2542d" stroke-width="6"/>
+<path d="M64 50 C50 24 28 26 30 40 C32 50 52 52 64 50 C76 52 96 50 98 40 C100 26 78 24 64 50 Z" fill="#f2542d"/>
+  </g>
+</svg>

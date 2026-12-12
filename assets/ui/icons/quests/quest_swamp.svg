@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Mapas: juncos en el agua de la ciénaga. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M8 96 C30 86 50 106 72 96 C92 86 108 100 120 94 L120 116 L8 116 Z" fill="#12343b"/>
+<path d="M36 96 L36 40 M56 96 L60 28 M84 96 L80 48" fill="none" stroke-width="7"/>
+<path d="M36 36 L36 60 M60 24 L59 48 M80 44 L80 66" fill="none" stroke-width="18"/>
+<path d="M36 36 L36 60 M60 24 L59 48 M80 44 L80 66" fill="none" stroke="#c46a2a" stroke-width="8"/>
+  </g>
+</svg>
