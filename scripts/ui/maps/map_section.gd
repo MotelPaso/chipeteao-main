@@ -115,3 +115,11 @@ func pop(delay: float) -> void:
 
 func _center_pivot() -> void:
 	_frame.pivot_offset = _frame.size * 0.5
+
+
+## Para cada Control que los paneles del mapa crean en código (MapLegend,
+## MapPlayers, MapStats): nunca toma foco (Tab es ui_focus_next) ni recibe el
+## mouse (el mundo sigue vivo detrás).
+static func own(control: Control) -> void:
+	control.focus_mode = Control.FOCUS_NONE
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE

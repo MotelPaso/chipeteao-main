@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Cofres: un cofre abierto lleno de oro. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M20 52 C20 30 36 18 64 18 C92 18 108 30 108 52 Z" fill="#ffa62b"/>
+<circle cx="44" cy="62" r="12" fill="#ffd23f"/><circle cx="66" cy="56" r="13" fill="#ffd23f"/><circle cx="88" cy="62" r="12" fill="#ffd23f"/>
+<path d="M16 64 L112 64 L112 108 L16 108 Z" fill="#c46a2a"/>
+<rect x="52" y="58" width="24" height="24" rx="5" fill="#ffd23f"/>
+  </g>
+</svg>

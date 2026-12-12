@@ -58,8 +58,9 @@ func transition(action: Callable) -> bool:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.set_ignore_time_scale(true)
+	# Ease-out: el negro empieza a cubrir en el mismo frame de la orden.
 	_tween.tween_property(_rect, "modulate:a", 1.0, FADE_IN_TIME) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_tween.tween_callback(action)
 	# Devuelve el mouse con el corte, no con la bandera: el rect sigue
 	# fundiéndose FADE_OUT_TIME más sobre la escena que el jugador ya ve, y
@@ -89,8 +90,9 @@ func transition_async(action: Callable) -> bool:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.set_ignore_time_scale(true)
+	# Ease-out: el negro empieza a cubrir en el mismo frame de la orden.
 	_tween.tween_property(_rect, "modulate:a", 1.0, FADE_IN_TIME) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await _tween.finished
 	await action.call()
 	# Devuelve el mouse con el corte, no con la bandera (ver transition).

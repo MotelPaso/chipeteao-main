@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una luna con estrellas. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M66 30 C44 32 28 50 28 72 C28 94 46 112 68 112 C78 112 86 108 92 104 C66 102 50 88 50 68 C50 50 62 36 78 32 C74 30 70 30 66 30 Z" fill="#c3d6d0"/>
+<path d="M94 14 L99 28 L113 30 L102 39 L106 53 L94 45 L82 53 L86 39 L75 30 L89 28 Z" fill="#ffd23f" stroke-width="5"/>
+<path d="M106 70 L109 78 L117 79 L111 84 L113 92 L106 88 L99 92 L101 84 L95 79 L103 78 Z" fill="#ffd23f" stroke-width="4"/>
+  </g>
+</svg>

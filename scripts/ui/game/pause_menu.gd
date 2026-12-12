@@ -2,7 +2,9 @@ extends CanvasLayer
 ## Menú de pausa con Esc (capa 30, procesa siempre), instanciado en
 ## RunSystems.tscn: pausa el árbol, libera el mouse y ofrece Continuar, Ajustes
 ## (el SettingsPanel compartido reemplaza a los botones), Extraerse y Salir al
-## menú. Esc lo vuelve a cerrar y recaptura el mouse.
+## menú; estos dos pasan antes por el cuadro «¿Salir de la incursión?» (hijo
+## ConfirmLeave). Esc lo vuelve a cerrar y recaptura el mouse. Al cerrar, el
+## panel sale con un ease-out corto (UiRoles.modal_out).
 ##
 ## Dueño de la pausa: este menú solo quita una pausa que puso ÉL, y
 ## `_pause_owned` es lo que lo garantiza. Esc también se ignora mientras algún
@@ -14,9 +16,6 @@ extends CanvasLayer
 @export_group("Panel")
 ## Margen interior del panel, en píxeles (horizontal, vertical).
 @export var panel_margin: Vector2 = Vector2(40.0, 26.0)
-## Espaciado extra entre letras del título, en píxeles. Tamaño, color y contorno
-## del título están en el nodo TitleLabel de PauseMenu.tscn.
-@export var title_letter_spacing: int = 1
 
 @export_group("Entrada")
 ## Segundos que tarda en subir el fondo oscuro al abrir.
@@ -43,8 +42,10 @@ extends CanvasLayer
 @onready var _extract_button: Button = %ExtractButton
 @onready var _quit_button: Button = %QuitButton
 @onready var _settings_panel: SettingsPanel = %SettingsPanel
+@onready var _confirm: ConfirmLeave = %ConfirmLeave
 
 var _open_tween: Tween = null
+var _close_tween: Tween = null
 ## true solo entre el _open() que pausó el árbol y su _close().
 var _pause_owned: bool = false
 
@@ -55,12 +56,16 @@ func _ready() -> void:
 	# bloquean deciden si sueltan una pausa preguntándole a este grupo: fuera de
 	# él, una tienda abierta sobre el menú devolvería el mundo al cerrarse.
 	add_to_group(BlockingUi.GROUP)
+	# MusicDirector baja la música mientras este menú está visible.
+	add_to_group(MusicDirector.PAUSE_MENU_GROUP)
 	_apply_styles()
 	_resume_button.pressed.connect(_close)
 	_settings_button.pressed.connect(_on_settings_pressed)
 	_extract_button.pressed.connect(_on_extract_pressed)
 	_quit_button.pressed.connect(_on_quit_pressed)
 	_settings_panel.closed.connect(_on_settings_closed)
+	_confirm.confirmed.connect(_on_leave_confirmed)
+	_confirm.cancelled.connect(_on_leave_cancelled)
 	# Indicaciones de botón bajo los botones; siguen al último dispositivo usado.
 	_resume_button.get_parent().add_child(InputHints.build([
 			["ui_accept", accept_hint_text], ["ui_cancel", cancel_hint_text]]))
@@ -74,9 +79,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var back := visible and event.is_action_pressed("ui_cancel")
 	if not toggle and not back:
 		return
-	if _settings_panel.visible:
-		return  # el panel maneja Esc / B por su cuenta y vuelve a estos botones
-	if visible:
+	if _settings_panel.visible or _confirm.visible:
+		return  # el panel y el cuadro manejan Esc / B por su cuenta y vuelven aquí
+	if visible and not _is_closing():
 		_close()
 		get_viewport().set_input_as_handled()
 		return
@@ -91,7 +96,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## así que esto debe contestar con la verdad, y lo hace: con el menú visible, Esc
 ## lo cierra antes de llegar a esa comprobación.
 func is_blocking() -> bool:
-	return visible
+	return visible and not _is_closing()
 
 
 func _open() -> void:
@@ -100,6 +105,9 @@ func _open() -> void:
 	get_tree().paused = true
 	_pause_owned = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_kill_close_tween()
+	_confirm.close_now()
+	_menu_panel.visible = true
 	_root.visible = true
 	visible = true
 	_resume_button.grab_focus()
@@ -118,17 +126,35 @@ func _open() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Suelta la pausa en el acto y deja que el panel salga con su ease-out; al
+## terminar, _hide_now oculta la capa.
 func _close() -> void:
-	visible = false
 	_kill_open_tween()
-	_dim.modulate.a = 1.0
-	_menu_panel.scale = Vector2.ONE
-	_menu_panel.modulate.a = 1.0
+	_kill_close_tween()
+	_close_tween = UiRoles.modal_out(_dim, _menu_panel, _hide_now)
 	if not _pause_owned:
 		return  # la pausa (y el mouse) son de quien los tomó
 	_pause_owned = false
 	get_tree().paused = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _hide_now() -> void:
+	visible = false
+	_kill_close_tween()
+	_dim.modulate.a = 1.0
+	_menu_panel.scale = Vector2.ONE
+	_menu_panel.modulate.a = 1.0
+
+
+## true mientras el panel sale: para la pausa ya está cerrado.
+func _is_closing() -> bool:
+	return _close_tween != null and _close_tween.is_valid()
+
+
+func _kill_close_tween() -> void:
+	if _close_tween != null and _close_tween.is_valid():
+		_close_tween.kill()
 
 
 func _kill_open_tween() -> void:
@@ -149,11 +175,39 @@ func _on_settings_closed() -> void:
 		_resume_button.grab_focus()
 
 
+func _on_extract_pressed() -> void:
+	_ask(ConfirmLeave.Action.EXTRACT)
+
+
+func _on_quit_pressed() -> void:
+	_ask(ConfirmLeave.Action.QUIT)
+
+
+## Cambia los botones por el cuadro de confirmación (el velo se queda).
+func _ask(action: ConfirmLeave.Action) -> void:
+	_menu_panel.visible = false
+	_confirm.ask(action)
+
+
+func _on_leave_cancelled() -> void:
+	_menu_panel.visible = true
+	_resume_button.grab_focus()
+
+
+func _on_leave_confirmed(action: ConfirmLeave.Action) -> void:
+	_confirm.close_now()
+	_menu_panel.visible = true
+	if action == ConfirmLeave.Action.EXTRACT:
+		_extract()
+	else:
+		_quit()
+
+
 ## Extraerse: la partida no tiene reloj, así que irse es decisión del jugador. A
 ## diferencia de Salir, esto TERMINA la partida como corresponde: RunManager la
 ## califica (victoria si pasó la meta de supervivencia), la suma al guardado
 ## meta y abre la pantalla de fin, que desde ahí es dueña de la pausa.
-func _on_extract_pressed() -> void:
+func _extract() -> void:
 	var manager := get_tree().get_first_node_in_group("run_manager")
 	if manager == null:
 		return
@@ -168,7 +222,7 @@ func _on_extract_pressed() -> void:
 ## contadores que RunState.reset() descarta nunca llegan al registro). Ocultar el
 ## menú primero cierra la ventana en la que un Esc durante el fundido llamaría a
 ## _close() y le daría a la partida abandonada un frame vivo y sin pausa.
-func _on_quit_pressed() -> void:
+func _quit() -> void:
 	if not ScreenFade.leave_run(ScenePaths.CHARACTER_SELECT):
 		return  # ya hay un corte en curso; no se tocó nada
 	visible = false
@@ -176,13 +230,12 @@ func _on_quit_pressed() -> void:
 	_pause_owned = false
 
 
-## Sistema de diseño UiTheme: panel compartido, titular espaciado y Continuar en
-## verde azulado como acción principal.
+## Roles de UiRoles: panel de modal, título de pantalla, Continuar como
+## principal y lo demás como secundario.
 func _apply_styles() -> void:
 	_menu_panel.add_theme_stylebox_override("panel",
 			UiTheme.panel(UiTheme.PANEL_BG, UiTheme.BORDER_DIM, panel_margin.x, panel_margin.y))
-	_title_label.add_theme_font_override("font", UiTheme.spaced_font(title_letter_spacing))
-	UiTheme.style_button(_resume_button, UiTheme.ACCENT, true)
-	UiTheme.style_button(_settings_button)
-	UiTheme.style_button(_extract_button, UiTheme.ACCENT_AMBER)
-	UiTheme.style_button(_quit_button)
+	UiRoles.style_title(_title_label)
+	UiRoles.primary(_resume_button)
+	for button: Button in [_settings_button, _extract_button, _quit_button]:
+		UiRoles.secondary(button)

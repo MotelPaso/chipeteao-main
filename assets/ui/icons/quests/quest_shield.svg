@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: un escudo con una estrella. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M64 10 L108 26 C108 66 92 96 64 116 C36 96 20 66 20 26 Z" fill="#7fd4f0"/>
+<path d="M64 10 L64 116 C36 96 20 66 20 26 Z" fill="#12343b" stroke-width="6"/>
+<path d="M64 40 L71 56 L88 57 L75 68 L79 85 L64 76 L49 85 L53 68 L40 57 L57 56 Z" fill="#ffd23f" stroke-width="5"/>
+  </g>
+</svg>

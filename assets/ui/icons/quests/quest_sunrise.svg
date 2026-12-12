@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: el sol que asoma en el horizonte. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M24 92 C24 66 42 48 64 48 C86 48 104 66 104 92 Z" fill="#ffd23f"/>
+<path d="M64 14 L64 30 M22 34 L34 46 M106 34 L94 46 M8 68 L22 70 M120 68 L106 70" fill="none" stroke="#ffa62b" stroke-width="10"/>
+<path d="M8 92 L120 92 L120 112 L8 112 Z" fill="#12343b"/>
+  </g>
+</svg>

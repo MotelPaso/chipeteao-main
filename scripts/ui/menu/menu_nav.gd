@@ -32,6 +32,39 @@ static var _direction: Direction = Direction.FORWARD
 static var _busy_since: int = -1
 
 
+## Arranque común de una pantalla de menú, en su _ready: mouse visible,
+## `back` (o null) llama a `on_back` y las indicaciones de botones `hints`
+## (pares [acción, texto], ver InputHints) entran a `hints_parent`. El estilo
+## de Volver lo pone cada pantalla: no todas usan el mismo.
+static func setup_screen(back: BaseButton, on_back: Callable, hints_parent: Node,
+		hints: Array) -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if back != null:
+		back.pressed.connect(on_back)
+	hints_parent.add_child(InputHints.build(hints))
+
+
+## Para el _unhandled_input de una pantalla: con ui_cancel (B / Escape)
+## marca el evento como atendido, llama a `on_back` y devuelve true.
+static func back_on_cancel(screen: Node, event: InputEvent, on_back: Callable) -> bool:
+	if not event.is_action_pressed("ui_cancel"):
+		return false
+	screen.get_viewport().set_input_as_handled()
+	on_back.call()
+	return true
+
+
+## Retraso de entrada de la tarjeta número `index` en una aparición
+## escalonada: cada paso dura `step` segundos y el siguiente se encoge por
+## `shrink`, hasta `cap` pasos (las de más allá entran juntas).
+static func stagger_delay(index: int, step: float, cap: int, shrink: float) -> float:
+	var delay := 0.0
+	for i in mini(index, cap):
+		delay += step
+		step *= shrink
+	return delay
+
+
 ## Saca `content` de pantalla y cambia a `scene_path`. Devuelve false si ya
 ## hay un cambio en curso (la petición se descarta: gana la primera).
 static func go(content: Control, scene_path: String,

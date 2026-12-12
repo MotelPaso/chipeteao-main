@@ -7,10 +7,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="5_studio"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/collection/EnemyStudio.tscn" id="6_enemies"]
 
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("3_display")
-spacing_glyph = 1
-
 [node name="CollectionBrowser" type="Control" groups=["menu_screen"]]
 layout_mode = 3
 anchors_preset = 15
@@ -33,7 +29,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 12
 
@@ -55,7 +51,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(112, 40)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Volver"
 
 [node name="Titles" type="VBoxContainer" parent="Layout/VBox/TopBar"]
@@ -63,14 +59,9 @@ layout_mode = 2
 theme_override_constants/separation = -6
 
 [node name="TitleLabel" type="Label" parent="Layout/VBox/TopBar/Titles"]
+editor_description = "El nombre de la categoría; lo escribe collection_browser.gd con CollectionEntries.CATEGORY_TITLES. Estilo: UiRoles.style_title (scripts/ui/ui_roles.gd)."
 unique_name_in_owner = true
-editor_description = "El nombre de la categoría; lo escribe collection_browser.gd con CollectionEntries.CATEGORY_TITLES."
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.824, 0.247, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 10
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 42
 text = "PERSONAJES"
 horizontal_alignment = 1
 

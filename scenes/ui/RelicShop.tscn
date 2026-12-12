@@ -5,10 +5,6 @@
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/Shopkeeper.tscn" id="3_keeper"]
 
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("font_display")
-spacing_glyph = 1
-
 [node name="RelicShop" type="Control" groups=["menu_screen"]]
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -20,20 +16,21 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(1, 1, 1, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Center" type="MarginContainer" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
+editor_description = "margin_top = altura del título; es 20 en todas las pantallas (Layout de CharacterSelect, Collection y CollectionBrowser)."
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_bottom = 12
 
 [node name="VBox" type="VBoxContainer" parent="Center"]
 theme_override_constants/separation = 12
+size_flags_horizontal = 4
+size_flags_vertical = 3
 
 [node name="TitleLabel" type="Label" parent="Center/VBox"]
+editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
-theme_override_colors/font_color = Color(1, 0.824, 0.247, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 10
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 40
 horizontal_alignment = 1
 text = "ARMERÍA"
 
@@ -46,13 +43,15 @@ text = "Esquirlas: 0"
 
 [node name="Body" type="HBoxContainer" parent="Center/VBox"]
 theme_override_constants/separation = 18
+size_flags_vertical = 3
 
 [node name="Shopkeeper" parent="Center/VBox/Body" instance=ExtResource("3_keeper")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 4
 
 [node name="Scroll" type="ScrollContainer" parent="Center/VBox/Body"]
-custom_minimum_size = Vector2(700, 420)
+custom_minimum_size = Vector2(760, 470)
 horizontal_scroll_mode = 0
 
 [node name="List" type="VBoxContainer" parent="Center/VBox/Body/Scroll"]

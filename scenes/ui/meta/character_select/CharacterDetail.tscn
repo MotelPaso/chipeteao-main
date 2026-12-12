@@ -65,7 +65,7 @@ custom_minimum_size = Vector2(58, 0)
 layout_mode = 2
 size_flags_vertical = 0
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "Arma"
 
 [node name="Weapon" type="Label" parent="Body/Content/Info/WeaponRow"]
@@ -73,7 +73,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 16
 text = "Espada corta"
 autowrap_mode = 3
 
@@ -86,7 +86,7 @@ custom_minimum_size = Vector2(58, 0)
 layout_mode = 2
 size_flags_vertical = 0
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "Pasiva"
 
 [node name="Passive" type="Label" parent="Body/Content/Info/PassiveRow"]
@@ -94,7 +94,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.85, 0.78, 0.5, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 19
 text = "+0.8% de daño por nivel"
 autowrap_mode = 3
 
@@ -102,7 +102,7 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 19
 text = "Un muro con patas: sus golpes solo se ponen más feos."
 autowrap_mode = 3
 
@@ -118,7 +118,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 theme_override_colors/font_color = Color(0.498, 0.831, 0.941, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_price")
 text = "120 esquirlas"
 
@@ -126,6 +126,6 @@ text = "120 esquirlas"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.4125, 0.6, 0.69, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
+theme_override_font_sizes/font_size = 16
 autowrap_mode = 3

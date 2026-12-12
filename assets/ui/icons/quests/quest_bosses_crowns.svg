@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Jefes: dos coronas apiladas. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M30 70 L30 30 L48 46 L64 18 L80 46 L98 30 L98 70 Z" fill="#fff4dc"/>
+<path d="M14 112 L14 66 L40 86 L64 52 L88 86 L114 66 L114 112 Z" fill="#ffd23f"/>
+<path d="M14 112 L114 112 L114 98 L14 98 Z" fill="#ffa62b"/>
+<circle cx="64" cy="88" r="8" fill="#f2542d"/>
+  </g>
+</svg>

@@ -7,6 +7,8 @@ extends CanvasLayer
 ## La usan el presagio de un jefe (BossOmen) y el portal de regreso de su
 ## arena (BossArenaPortal): ellos dicen qué mostrar, y cómo se ve vive aquí.
 ## Se esconde sola mientras el HUD está oculto (la cinemática de un jefe).
+## En co-op la tarjeta no sale: el aviso va a la franja de la partida (grupo
+## "hud", show_seam_notice), así no tapa la vista de ningún jugador.
 
 @export_group("Tarjeta")
 ## Color del marco de la tarjeta.
@@ -26,6 +28,9 @@ extends CanvasLayer
 
 ## True desde show_notice() hasta hide_notice().
 var _shown: bool = false
+## Título del aviso en pantalla: en co-op la franja lo vuelve a recibir con
+## cada cambio de la línea de abajo.
+var _title_text: String = ""
 
 @onready var _card: Control = %Card
 @onready var _card_frame: Panel = %CardFrame
@@ -56,6 +61,11 @@ func _process(_delta: float) -> void:
 
 ## Muestra la tarjeta con este título y esta línea debajo; entra de golpe.
 func show_notice(title: String, subtitle: String) -> void:
+	_title_text = title
+	if Coop.is_coop():
+		_shown = true
+		get_tree().call_group(&"hud", &"show_seam_notice", title, subtitle)
+		return
 	_title.text = title
 	_subtitle.text = subtitle
 	_shown = true
@@ -71,12 +81,17 @@ func show_notice(title: String, subtitle: String) -> void:
 
 ## Cambia la línea de abajo (una cuenta regresiva).
 func set_subtitle(text: String) -> void:
-	if _subtitle.text != text:
-		_subtitle.text = text
+	if _subtitle.text == text:
+		return
+	_subtitle.text = text
+	if Coop.is_coop() and _shown:
+		get_tree().call_group(&"hud", &"show_seam_notice", _title_text, text)
 
 
 ## Saca la tarjeta.
 func hide_notice() -> void:
+	if Coop.is_coop() and _shown:
+		get_tree().call_group(&"hud", &"hide_seam_notice")
 	_shown = false
 	visible = false
 	set_process(false)

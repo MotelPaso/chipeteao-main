@@ -32,42 +32,38 @@ static func link(cards: Array[CharacterCard], columns: int, above: Control,
 		var below: Control = cards[i + columns] if i + columns < cards.size() \
 				else below_grid
 		var last_in_row := column == columns - 1 or i + 1 >= cards.size()
-		_wire(card, SIDE_LEFT, cards[i - 1] if column > 0 else card)
-		_wire(card, SIDE_RIGHT, start if last_in_row else cards[i + 1])
+		MenuFocus.wire(card, SIDE_LEFT, cards[i - 1] if column > 0 else card)
+		MenuFocus.wire(card, SIDE_RIGHT, start if last_in_row else cards[i + 1])
 		if i >= columns:
-			_wire(card, SIDE_TOP, cards[i - columns])
+			MenuFocus.wire(card, SIDE_TOP, cards[i - columns])
 		elif above != null:
-			_wire(card, SIDE_TOP, above)
+			MenuFocus.wire(card, SIDE_TOP, above)
 		var yes := card.unlock_button()
 		if yes == null:
-			_wire(card, SIDE_BOTTOM, below)
+			MenuFocus.wire(card, SIDE_BOTTOM, below)
 			continue
-		_wire(card, SIDE_BOTTOM, yes)
-		_wire(yes, SIDE_TOP, card)
-		_wire(yes, SIDE_BOTTOM, below)
-		_wire(yes, SIDE_LEFT, yes)
-		_wire(yes, SIDE_RIGHT, yes)
+		MenuFocus.wire(card, SIDE_BOTTOM, yes)
+		MenuFocus.wire(yes, SIDE_TOP, card)
+		MenuFocus.wire(yes, SIDE_BOTTOM, below)
+		MenuFocus.wire(yes, SIDE_LEFT, yes)
+		MenuFocus.wire(yes, SIDE_RIGHT, yes)
 	for j in meta_row.size():
 		var button := meta_row[j]
 		if picked != null:
-			_wire(button, SIDE_TOP, picked)
-		_wire(button, SIDE_BOTTOM, button)
-		_wire(button, SIDE_LEFT, meta_row[maxi(j - 1, 0)])
-		_wire(button, SIDE_RIGHT, meta_row[j + 1] if j + 1 < meta_row.size() else start)
+			MenuFocus.wire(button, SIDE_TOP, picked)
+		MenuFocus.wire(button, SIDE_BOTTOM, button)
+		MenuFocus.wire(button, SIDE_LEFT, meta_row[maxi(j - 1, 0)])
+		MenuFocus.wire(button, SIDE_RIGHT, meta_row[j + 1] if j + 1 < meta_row.size() else start)
 	if picked != null:
-		_wire(start, SIDE_LEFT, picked)
-	_wire(start, SIDE_RIGHT, start)
-	_wire(start, SIDE_BOTTOM, meta_row[-1] if not meta_row.is_empty() else start)
+		MenuFocus.wire(start, SIDE_LEFT, picked)
+	MenuFocus.wire(start, SIDE_RIGHT, start)
+	MenuFocus.wire(start, SIDE_BOTTOM, meta_row[-1] if not meta_row.is_empty() else start)
 	if above != null:
-		_wire(start, SIDE_TOP, above)
-		_wire(settings, SIDE_BOTTOM, above)
-		_wire(back, SIDE_BOTTOM, above)
-	_wire(settings, SIDE_TOP, settings)
-	_wire(settings, SIDE_LEFT, back)
-	_wire(back, SIDE_TOP, back)
-	_wire(back, SIDE_LEFT, back)
-	_wire(back, SIDE_RIGHT, settings)
-
-
-static func _wire(from: Control, side: Side, to: Control) -> void:
-	from.set_focus_neighbor(side, from.get_path_to(to))
+		MenuFocus.wire(start, SIDE_TOP, above)
+		MenuFocus.wire(settings, SIDE_BOTTOM, above)
+		MenuFocus.wire(back, SIDE_BOTTOM, above)
+	MenuFocus.wire(settings, SIDE_TOP, settings)
+	MenuFocus.wire(settings, SIDE_LEFT, back)
+	MenuFocus.wire(back, SIDE_TOP, back)
+	MenuFocus.wire(back, SIDE_LEFT, back)
+	MenuFocus.wire(back, SIDE_RIGHT, settings)

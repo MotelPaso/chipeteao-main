@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una hoja de calendario. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M16 26 L112 26 L112 112 L16 112 Z" fill="#fff4dc"/>
+<path d="M16 26 L112 26 L112 50 L16 50 Z" fill="#f2542d"/>
+<path d="M40 14 L40 36 M88 14 L88 36" fill="none" stroke-width="10"/>
+<path d="M50 74 L62 88 L84 64" fill="none" stroke="#5bd6a0" stroke-width="12"/>
+  </g>
+</svg>

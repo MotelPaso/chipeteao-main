@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una flecha que sube un escalón. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M14 112 L14 84 L46 84 L46 60 L78 60 L78 112 Z" fill="#fff4dc"/>
+<path d="M88 112 L88 50 L72 50 L98 16 L124 50 L108 50 L108 112 Z" fill="#5bd6a0" transform="translate(-6 0)"/>
+  </g>
+</svg>

@@ -2,8 +2,8 @@ class_name EnemyStage
 extends SubViewport
 ## Escenario 3D de un enemigo para la Colección (EnemyStage.tscn): un
 ## SubViewport con luces, cámara y un pivote donde se para el cuerpo del
-## enemigo. Lo usan EnemyStudio (saca UNA foto por enemigo para las cartas) y
-## EnemyPortrait (lo muestra girando en el detalle).
+## enemigo. Lo usa EnemyStudio, que saca con él las fotos de las cartas y del
+## detalle (PhotoTake).
 ##
 ## Del enemigo solo entra su nodo Visual (las mallas): la escena se instancia
 ## fuera del árbol, se le saca ese nodo y el resto se libera, así su IA, su
@@ -45,7 +45,7 @@ func show_enemy(scene_path: String) -> bool:
 		return false
 	_body = visual
 	_pivot.add_child(visual)
-	return _frame_camera()
+	return frame_camera()
 
 
 ## Saca el cuerpo del escenario.
@@ -56,22 +56,22 @@ func clear() -> void:
 	_body = null
 
 
+## La cámara del escenario (PhotoTake la recorta al cuerpo).
+func camera() -> Camera3D:
+	return _camera
+
+
 ## Gira el cuerpo a ese ángulo (grados): 0 = de frente a la cámara.
 func set_angle(degrees: float) -> void:
 	_pivot.rotation = Vector3(0.0, deg_to_rad(degrees), 0.0)
 
 
-## Pasa a `visual` los nodos de su rama que eran de `enemy`. Un rig con
-## script (Mythos, la Langosta) busca sus piezas con %Nombre, que se resuelve
-## por el owner: sin esto quedarían sin owner al liberar al enemigo.
-func _adopt_parts(visual: Node, enemy: Node) -> void:
-	for part: Node in visual.find_children("*", "", true, false):
-		if part.owner == enemy:
-			part.owner = visual
-
-
-## Aleja la cámara hasta que el cuerpo entero quepa, lo mida lo que mida.
-func _frame_camera() -> bool:
+## Aleja la cámara hasta que el cuerpo entero quepa en el tamaño actual del
+## viewport, lo mida lo que mida. Es un encuadre a ojo: PhotoTake lo afina con
+## lo que de verdad se dibujó.
+func frame_camera() -> bool:
+	if _body == null:
+		return false
 	var turned := _pivot.rotation
 	_pivot.rotation = Vector3.ZERO
 	var bounds := BodyBounds.of(_body, _pivot, 0.0)
@@ -88,3 +88,12 @@ func _frame_camera() -> bool:
 	_camera.position = target + Vector3(0.0, height * camera_lift, -distance)
 	_camera.look_at(target)
 	return true
+
+
+## Pasa a `visual` los nodos de su rama que eran de `enemy`. Un rig con
+## script (Mythos, la Langosta) busca sus piezas con %Nombre, que se resuelve
+## por el owner: sin esto quedarían sin owner al liberar al enemigo.
+func _adopt_parts(visual: Node, enemy: Node) -> void:
+	for part: Node in visual.find_children("*", "", true, false):
+		if part.owner == enemy:
+			part.owner = visual

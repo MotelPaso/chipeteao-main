@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Mapas: una bota de goma embarrada. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M36 12 L80 12 L80 72 L112 86 C118 90 118 104 110 108 L28 108 C24 108 22 104 24 98 L36 76 Z" fill="#5bd6a0"/>
+<path d="M24 108 L112 108 L112 96 L24 96 Z" fill="#12343b" stroke-width="6"/>
+<path d="M36 26 L80 26" fill="none" stroke-width="6"/>
+<path d="M40 70 C50 64 58 76 68 70" fill="none" stroke="#c46a2a" stroke-width="7"/>
+  </g>
+</svg>

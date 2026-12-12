@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Jefes: una corona partida. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M14 104 L14 44 L38 66 L56 28 L60 104 Z" fill="#ffd23f"/>
+<path d="M72 104 L74 30 L90 66 L114 44 L114 104 Z" fill="#ffd23f"/>
+<path d="M14 104 L60 104 L60 90 L14 90 Z M72 104 L114 104 L114 90 L72 90 Z" fill="#ffa62b"/>
+<path d="M60 30 L68 52 L58 66 L70 86" fill="none" stroke="#f2542d" stroke-width="6"/>
+  </g>
+</svg>

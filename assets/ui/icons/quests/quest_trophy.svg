@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: un trofeo. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M36 14 L92 14 L92 52 C92 70 80 80 64 80 C48 80 36 70 36 52 Z" fill="#ffd23f"/>
+<path d="M36 26 L18 26 C18 48 26 56 38 58 M92 26 L110 26 C110 48 102 56 90 58" fill="none" stroke-width="8"/>
+<path d="M56 80 L72 80 L72 96 L56 96 Z" fill="#ffa62b"/>
+<path d="M36 96 L92 96 L96 114 L32 114 Z" fill="#c46a2a"/>
+<path d="M50 30 L50 50" fill="none" stroke="#fff4dc" stroke-width="8"/>
+  </g>
+</svg>

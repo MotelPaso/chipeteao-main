@@ -15,13 +15,13 @@ extends Node
 ## Escala desde la que crece el título al abrir.
 @export var title_start_scale: float = 0.9
 ## Segundos que tarda el título en llegar a su tamaño, con un rebote al final.
-@export var title_grow_time: float = 0.22
+@export var title_grow_time: float = 0.2
 
 @export_group("Reparto")
 ## Escala desde la que crece cada carta al repartirse.
 @export var deal_start_scale: float = 0.8
 ## Segundos que tarda cada carta en llegar a su tamaño, con un rebote al final.
-@export var deal_time: float = 0.22
+@export var deal_time: float = 0.2
 ## Segundos entre la entrada de una carta y la siguiente.
 @export var deal_stagger: float = 0.06
 ## Parte del tiempo de entrada en la que la carta pasa de invisible a opaca (0-1).

@@ -1,9 +1,10 @@
 class_name ItemIcons
 extends RefCounted
-## Icono de un objeto o de un tomo del catálogo, para la Colección. Un objeto
-## con comportamiento especial (`kind`: imán, veneno, arañas…) lleva un SVG
-## propio de assets/ui/icons/items/; los demás usan el icono de la estadística
-## que suben (StatIcons). Nunca falla: sin icono propio ni efectos devuelve el
+## Icono de un objeto o de un tomo del catálogo, para la Colección y el HUD.
+## Orden: el dibujo propio del objeto (GameIcons: assets/icons/items/<id>.png);
+## si no hay, el `icon` de su fila del catálogo; si no, el SVG de su `kind`
+## (imán, veneno, arañas…) en assets/ui/icons/items/; y si no, el icono de la
+## estadística que sube (StatIcons). Nunca falla: sin nada de eso devuelve el
 ## icono de respaldo de StatIcons.
 ##
 ## Es estático y nunca va en una escena: edita los valores aquí.
@@ -21,31 +22,21 @@ const KIND_FILES: Dictionary[String, String] = {
 	"portal_recharge": "kind_portal_recharge.svg",
 }
 
-## Texturas ya cargadas, por nombre de archivo.
-static var _cache: Dictionary[String, Texture2D] = {}
-
 
 ## El icono de esa fila de ItemCatalog o de Tome.TOME_LIBRARY.
 static func texture(row: Dictionary) -> Texture2D:
-	# Un `icon` en la fila (ruta res:// del SVG) manda sobre todo.
+	var drawn := GameIcons.item(String(row.get("id", "")))
+	if drawn != null:
+		return drawn
+	# Un `icon` en la fila (ruta res:// del SVG) va antes que el del `kind`.
 	var icon_path := String(row.get("icon", ""))
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path, "Texture2D"):
 		return load(icon_path) as Texture2D
 	var kind := String(row.get("kind", ""))
 	if KIND_FILES.has(kind):
-		var own := _load(KIND_FILES[kind])
+		var own := StatIcons.load_cached(ICON_DIR + KIND_FILES[kind])
 		if own != null:
 			return own
 	var stats := StatIcons.main_stats(row.get("effects", []), 1)
 	return StatIcons.texture(stats[0] if not stats.is_empty() else "")
 
-
-static func _load(file_name: String) -> Texture2D:
-	if _cache.has(file_name):
-		return _cache[file_name]
-	var path := ICON_DIR + file_name
-	var icon: Texture2D = null
-	if ResourceLoader.exists(path, "Texture2D"):
-		icon = load(path) as Texture2D
-	_cache[file_name] = icon
-	return icon

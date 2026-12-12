@@ -6,29 +6,18 @@ extends Control
 ## cada frame la cámara (desactivada) del SpringArm de ese jugador: la escena
 ## del jugador sigue manejando la mirada y la colisión del brazo igual que
 ## en solitario, y esta capa solo presenta. Distribución: 2 jugadores arriba
-## y abajo (conserva lo ancho), 3-4 en grilla de 2x2 (la celda vacía con 3
-## muestra un panel de relleno). Va en la capa de canvas por defecto, así
+## y abajo (conserva lo ancho), 3 con el jugador 1 arriba a todo lo ancho y
+## los otros dos abajo, mitad y mitad, y 4 en grilla de 2x2: nunca queda una
+## celda vacía. Va en la capa de canvas por defecto, así
 ## toda UI en CanvasLayer (HUD 5, cartas, pausa 30) se dibuja encima.
+## Cada vista se dibuja a los píxeles reales de su celda, con tope de 1080p
+## (_fit_views), y con el MSAA de la calidad gráfica (Settings.msaa_3d).
 ## Las cámaras origen también entran a Juice.FEEL_CAMERA_GROUP: así la
 ## sacudida y el empujón de FOV llegan a la pantalla dividida, donde el
-## viewport raíz no tiene cámara activa.
+## viewport raíz no tiene cámara activa. view_anchors() le dice a Juice en qué
+## celda se ve cada cámara (la viñeta de daño de un raider va solo ahí).
 ## Entra al grupo "split_screen": la cinemática de un jefe la oculta para
 ## mostrar una sola vista a pantalla completa (mythos_cinematic.gd).
-
-# --- Edita aquí -------------------------------------------------------------
-# SplitScreen no tiene escena (RunSystems la arma con SplitScreen.build()),
-# así que el panel de relleno del cuadrante libre con 3 jugadores se ajusta
-# con estas constantes y no en el Inspector.
-
-## Color de fondo del panel de relleno.
-const FILLER_BG: Color = Color(0.05, 0.055, 0.08)
-## Texto centrado en el panel de relleno.
-const FILLER_TEXT: String = "BONKRAIDERS"
-## Color del texto del panel de relleno.
-const FILLER_TEXT_COLOR: Color = Color(0.25, 0.27, 0.33)
-## Tamaño de la letra del panel de relleno, en píxeles.
-const FILLER_FONT_SIZE: int = 28
-# --- fin de edita aquí ------------------------------------------------------
 
 ## La vista de un jugador: la cámara que dibuja en su SubViewport y la
 ## cámara del jugador que copia cada frame.
@@ -36,6 +25,8 @@ class CameraPair:
 	extends RefCounted
 	var follow: Camera3D = null
 	var source: Camera3D = null
+	## El contenedor de la vista en pantalla (su celda).
+	var view: Control = null
 
 	func is_live() -> bool:
 		return is_instance_valid(follow) and is_instance_valid(source)
@@ -54,7 +45,15 @@ class CameraPair:
 		follow.cull_mask = source.cull_mask
 
 
+## Edita aquí (SplitScreen se arma en código, sin escena): tope de píxeles
+## reales por unidad del lienzo de diseño para cada vista. 1.5 es lo que mide
+## una vista en una pantalla 1080p: en 4K o Retina no se dibuja más grande que
+## eso (se estira con filtro lineal) y así 4 vistas no hunden los FPS.
+const MAX_PIXELS_PER_UNIT: float = 1.5
+
 var _pairs: Array[CameraPair] = []
+## Escala de la ventana y tamaño del lienzo con que se ajustaron las vistas.
+var _fit_key: Vector4 = Vector4.ZERO
 
 
 ## Arma toda la distribución para `players` (Array de cuerpos Player, en
@@ -82,7 +81,10 @@ static func build(players: Array) -> SplitScreen:
 		var rect := cell_rect(i, count)
 		var container := SubViewportContainer.new()
 		container.name = "View%d" % (i + 1)
-		container.stretch = true
+		# Sin stretch: la vista mide los píxeles reales de su celda (_fit_views),
+		# no el lienzo de diseño, que en 1080p la dejaba 1.5 veces más chica.
+		container.stretch = false
+		container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_apply_rect(container, rect)
 		split.add_child(container)
@@ -90,9 +92,15 @@ static func build(players: Array) -> SplitScreen:
 		# Comparte el World3D del viewport padre (raíz) por defecto; solo la
 		# cámara es local a esta vista.
 		viewport.handle_input_locally = false
-		# La escala 3D de la calidad gráfica vive en cada viewport, y la del
-		# raíz no llega a una SubViewport: entra al grupo que recorre Settings
-		# cuando cambia la calidad, y toma la actual ahora.
+		# Una SubViewport no hereda el antialiasing ni el atlas de sombras del
+		# proyecto: toma el MSAA de la calidad actual (el mismo que el raíz)
+		# y el atlas del proyecto, o el co-op se ve dentado frente a jugar solo.
+		viewport.msaa_3d = Settings.msaa_3d() as Viewport.MSAA
+		viewport.positional_shadow_atlas_size = ProjectSettings.get_setting(
+				"rendering/lights_and_shadows/positional_shadow/atlas_size")
+		# La escala 3D y el MSAA de la calidad gráfica viven en cada viewport,
+		# y los del raíz no llegan a una SubViewport: entra al grupo que
+		# recorre Settings cuando cambia la calidad, y toma la escala actual.
 		viewport.add_to_group(Settings.WORLD_VIEW_GROUP)
 		Settings.apply_render_scale(viewport)
 		container.add_child(viewport)
@@ -110,13 +118,23 @@ static func build(players: Array) -> SplitScreen:
 		var pair := CameraPair.new()
 		pair.follow = follow
 		pair.source = source
+		pair.view = container
 		split._pairs.append(pair)
-	if count == 3:
-		split.add_child(_filler_panel())
 	return split
 
 
+func _ready() -> void:
+	visibility_changed.connect(_sync_root_3d)
+	_sync_root_3d()
+	_fit_views()
+
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
+
+
 func _process(_delta: float) -> void:
+	_fit_views()
 	# Después de la física y antes de dibujar: sin latencia extra frente a
 	# una cámara hija.
 	for pair: CameraPair in _pairs:
@@ -127,6 +145,51 @@ func _process(_delta: float) -> void:
 		pair.sync()
 
 
+## Con las vistas en pantalla el viewport raíz no dibuja 3D: la cámara del
+## jugador 1 sigue activa ahí (la cinemática de un jefe vuelve a ella) y
+## pintaría el mundo otra vez a resolución nativa, tapado por las vistas.
+## Cuando la cinemática oculta la división, el raíz vuelve a dibujar.
+func _sync_root_3d() -> void:
+	get_viewport().disable_3d = is_visible_in_tree()
+
+
+## Da a cada vista los píxeles reales de su celda (con tope
+## MAX_PIXELS_PER_UNIT) y achica el contenedor a la celda. size_2d_override
+## deja las coordenadas de la vista en unidades del lienzo, como antes (la
+## flecha del jefe proyecta con ellas). Solo trabaja si cambió la ventana, la
+## pantalla o el lienzo; la escala 3D de la calidad se aplica encima.
+func _fit_views() -> void:
+	var ratio := get_viewport().get_final_transform().get_scale()
+	var key := Vector4(ratio.x, ratio.y, size.x, size.y)
+	if key == _fit_key or size == Vector2.ZERO:
+		return
+	_fit_key = key
+	var pixel_scale := minf(minf(ratio.x, ratio.y), MAX_PIXELS_PER_UNIT)
+	for pair: CameraPair in _pairs:
+		if not is_instance_valid(pair.view):
+			continue
+		var viewport := pair.view.get_child(0) as SubViewport
+		var cell := Vector2(pair.view.anchor_right - pair.view.anchor_left,
+				pair.view.anchor_bottom - pair.view.anchor_top) * size
+		var pixels := Vector2i((cell * pixel_scale).round()).max(Vector2i.ONE)
+		viewport.size = pixels
+		viewport.size_2d_override = Vector2i(cell.round())
+		pair.view.scale = cell / Vector2(pixels)
+
+
+## Rect de anclas (en espacio 0-1) de la vista que dibuja la cámara de
+## jugador `source`, o un Rect2 vacío si ninguna la copia. Juice lo usa para
+## dejar la viñeta de daño de un raider dentro de su vista.
+func view_anchors(source: Camera3D) -> Rect2:
+	for pair: CameraPair in _pairs:
+		if pair.source != source or not is_instance_valid(pair.view):
+			continue
+		var view := pair.view
+		return Rect2(view.anchor_left, view.anchor_top,
+				view.anchor_right - view.anchor_left, view.anchor_bottom - view.anchor_top)
+	return Rect2()
+
+
 ## Rect de anclas (en espacio 0-1) de la celda `index` de `count`. Pública:
 ## el HUD ancla un minimapa y un mapa por jugador, y ambos tienen que caer
 ## justo en la celda donde dibuja la cámara de ese jugador. En solitario
@@ -135,6 +198,11 @@ static func cell_rect(index: int, count: int) -> Rect2:
 	match count:
 		2:
 			return Rect2(0.0, 0.5 * index, 1.0, 0.5)
+		3:
+			# El jugador 1 arriba a todo lo ancho; 2 y 3 abajo, mitad y mitad.
+			if index == 0:
+				return Rect2(0.0, 0.0, 1.0, 0.5)
+			return Rect2(0.5 * (index - 1), 0.5, 0.5, 0.5)
 		1:
 			return Rect2(0.0, 0.0, 1.0, 1.0)
 		_:
@@ -151,19 +219,3 @@ static func _apply_rect(control: Control, rect: Rect2) -> void:
 	control.offset_right = 0.0
 	control.offset_bottom = 0.0
 
-
-## Panel oscuro y quieto sobre el cuadrante libre con 3 jugadores (abajo a
-## la derecha).
-static func _filler_panel() -> Control:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_apply_rect(panel, Rect2(0.5, 0.5, 0.5, 0.5))
-	panel.add_theme_stylebox_override("panel", UiTheme.flat(FILLER_BG, 0))
-	var label := Label.new()
-	label.text = FILLER_TEXT
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", FILLER_TEXT_COLOR)
-	label.add_theme_font_size_override("font_size", FILLER_FONT_SIZE)
-	panel.add_child(label)
-	return panel

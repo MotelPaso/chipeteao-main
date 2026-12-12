@@ -77,8 +77,11 @@ const VOLUME_MAX := 100.0
 @onready var _quality_buttons: Array[Button] = [%QualityHigh as Button,
 		%QualityMedium as Button, %QualityLow as Button]
 @onready var _back_button: Button = %BackButton
+@onready var _dim: ColorRect = $Dim
+@onready var _title_label: Label = %TitleLabel
 
 var _open_tween: Tween = null
+var _close_tween: Tween = null
 
 
 func _ready() -> void:
@@ -104,7 +107,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _is_closing() and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -113,10 +116,12 @@ func _unhandled_input(event: InputEvent) -> void:
 ## con un pop rápido (interrumpible; close fija el estado final).
 func open() -> void:
 	_refresh_controls()
+	_finish_close()
 	visible = true
 	_back_button.grab_focus()
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
+	_dim.modulate.a = 1.0
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.scale = Vector2.ONE * open_start_scale
 	_panel.modulate.a = 0.0
@@ -127,16 +132,30 @@ func open() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Guarda y avisa en el acto; el panel sale con un ease-out corto
+## (UiRoles.modal_out) y se oculta al terminar.
 func close() -> void:
-	if not visible:
+	if not visible or _is_closing():
 		return
-	visible = false
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
-	_panel.scale = Vector2.ONE
-	_panel.modulate.a = 1.0
+	_close_tween = UiRoles.modal_out(_dim, _panel, _finish_close)
 	Settings.flush_save()
 	closed.emit()
+
+
+func _finish_close() -> void:
+	if _close_tween != null and _close_tween.is_valid():
+		_close_tween.kill()
+	_close_tween = null
+	visible = false
+	_dim.modulate.a = 1.0
+	_panel.scale = Vector2.ONE
+	_panel.modulate.a = 1.0
+
+
+func _is_closing() -> bool:
+	return _close_tween != null and _close_tween.is_valid()
 
 
 ## set_value_no_signal para que refrescar nunca vuelva a aplicar (ni a
@@ -170,24 +189,18 @@ func _link_focus() -> void:
 	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
 			_sensitivity_slider, _fullscreen_check, _fps_check, _ground_check,
 			_quality_buttons[0], _back_button]
-	for i in column.size():
-		var here := column[i]
-		var above := column[(i - 1 + column.size()) % column.size()]
-		var below := column[(i + 1) % column.size()]
-		here.focus_neighbor_top = here.get_path_to(above)
-		here.focus_neighbor_bottom = here.get_path_to(below)
-		here.focus_previous = here.get_path_to(above)
-		here.focus_next = here.get_path_to(below)
-		here.focus_neighbor_left = here.get_path_to(here)
-		here.focus_neighbor_right = here.get_path_to(here)
+	MenuFocus.link_loop(column, true)
+	for here in column:
+		MenuFocus.wire(here, SIDE_LEFT, here)
+		MenuFocus.wire(here, SIDE_RIGHT, here)
 	# La fila de calidad: todos sus botones comparten las filas de arriba y de
 	# abajo, e izquierda/derecha recorren la fila sin salirse de ella.
 	for i in _quality_buttons.size():
 		var button := _quality_buttons[i]
-		button.focus_neighbor_top = button.get_path_to(_ground_check)
-		button.focus_neighbor_bottom = button.get_path_to(_back_button)
-		button.focus_neighbor_left = button.get_path_to(_quality_buttons[maxi(i - 1, 0)])
-		button.focus_neighbor_right = button.get_path_to(
+		MenuFocus.wire(button, SIDE_TOP, _ground_check)
+		MenuFocus.wire(button, SIDE_BOTTOM, _back_button)
+		MenuFocus.wire(button, SIDE_LEFT, _quality_buttons[maxi(i - 1, 0)])
+		MenuFocus.wire(button, SIDE_RIGHT,
 				_quality_buttons[mini(i + 1, _quality_buttons.size() - 1)])
 	_aim_at_chosen_quality()
 
@@ -199,8 +212,8 @@ func _aim_at_chosen_quality() -> void:
 	for button in _quality_buttons:
 		if button.button_pressed:
 			chosen = button
-	_ground_check.focus_neighbor_bottom = _ground_check.get_path_to(chosen)
-	_back_button.focus_neighbor_top = _back_button.get_path_to(chosen)
+	MenuFocus.wire(_ground_check, SIDE_BOTTOM, chosen)
+	MenuFocus.wire(_back_button, SIDE_TOP, chosen)
 
 
 func _refresh_sensitivity_label(value: float) -> void:
@@ -267,8 +280,8 @@ func _apply_ranges() -> void:
 
 
 ## Sistema de diseño UiTheme: panel compartido, sliders con canal lleno y
-## agarrador redondo turquesa, interruptores de píldora y botón Volver
-## turquesa. El título, las etiquetas y los encabezados de sección (SONIDO /
+## agarrador redondo, interruptores de píldora, botones de calidad con estado
+## seleccionado y botón Volver. El título, las etiquetas y los encabezados de sección (SONIDO /
 ## CONTROLES / PANTALLA) tienen su aspecto en la escena.
 func _apply_styles() -> void:
 	_apply_ranges()
@@ -294,12 +307,14 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber", grabber)
 		slider.add_theme_icon_override("grabber_highlight", grabber_hi)
 		slider.add_theme_icon_override("grabber_disabled", grabber)
+		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
+		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
+		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Calidad: el preset elegido usa el estado seleccionado de UiTheme
+	# (amarillo con tinta); el foco sigue siendo el anillo.
 	for button: Button in _quality_buttons:
-		UiTheme.style_button(button, UiTheme.ACCENT)
-		var chosen := button.get_theme_stylebox("pressed").duplicate() as StyleBoxFlat
-		chosen.border_color = UiTheme.ACCENT
-		button.add_theme_stylebox_override("hover_pressed", chosen)
-		button.add_theme_color_override("font_hover_pressed_color", UiTheme.TEXT_BRIGHT)
-	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
+		UiTheme.style_choice(button)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)

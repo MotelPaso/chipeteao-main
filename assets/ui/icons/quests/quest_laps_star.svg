@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Vueltas: flechas en círculo con una estrella. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M104 64 C104 40 86 22 64 22 C50 22 38 28 31 38" fill="none" stroke-width="20"/>
+<path d="M104 64 C104 40 86 22 64 22 C50 22 38 28 31 38" fill="none" stroke="#f2542d" stroke-width="10"/>
+<path d="M24 64 C24 88 42 106 64 106 C78 106 90 100 97 90" fill="none" stroke-width="20"/>
+<path d="M24 64 C24 88 42 106 64 106 C78 106 90 100 97 90" fill="none" stroke="#f2542d" stroke-width="10"/>
+<path d="M14 28 L44 28 L34 54 Z M114 100 L84 100 L94 74 Z" fill="#f2542d"/>
+<path d="M64 42 L70 56 L86 57 L74 67 L78 82 L64 74 L50 82 L54 67 L42 57 L58 56 Z" fill="#ffd23f" stroke-width="5"/>
+  </g>
+</svg>

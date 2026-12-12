@@ -53,11 +53,11 @@ func _row(kind: StringName) -> Control:
 	var style: Dictionary = MapDraw.MARKER_STYLES[kind]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", row_separation)
-	_own(row)
+	MapSection.own(row)
 	var swatch := Control.new()
 	swatch.custom_minimum_size = Vector2(swatch_side, swatch_side)
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_own(swatch)
+	MapSection.own(swatch)
 	swatch.draw.connect(_draw_swatch.bind(swatch, style))
 	row.add_child(swatch)
 	var label := Label.new()
@@ -66,7 +66,7 @@ func _row(kind: StringName) -> Control:
 	label.add_theme_color_override("font_color", text_color)
 	label.add_theme_color_override("font_outline_color", UiTheme.OUTLINE_DARK)
 	label.add_theme_constant_override("outline_size", outline_size)
-	_own(label)
+	MapSection.own(label)
 	row.add_child(label)
 	return row
 
@@ -77,10 +77,3 @@ func _draw_swatch(swatch: Control, style: Dictionary) -> void:
 	# normaliza para que ninguna muestra se salga de su recuadro.
 	var radius := minf(float(style["size"]) * swatch_scale, swatch_side * 0.34)
 	MapDraw.draw_glyph(swatch, swatch.size * 0.5, String(style["shape"]), style["color"], radius)
-
-
-## Cada Control que se crea en código: nunca toma foco (Tab es ui_focus_next)
-## ni recibe el mouse (el mundo sigue vivo detrás).
-func _own(control: Control) -> void:
-	control.focus_mode = Control.FOCUS_NONE
-	control.mouse_filter = Control.MOUSE_FILTER_IGNORE

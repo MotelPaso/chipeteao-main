@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Bajas: una calavera. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M64 12 C94 12 112 32 112 58 C112 74 104 84 96 88 L96 108 L32 108 L32 88 C24 84 16 74 16 58 C16 32 34 12 64 12 Z" fill="#fff4dc"/>
+<circle cx="44" cy="60" r="13" fill="#15131a"/><circle cx="84" cy="60" r="13" fill="#15131a"/>
+<path d="M64 74 L56 88 L72 88 Z" fill="#15131a" stroke-width="4"/>
+<path d="M50 96 L50 108 M64 96 L64 108 M78 96 L78 108" fill="none" stroke-width="5"/>
+  </g>
+</svg>

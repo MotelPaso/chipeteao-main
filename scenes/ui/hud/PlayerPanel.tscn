@@ -1,0 +1,143 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/game/hud/player_panel.gd" id="1_panel"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/hp_gauge.gd" id="2_gauge"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/loadout_strip.gd" id="3_strip"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/powerup_row.gd" id="4_powerups"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud/LootToast.tscn" id="5_loot"]
+
+[node name="PlayerPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_panel")
+
+[node name="Block" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+editor_description = "Bloque del jugador, arriba a la izquierda de su vista. Sus márgenes son offset_left y offset_top, medidos desde el margen seguro de TV y desde la franja de la partida (CoopHud ya los descuenta)."
+layout_mode = 0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 12.0
+offset_bottom = 10.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="Block"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Tag" type="Label" parent="Block/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "J1"
+vertical_alignment = 1
+
+[node name="HpBar" type="ProgressBar" parent="Block/TopRow" node_paths=PackedStringArray("value_label")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+value = 100.0
+show_percentage = false
+script = ExtResource("2_gauge")
+corner_radius = 6
+value_label = NodePath("HpLabel")
+
+[node name="HpLabel" type="Label" parent="Block/TopRow/HpBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
+theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+text = "100 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Points" type="Label" parent="Block/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.824, 0.247, 1)
+theme_override_font_sizes/font_size = 17
+text = "0 pts"
+vertical_alignment = 1
+
+[node name="GearRow" type="HBoxContainer" parent="Block"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="BuildStrip" type="HBoxContainer" parent="Block/GearRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+script = ExtResource("3_strip")
+compact_tiles = true
+
+[node name="Items" type="Label" parent="Block/GearRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
+theme_override_font_sizes/font_size = 15
+text = "Objetos 1"
+vertical_alignment = 1
+
+[node name="PowerUpRow" type="HBoxContainer" parent="Block"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+script = ExtResource("4_powerups")
+
+[node name="LootToast" parent="." instance=ExtResource("5_loot")]
+unique_name_in_owner = true
+editor_description = "Tarjeta de botín de este jugador, al pie de su vista (sobre la franja de la partida, que CoopHud ya descuenta). offset_bottom es el aire que queda debajo."
+layout_mode = 1
+offset_top = -88.0
+offset_bottom = -24.0
+
+[node name="DownBanner" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+editor_description = "Aviso de caído: centrado a lo ancho y un poco bajo el medio de la vista, entre el bloque del jugador y su tarjeta de botín."
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.56
+anchor_right = 0.5
+anchor_bottom = 0.56
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="DownBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="DownTitle" type="Label" parent="DownBanner/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 1
+
+[node name="DownHint" type="Label" parent="DownBanner/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1

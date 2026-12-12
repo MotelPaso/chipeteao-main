@@ -146,7 +146,7 @@ scenes/
   ui/                    # CharacterSelect (main), HUD, UpgradeCardUI, PauseMenu,
                          #   RunEndScreen, QuestLog, SettingsPanel,
                          #   Collection, RelicShop
-  ui/hud/                # piezas del HUD: LoadoutTile, LootToast, MateRow
+  ui/hud/                # piezas del HUD: LoadoutTile, LootToast, PlayerPanel (co-op)
   ui/maps/               # Minimap, MapOverlay (mapa de Tab), MapView, MapSection y MapChip
   ui/modal/              # ModalPanel y sus herederas VendorPanel, RoulettePanel
   ui/upgrade_card_ui/    # UpgradeCard (una carta de mejora)

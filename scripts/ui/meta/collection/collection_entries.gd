@@ -13,11 +13,14 @@ extends RefCounted
 ##   tint: Color       color de identidad (fondo del dibujo, borde del detalle).
 ##   caption: String   línea corta bajo el nombre (arma, rareza, tipo).
 ##   body: String      descripción; en una entrada sin descubrir, la pista.
-##   lines: Array      filas {stat, text}: `stat` elige el icono (vacío = sin
-##                     icono) y `text` es lo que se lee.
-##   art: String       qué dibujo lleva: ART_RAIDER, ART_ENEMY, ART_MAP,
-##                     ART_ICON o ART_GLYPH.
-##   row / scene / palette / icon / glyph: lo que necesita ese dibujo.
+##   lines: Array      filas {stat, value, text} (CollectionLines): con
+##                     `value` es una estadística con número grande; sin él,
+##                     una nota a todo el ancho. `stat` elige el icono.
+##   how: String       cómo se consigue ("" si no hay dato).
+##   counters: Array   contadores {value, format} (CollectionLines.counter).
+##   art: String       qué dibujo lleva: ART_RAIDER, ART_ENEMY, ART_MAP o
+##                     ART_ICON.
+##   row / scene / map / icon: lo que necesita ese dibujo.
 ##
 ## De dónde sale «descubierto» (contadores de SaveData, guardados al cerrar la
 ## partida):
@@ -42,7 +45,6 @@ const ART_RAIDER := "raider"
 const ART_ENEMY := "enemy"
 const ART_MAP := "map"
 const ART_ICON := "icon"
-const ART_GLYPH := "glyph"
 
 ## Edita aquí: título de cada categoría en la pantalla de la cuadrícula.
 const CATEGORY_TITLES: Dictionary[String, String] = {
@@ -111,21 +113,20 @@ const HIDDEN_WEAPON := "Un arma sin reclamar..."
 const EVO_HINT_FORMAT := "Sube el arma al nivel %d para evolucionarla."
 ## Pista de una evolución sin descubrir de un arma nunca llevada.
 const EVO_UNKNOWN := "Una forma evolucionada te espera."
-## Líneas del detalle. Cada %s o %d se llena con el dato del catálogo.
+## Líneas del detalle. Cada %s o %d se llena con el dato del catálogo. Los
+## contadores y «cómo se consigue» están en CollectionLines.
 const RAIDER_WEAPON_FORMAT := "Arma: %s"
-const RAIDER_RUNS_FORMAT := "Incursiones: %d · Victorias: %d"
-const ENEMY_HP_FORMAT := "HP base: %d"
-const ENEMY_SPEED_FORMAT := "Velocidad: %s"
-const ENEMY_DAMAGE_FORMAT := "Daño por contacto: %d"
-const ENEMY_KILLS_FORMAT := "Abatidos: %d"
+const ENEMY_HP_LABEL := "HP base"
+const ENEMY_SPEED_LABEL := "Velocidad"
+const ENEMY_DAMAGE_LABEL := "Daño por contacto"
 const ENEMY_CAPTION := "Enemigo"
 const BOSS_CAPTION := "Jefe"
 const MAP_CAPTION_FORMAT := "Etapa %d de la incursión"
-const MAP_RUNS_FORMAT := "Incursiones: %d"
-const MAP_WINS_FORMAT := "Victorias: %d"
 const ITEM_CAPTION_FORMAT := "Objeto %s"
-const ITEM_COUNT_FORMAT := "Recogido %d veces"
 const TOME_CAPTION := "Tomo · sube con cada copia"
+## Tomos cuyo texto dice algo más que su stat grande: a los demás no se les
+## repite el texto, porque la ficha del stat ya muestra el mismo número.
+const TOME_KEEP_TEXT: Array[String] = ["tome_multitude", "tome_chance"]
 const WEAPON_CAPTION := "Arma"
 const EVO_CAPTION_FORMAT := "Evolución de %s (Nv %d)"
 ## Colores de identidad de las categorías sin color propio en su catálogo.
@@ -178,12 +179,17 @@ static func _entry(id: String, display_name: String, locked: bool, tint: Color,
 	return {
 		"id": id, "name": UNKNOWN_NAME if locked else display_name, "locked": locked,
 		"tint": LOCKED_TINT if locked else tint, "caption": "", "body": "",
-		"lines": [] as Array[Dictionary], "art": art,
+		"lines": [] as Array[Dictionary], "how": "",
+		"counters": [] as Array[Dictionary], "art": art,
 	}
 
 
-static func _line(stat: String, text: String) -> Dictionary:
-	return {"stat": stat, "text": text}
+## Contadores de incursiones y victorias (raiders y mapas).
+static func _append_runs(entry: Dictionary, runs: int, wins: int) -> void:
+	entry.counters.append(CollectionLines.counter(runs,
+			CollectionLines.RUNS_ONE, CollectionLines.RUNS_MANY))
+	entry.counters.append(CollectionLines.counter(wins,
+			CollectionLines.WINS_ONE, CollectionLines.WINS_MANY))
 
 
 static func _raiders() -> Array[Dictionary]:
@@ -198,10 +204,10 @@ static func _raiders() -> Array[Dictionary]:
 		else:
 			entry.caption = RAIDER_WEAPON_FORMAT % String(row.weapon_display_name)
 			entry.body = String(row.get("blurb", ""))
-			entry.lines.append(_line(String(row.get("passive_stat", "")),
+			entry.lines.append(CollectionLines.note(String(row.get("passive_stat", "")),
 					String(row.passive_description)))
-			entry.lines.append(_line("", RAIDER_RUNS_FORMAT % [
-					SaveData.stat("runs_as_" + id), SaveData.stat("wins_as_" + id)]))
+			entry.how = CollectionLines.how_raider(row)
+			_append_runs(entry, SaveData.stat("runs_as_" + id), SaveData.stat("wins_as_" + id))
 		out.append(entry)
 	return out
 
@@ -222,14 +228,16 @@ static func _enemies() -> Array[Dictionary]:
 			entry.caption = BOSS_CAPTION if bool(stats.get("boss", false)) else ENEMY_CAPTION
 			entry.body = _sentence(String(beast.flavor))
 			if stats.has("max_hp"):
-				entry.lines.append(_line("max_hp", ENEMY_HP_FORMAT % roundi(stats.max_hp)))
+				entry.lines.append(CollectionLines.stat("max_hp",
+						str(roundi(stats.max_hp)), ENEMY_HP_LABEL))
 			if stats.has("move_speed"):
-				entry.lines.append(_line("move_speed",
-						ENEMY_SPEED_FORMAT % String.num(stats.move_speed, 1)))
+				entry.lines.append(CollectionLines.stat("move_speed",
+						String.num(stats.move_speed, 1), ENEMY_SPEED_LABEL))
 			if stats.has("contact_damage"):
-				entry.lines.append(_line("damage",
-						ENEMY_DAMAGE_FORMAT % roundi(stats.contact_damage)))
-			entry.lines.append(_line("", ENEMY_KILLS_FORMAT % kills))
+				entry.lines.append(CollectionLines.stat("damage",
+						str(roundi(stats.contact_damage)), ENEMY_DAMAGE_LABEL))
+			entry.counters.append(CollectionLines.counter(kills,
+					CollectionLines.KILLS_ONE, CollectionLines.KILLS_MANY))
 		out.append(entry)
 	return out
 
@@ -243,14 +251,17 @@ static func _maps() -> Array[Dictionary]:
 		var palette: Array = row.get("palette", [])
 		var tint: Color = palette[0] if not palette.is_empty() else WEAPON_TINT
 		var entry := _entry(id, String(row.display_name), runs <= 0, tint, ART_MAP)
+		entry["map"] = id
 		entry["palette"] = palette
 		if runs <= 0:
 			entry.body = HIDDEN_MAP
 		else:
 			entry.caption = MAP_CAPTION_FORMAT % (i + 1)
 			entry.body = String(row.get("blurb", ""))
-			entry.lines.append(_line("", MAP_RUNS_FORMAT % runs))
-			entry.lines.append(_line("", MAP_WINS_FORMAT % SaveData.stat("victories_" + id)))
+			entry.how = CollectionLines.HOW_MAP_FIRST if i == 0 \
+					else CollectionLines.HOW_MAP_NEXT % String(
+							MapCatalog.MAP_LIBRARY[i - 1].display_name)
+			_append_runs(entry, runs, SaveData.stat("victories_" + id))
 		out.append(entry)
 	return out
 
@@ -265,14 +276,15 @@ static func _items() -> Array[Dictionary]:
 		var entry := _entry(id, String(row.display_name), count <= 0,
 				_rarity_color(rarity), ART_ICON)
 		entry["icon"] = ItemIcons.texture(row)
-		entry["glyph"] = String(row.get("glyph", ""))
 		if count <= 0:
 			entry.body = HIDDEN_ITEM
 		else:
 			entry.caption = ITEM_CAPTION_FORMAT % Rarity.display_name(rarity).to_lower()
 			entry.body = String(row.get("description", ""))
-			_append_stat_lines(entry, row)
-			entry.lines.append(_line("", ITEM_COUNT_FORMAT % count))
+			entry.lines.append_array(CollectionLines.effect_stats(row))
+			entry.how = CollectionLines.HOW_ITEM
+			entry.counters.append(CollectionLines.counter(count,
+					CollectionLines.ITEM_COUNT_ONE, CollectionLines.ITEM_COUNT_MANY))
 		out.append(entry)
 	return out
 
@@ -282,10 +294,11 @@ static func _tomes() -> Array[Dictionary]:
 	for row: Dictionary in Tome.TOME_LIBRARY:
 		var entry := _entry(String(row.id), String(row.title), false, TOME_TINT, ART_ICON)
 		entry["icon"] = ItemIcons.texture(row)
-		entry["glyph"] = String(row.get("short", ""))
 		entry.caption = TOME_CAPTION
-		entry.body = _tome_text(row)
-		_append_stat_lines(entry, row)
+		entry.lines.append_array(CollectionLines.effect_stats(row))
+		if entry.lines.is_empty() or TOME_KEEP_TEXT.has(String(row.id)):
+			entry.body = _tome_text(row)
+		entry.how = CollectionLines.HOW_TOME
 		out.append(entry)
 	return out
 
@@ -295,34 +308,32 @@ static func _weapons() -> Array[Dictionary]:
 	for weapon: Dictionary in UpgradePool.WEAPON_LIBRARY:
 		var id := String(weapon.id)
 		var carried := SaveData.stat("used_weapon_" + id) > 0
-		var entry := _entry(id, String(weapon.display_name), not carried, WEAPON_TINT, ART_GLYPH)
-		entry["glyph"] = String(weapon.get("glyph", ""))
+		var entry := _entry(id, String(weapon.display_name), not carried, WEAPON_TINT, ART_ICON)
+		entry["icon"] = GameIcons.weapon(id)
 		entry.caption = "" if not carried else WEAPON_CAPTION
 		entry.body = _sentence(String(weapon.get("flavor", ""))) if carried else HIDDEN_WEAPON
+		if carried:
+			entry.how = CollectionLines.how_weapon(weapon)
 		out.append(entry)
 		var recipe := EvolutionCatalog.by_weapon_id(id)
 		if recipe.is_empty():
 			continue
 		var evolved := SaveData.stat("evo_" + id) > 0
 		var evo := _entry("evo_" + id, String(recipe.evolved_name), not evolved, EVO_TINT,
-				ART_GLYPH)
-		evo["glyph"] = String(recipe.get("glyph", ""))
+				ART_ICON)
+		evo["icon"] = GameIcons.evolution(id)
 		if evolved:
 			evo.caption = EVO_CAPTION_FORMAT % [String(weapon.display_name),
 					EvolutionCatalog.EVOLVE_AT_LEVEL]
 			evo.body = _sentence(String(recipe.get("flavor", "")))
+			evo.how = CollectionLines.HOW_EVOLUTION % [String(weapon.display_name),
+					EvolutionCatalog.EVOLVE_AT_LEVEL]
 		elif carried:
 			evo.body = EVO_HINT_FORMAT % EvolutionCatalog.EVOLVE_AT_LEVEL
 		else:
 			evo.body = EVO_UNKNOWN
 		out.append(evo)
 	return out
-
-
-## Una línea con icono por cada stat principal de la fila (hasta 2).
-static func _append_stat_lines(entry: Dictionary, row: Dictionary) -> void:
-	for stat: String in StatIcons.main_stats(row.get("effects", []), 2):
-		entry.lines.append(_line(stat, StatIcons.label(stat)))
 
 
 ## Texto de un tomo con su número a potencia Común (el amount del primer

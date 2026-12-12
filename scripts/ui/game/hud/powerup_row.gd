@@ -1,9 +1,9 @@
 class_name PowerUpRow
 extends HBoxContainer
-## Fila de power-ups activos del jugador 1, abajo al centro: una casilla por
-## power-up con su glifo y los segundos que le quedan. En co-op la fila de
-## cada compañero muestra solo un conteo (ver MateRow).
-## El HUD le pasa el jugador con set_player al unir el grupo.
+## Fila de power-ups activos de un jugador: una casilla por power-up con su
+## glifo y los segundos que le quedan. En solitario va abajo al centro
+## (HUD.tscn > PowerUpRow); en co-op cada jugador tiene la suya en su bloque
+## (PlayerPanel.tscn). Quien la muestra le pasa el jugador con set_player.
 
 const TILE_SCENE := preload("res://scenes/ui/hud/LoadoutTile.tscn")
 

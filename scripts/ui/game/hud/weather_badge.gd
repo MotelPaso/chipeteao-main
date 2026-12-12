@@ -16,6 +16,8 @@ extends Label
 @export var text_format: String = "%s %ds"
 ## Píxeles entre un chip y el de abajo cuando hay varios climas a la vez.
 @export var stack_gap: float = 6.0
+## En la franja de co-op, texto entre dos climas de la misma ficha.
+@export var compact_separator: String = " · "
 ## Color del texto por GRUPO de clima (moon, rain, disaster), no por id: tres
 ## colores se leen como tres tipos de peligro; nueve se leerían como decoración.
 @export var group_colors: Dictionary[String, Color] = {
@@ -24,6 +26,8 @@ extends Label
 	"disaster": Color(1.0, 0.55, 0.3),
 }
 
+## En la franja de co-op (set_compact): todos los climas en una sola ficha.
+var _compact: bool = false
 var _signature: String = ""
 var _refresh_left: float = 0.0
 var _default_color: Color = Color.WHITE
@@ -34,6 +38,15 @@ var _extra_chips: Array[Label] = []
 func _ready() -> void:
 	_default_color = get_theme_color(&"font_color")
 	UiTheme.style_badge(self, _default_color)
+
+
+## En la franja de co-op no hay lugar para apilar fichas: los climas van
+## juntos en una sola, con el color del primero. La llama SeamStrip.
+func set_compact() -> void:
+	_compact = true
+	_signature = ""
+	for chip: Label in _extra_chips:
+		chip.visible = false
 
 
 func _process(delta: float) -> void:
@@ -55,6 +68,9 @@ func _refresh() -> void:
 		return
 	_signature = signature
 	visible = not weathers.is_empty()
+	if _compact and not weathers.is_empty():
+		_show_joined(weathers)
+		return
 	for i in weathers.size():
 		_show_on(self if i == 0 else _extra_chip(i - 1), weathers[i])
 	for i in range(maxi(weathers.size() - 1, 0), _extra_chips.size()):
@@ -66,6 +82,16 @@ func _show_on(chip: Label, weather: Dictionary) -> void:
 	chip.text = text_format % [_display_name(String(weather.get("id", ""))), _seconds(weather)]
 	chip.add_theme_color_override("font_color",
 			group_colors.get(String(weather.get("group", "")), _default_color))
+
+
+func _show_joined(weathers: Array) -> void:
+	var parts := PackedStringArray()
+	for weather: Dictionary in weathers:
+		parts.append(text_format % [_display_name(String(weather.get("id", ""))),
+				_seconds(weather)])
+	text = compact_separator.join(parts)
+	add_theme_color_override("font_color",
+			group_colors.get(String(weathers[0].get("group", "")), _default_color))
 
 
 ## La copia número `index` (0 = la del segundo clima), creada la primera vez.

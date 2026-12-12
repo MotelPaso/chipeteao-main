@@ -4,18 +4,22 @@
 [ext_resource type="Script" uid="uid://c20282trxwai5" path="res://scripts/ui/game/boss_arrow.gd" id="2_bossarrow"]
 [ext_resource type="Script" uid="uid://bj5xrekbsuexf" path="res://scripts/ui/game/hud/weather_badge.gd" id="3_weather"]
 [ext_resource type="Script" uid="uid://q8kpxd2afqro" path="res://scripts/ui/game/hud/boss_bar.gd" id="4_bossbar"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/boss_bar/phase_pips.gd" id="4_phasepips"]
 [ext_resource type="Script" uid="uid://dyjv7thiawvcy" path="res://scripts/ui/game/hud/boss_charge_pips.gd" id="4b_bosscharge"]
 [ext_resource type="Script" uid="uid://xnpcg702rmmq" path="res://scripts/ui/game/hud/streak_popup.gd" id="5_streak"]
 [ext_resource type="Script" uid="uid://cqaevs3kv0x6p" path="res://scripts/ui/game/hud/announce_banner.gd" id="6_announce"]
 [ext_resource type="Script" uid="uid://ffegaivy5dg0" path="res://scripts/ui/game/hud/perf_probe.gd" id="7_probe"]
 [ext_resource type="Script" uid="uid://dnqu1vc26stbn" path="res://scripts/ui/game/hud/loadout_strip.gd" id="8_strip"]
-[ext_resource type="Script" uid="uid://bqjscrj8cpxsp" path="res://scripts/ui/game/hud/mate_panel.gd" id="9_mates"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/hp_gauge.gd" id="9_gauge"]
 [ext_resource type="Script" uid="uid://b5025415oihxr" path="res://scripts/ui/game/hud/fps_badge.gd" id="10_fps"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/LootToast.tscn" id="11_loot"]
 [ext_resource type="Script" uid="uid://ry5jc7hbci8u" path="res://scripts/ui/game/hud/powerup_row.gd" id="12_powerups"]
 [ext_resource type="Script" uid="uid://dbqt1k5sw738v" path="res://scripts/ui/game/hud/view_widgets.gd" id="13_views"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/DifficultyChip.tscn" id="14_difficulty"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/event_burst.gd" id="15_eventburst"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/coop_hud.gd" id="16_coop"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/seam_strip.gd" id="17_seam"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/modal_watch.gd" id="18_modal"]
 
 [node name="HUD" type="CanvasLayer" unique_id=214834967]
 layer = 5
@@ -23,11 +27,12 @@ script = ExtResource("1_hud")
 
 [node name="XpBar" type="ProgressBar" parent="." unique_id=1869279084]
 unique_name_in_owner = true
+editor_description = "Barra de XP. En solitario va de lado a lado al pie de la pantalla y su alto es offset_top (en píxeles del lienzo de 1280x720). En co-op va al pie de la franja de la partida y su alto es xp_height de SeamStrip."
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -14.0
+offset_top = -16.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -50,7 +55,7 @@ theme_override_font_sizes/font_size = 20
 text = "Nv 1"
 
 [node name="RunInfo" type="HBoxContainer" parent="."]
-editor_description = "Información de la partida, siempre arriba a la izquierda: reloj, etapa y dificultad (la ficha se oculta mientras la dificultad extra es cero)."
+editor_description = "Información de la partida: reloj, etapa y dificultad (la ficha se oculta mientras la dificultad extra es cero). En solitario va aquí, arriba a la izquierda; en co-op va a la franja de la partida (SeamStrip) y esta posición no cuenta."
 offset_left = 16.0
 offset_top = 6.0
 offset_right = 16.0
@@ -107,6 +112,7 @@ theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_font_sizes/font_size = 20
 text = "Bajas: 0"
 
+
 [node name="PointsLabel" type="Label" parent="." unique_id=5030772]
 unique_name_in_owner = true
 anchors_preset = -1
@@ -143,6 +149,7 @@ script = ExtResource("4_bossbar")
 [node name="BossChargePips" type="Control" parent="BossBar"]
 unique_name_in_owner = true
 visible = false
+editor_description = "La fila de plumas la ubica boss_charge_pips.gd (place_below y set_compact): bajo la barra, o bajo los rombos de fase si el jefe los tiene; en co-op, al lado de la barra en la franja. Su separación es row_gap; cambiar los offsets aquí no tiene efecto."
 layout_mode = 1
 anchors_preset = -1
 anchor_top = 1.0
@@ -170,6 +177,9 @@ theme_override_font_sizes/font_size = 27
 text = "Rey Pútrido"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="PhasePips" type="Node" parent="BossBar"]
+script = ExtResource("4_phasepips")
 
 [node name="StreakLabel" type="Label" parent="." unique_id=1883266101]
 unique_name_in_owner = true
@@ -224,7 +234,8 @@ grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("15_eventburst")
 
-[node name="HpBar" type="ProgressBar" parent="." unique_id=1742065830]
+
+[node name="HpBar" type="ProgressBar" parent="." unique_id=1742065830 node_paths=PackedStringArray("value_label")]
 unique_name_in_owner = true
 anchors_preset = 7
 anchor_left = 0.5
@@ -240,6 +251,9 @@ grow_vertical = 0
 mouse_filter = 2
 value = 100.0
 show_percentage = false
+script = ExtResource("9_gauge")
+value_label = NodePath("HpLabel")
+
 
 [node name="HpLabel" type="Label" parent="HpBar" unique_id=457115631]
 unique_name_in_owner = true
@@ -291,7 +305,7 @@ horizontal_alignment = 2
 script = ExtResource("7_probe")
 
 [node name="LoadoutDock" type="VBoxContainer" parent="."]
-editor_description = "Muelle de equipo del jugador 1: la bolsa arriba y armas y tomos abajo. Anclado abajo a la izquierda y crece hacia arriba; su ancho lo fijan las columnas de BagStrip, así nunca llega a la barra de vida."
+editor_description = "Muelle de equipo del jugador en solitario: la bolsa arriba y armas y tomos abajo. Anclado abajo a la izquierda y crece hacia arriba; su ancho lo fijan las columnas de BagStrip, así nunca llega a la barra de vida. En co-op se oculta (cada jugador tiene su equipo en su bloque), pero el mapa de Tab sigue pidiéndole las fichas de cada jugador."
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -325,15 +339,6 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("8_strip")
 
-[node name="MatePanel" type="VBoxContainer" parent="." unique_id=394820517]
-unique_name_in_owner = true
-offset_left = 16.0
-offset_top = 96.0
-offset_right = 16.0
-offset_bottom = 96.0
-theme_override_constants/separation = 6
-script = ExtResource("9_mates")
-
 [node name="FpsBadge" type="Label" parent="." unique_id=467810910]
 unique_name_in_owner = true
 visible = false
@@ -351,8 +356,10 @@ theme_override_font_sizes/font_size = 13
 text = "60 FPS"
 script = ExtResource("10_fps")
 
+
 [node name="LootToast" parent="." unique_id=763941494 instance=ExtResource("11_loot")]
 unique_name_in_owner = true
+
 
 [node name="PowerUpRow" type="HBoxContainer" parent="." unique_id=1342551449]
 unique_name_in_owner = true
@@ -370,6 +377,98 @@ theme_override_constants/separation = 6
 alignment = 1
 script = ExtResource("12_powerups")
 
+[node name="CoopHud" type="Control" parent="." node_paths=PackedStringArray("seam_strip", "solo_parts")]
+unique_name_in_owner = true
+editor_description = "Co-op: un bloque por jugador (scenes/ui/hud/PlayerPanel.tscn) dentro de su vista, todo dentro del margen seguro de TV (safe_margin), y las líneas de las costuras verticales. En solitario queda vacío."
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("16_coop")
+seam_strip = NodePath("../SeamStrip")
+solo_parts = [NodePath("../HpBar"), NodePath("../PointsLabel"), NodePath("../LoadoutDock"), NodePath("../PowerUpRow"), NodePath("../LootToast")]
+
+[node name="SeamStrip" type="Panel" parent="." node_paths=PackedStringArray("level_label", "run_info", "weather_badge", "kills_label", "fps_badge", "xp_bar", "boss_bar", "streak", "announce", "event_burst")]
+unique_name_in_owner = true
+visible = false
+editor_description = "Franja de la partida en co-op, sobre la costura horizontal entre las vistas. Su alto es offset_top/offset_bottom (mitad arriba y mitad abajo de la costura); la barra de XP ocupa xp_height de ese alto. En solitario no se usa."
+anchors_preset = -1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -19.0
+offset_bottom = 19.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("17_seam")
+level_label = NodePath("../LevelLabel")
+run_info = NodePath("../RunInfo")
+weather_badge = NodePath("../RunInfo/TimerLabel/WeatherBadge")
+kills_label = NodePath("../KillsLabel")
+fps_badge = NodePath("../FpsBadge")
+xp_bar = NodePath("../XpBar")
+boss_bar = NodePath("../BossBar")
+streak = NodePath("../StreakLabel")
+announce = NodePath("../AnnounceLabel")
+event_burst = NodePath("../EventBurst")
+
+[node name="Row" type="HBoxContainer" parent="SeamStrip"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_right = -12.0
+offset_bottom = -11.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Left" type="HBoxContainer" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Center" type="Control" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Notice" type="Label" parent="SeamStrip/Row/Center"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Right" type="HBoxContainer" parent="SeamStrip/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="StreakSlot" type="Control" parent="SeamStrip/Row/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+mouse_filter = 2
+
 [node name="ViewWidgets" type="Node" parent="." unique_id=386425940 node_paths=PackedStringArray("build_strip", "bag_strip")]
 unique_name_in_owner = true
 script = ExtResource("13_views")
@@ -377,6 +476,7 @@ build_strip = NodePath("../LoadoutDock/BuildStrip")
 bag_strip = NodePath("../LoadoutDock/BagStrip")
 
 [node name="MinimapSlot" type="Control" parent="ViewWidgets" unique_id=827944634]
+editor_description = "Minimapa en solitario: este rectángulo, desde la esquina de arriba a la derecha de la ventana, debajo de las bajas. En co-op se usan su tamaño (por coop_size_scale de ViewWidgets) y su margen derecho, y el de arriba es coop_top_margin de ViewWidgets."
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -386,3 +486,8 @@ offset_right = -14.0
 offset_bottom = 272.0
 grow_horizontal = 0
 mouse_filter = 2
+
+[node name="ModalWatch" type="Node" parent="."]
+unique_name_in_owner = true
+editor_description = "Oculta el HUD mientras hay una carta, la pausa, la pantalla de fin u otra capa modal abierta."
+script = ExtResource("18_modal")

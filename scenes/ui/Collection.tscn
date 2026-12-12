@@ -11,10 +11,6 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/collection/collection_tomes.svg" id="art_tomes"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/collection/collection_weapons.svg" id="art_weapons"]
 
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("font_display")
-spacing_glyph = 1
-
 [node name="Collection" type="Control" groups=["menu_screen"]]
 layout_mode = 3
 anchors_preset = 15
@@ -37,7 +33,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_constants/margin_left = 44
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 44
 theme_override_constants/margin_bottom = 12
 
@@ -50,24 +46,29 @@ theme_override_constants/separation = 18
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="TitleLabel" type="Label" parent="Layout/VBox/TopBar"]
-unique_name_in_owner = true
+[node name="Left" type="Control" parent="Layout/VBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.824, 0.247, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 12
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 52
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="Layout/VBox/TopBar"]
+editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
+unique_name_in_owner = true
+layout_mode = 2
 text = "COLECCIÓN"
 
-[node name="BadgeLabel" type="Label" parent="Layout/VBox/TopBar"]
+[node name="Right" type="HBoxContainer" parent="Layout/VBox/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 2
+
+[node name="BadgeLabel" type="Label" parent="Layout/VBox/TopBar/Right"]
 unique_name_in_owner = true
 editor_description = "Avance total; lo escribe collection.gd (badge_format)."
 layout_mode = 2
 size_flags_vertical = 4
 theme_type_variation = &"BadgeLabel"
-theme_override_colors/font_color = Color(1, 0.651, 0.169, 1)
+theme_override_colors/font_color = Color(0.498, 0.831, 0.941, 1)
 theme_override_font_sizes/font_size = 18
 text = "0 / 0 — 0%"
 

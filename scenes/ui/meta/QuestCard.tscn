@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/quest_log/quest_card.gd" id="1_card"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/check.svg" id="2_check"]
 
 [node name="QuestCard" type="PanelContainer"]
 size_flags_horizontal = 3
@@ -8,58 +9,16 @@ script = ExtResource("1_card")
 
 [node name="Columns" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 16
 
-[node name="TypeChip" type="PanelContainer" parent="Columns"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 56)
+[node name="IconSlot" type="Control" parent="Columns"]
+editor_description = "Ficha del icono de la misión; el visto bueno (Check) se pega en su esquina cuando la misión ya está reclamada."
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="TypeIcon" type="TextureRect" parent="Columns/TypeChip"]
-unique_name_in_owner = true
-texture_filter = 4
-editor_description = "El dibujo del tipo de misión; lo pone quest_card.gd (QuestTypes). Texture Filter con mipmaps para que el SVG se vea limpio en chico."
-layout_mode = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Info" type="VBoxContainer" parent="Columns"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 2
-
-[node name="Name" type="Label" parent="Columns/Info"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 19
-text = "Cien caídos"
-
-[node name="Description" type="Label" parent="Columns/Info"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 13
-text = "Derrota a 100 enemigos."
-
-[node name="Progress" type="HBoxContainer" parent="Columns/Info"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Bar" type="ProgressBar" parent="Columns/Info/Progress"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 24)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 2
-value = 40.0
-show_percentage = false
-
-[node name="Count" type="Label" parent="Columns/Info/Progress/Bar"]
+[node name="TypeChip" type="PanelContainer" parent="Columns/IconSlot"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -67,37 +26,77 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 14
+mouse_filter = 2
+
+[node name="TypeIcon" type="TextureRect" parent="Columns/IconSlot/TypeChip"]
+unique_name_in_owner = true
+texture_filter = 4
+editor_description = "El dibujo propio de la misión; lo pone quest_card.gd (QuestTypes.quest_texture). Texture Filter con mipmaps para que el SVG se vea limpio en chico."
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Check" type="TextureRect" parent="Columns/IconSlot"]
+unique_name_in_owner = true
+visible = false
+texture_filter = 4
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -22.0
+offset_top = -10.0
+offset_right = 10.0
+offset_bottom = 22.0
+grow_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("2_check")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Info" type="VBoxContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="Name" type="Label" parent="Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cien caídos"
+
+[node name="Description" type="Label" parent="Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Derrota a 100 enemigos."
+autowrap_mode = 3
+
+[node name="Bar" type="ProgressBar" parent="Columns/Info"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+mouse_filter = 2
+value = 40.0
+show_percentage = false
+
+[node name="Count" type="Label" parent="Columns/Info/Bar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 text = "40 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Remaining" type="Label" parent="Columns/Info/Progress"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(84, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 13
-text = "Faltan 60"
-
 [node name="Side" type="VBoxContainer" parent="Columns"]
-custom_minimum_size = Vector2(118, 0)
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 alignment = 1
-
-[node name="ReadyStamp" type="Label" parent="Columns/Side"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_font_sizes/font_size = 16
-text = "¡Lista!"
-horizontal_alignment = 1
 
 [node name="RewardChip" type="PanelContainer" parent="Columns/Side"]
 unique_name_in_owner = true
@@ -108,12 +107,12 @@ mouse_filter = 1
 [node name="Row" type="HBoxContainer" parent="Columns/Side/RewardChip"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
 [node name="RewardIcon" type="TextureRect" parent="Columns/Side/RewardChip/Row"]
 unique_name_in_owner = true
 texture_filter = 4
-custom_minimum_size = Vector2(20, 20)
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -123,14 +122,12 @@ stretch_mode = 5
 [node name="Reward" type="Label" parent="Columns/Side/RewardChip/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_font_sizes/font_size = 17
 text = "+40"
 
 [node name="ClaimButton" type="Button" parent="Columns/Side"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(112, 34)
+custom_minimum_size = Vector2(144, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Reclamar"
@@ -139,7 +136,25 @@ text = "Reclamar"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
-theme_override_font_sizes/font_size = 12
 text = "RECLAMADA"
 horizontal_alignment = 1
+
+[node name="StampLayer" type="Control" parent="."]
+editor_description = "Capa del sello «¡COMPLETADA!» que cae sobre la tarjeta al reclamarla."
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Stamp" type="Label" parent="StampLayer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+text = "¡COMPLETADA!"
+horizontal_alignment = 1
+vertical_alignment = 1

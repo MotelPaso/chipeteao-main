@@ -8,13 +8,6 @@
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="6_studio"]
 
-[sub_resource type="FontVariation" id="FontVariation_title"]
-base_font = ExtResource("font_display")
-spacing_glyph = 1
-
-[sub_resource type="FontVariation" id="FontVariation_subtitle"]
-spacing_glyph = 1
-
 [node name="CharacterSelect" type="Control" unique_id=183065464 groups=["menu_screen"]]
 layout_mode = 3
 anchors_preset = 15
@@ -36,7 +29,7 @@ layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 12
 
@@ -61,7 +54,7 @@ editor_description = "Vuelve al menú principal, igual que ui_cancel (B / Escape
 custom_minimum_size = Vector2(112, 40)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Volver"
 
 [node name="SettingsButton" type="Button" parent="Layout/VBox/TopBar/Left" unique_id=269148445]
@@ -69,7 +62,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(132, 40)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Ajustes"
 
 [node name="Titles" type="VBoxContainer" parent="Layout/VBox/TopBar"]
@@ -77,13 +70,9 @@ layout_mode = 2
 theme_override_constants/separation = -6
 
 [node name="TitleLabel" type="Label" parent="Layout/VBox/TopBar/Titles" unique_id=371227716]
+editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.824, 0.247, 1)
-theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 10
-theme_override_fonts/font = SubResource("FontVariation_title")
-theme_override_font_sizes/font_size = 42
 text = "CHIPETIAO"
 horizontal_alignment = 1
 
@@ -91,8 +80,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_fonts/font = SubResource("FontVariation_subtitle")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 text = "Elige tu personaje!1!11!"
 horizontal_alignment = 1
 
@@ -165,12 +153,18 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="StartButton" type="Button" parent="Layout/VBox/Main/DetailColumn" unique_id=271936123]
+[node name="StartPad" type="MarginContainer" parent="Layout/VBox/Main/DetailColumn"]
+editor_description = "Aire a los lados del botón de inicio: 12 como GridPad da a las cartas, más 6 que el anillo de foco sale del botón (UiTheme.FOCUS_RING_EXPAND). Así el anillo queda 12 px adentro del borde del panel."
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_right = 18
+
+[node name="StartButton" type="Button" parent="Layout/VBox/Main/DetailColumn/StartPad" unique_id=271936123]
 unique_name_in_owner = true
-editor_description = "El texto lo escribe character_select.gd con start_solo_format / start_party_format (grupo Textos de la raíz)."
+editor_description = "El texto lo escribe character_select.gd con start_solo_text / start_party_format (grupo Textos de la raíz)."
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 20
 text = "Iniciar incursión"
 
 [node name="Footer" type="HBoxContainer" parent="Layout/VBox"]
@@ -195,7 +189,7 @@ unique_name_in_owner = true
 editor_description = "Con una marca hoy, character_select.gd agrega la mejor marca al texto (daily_best_format)."
 custom_minimum_size = Vector2(140, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 20
 text = "Cacería diaria"
 
 [node name="VersionSlot" type="HBoxContainer" parent="Layout/VBox/Footer"]
@@ -205,6 +199,7 @@ alignment = 2
 
 [node name="VersionLabel" type="Label" parent="Layout/VBox/Footer/VersionSlot" unique_id=942715455]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)

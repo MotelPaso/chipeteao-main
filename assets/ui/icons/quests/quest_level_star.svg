@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una estrella grande. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M64 10 L80 44 L118 48 L90 74 L98 112 L64 92 L30 112 L38 74 L10 48 L48 44 Z" fill="#ffd23f"/>
+<path d="M64 36 L64 72 M52 50 L64 36 L76 50" fill="none" stroke-width="7"/>
+  </g>
+</svg>

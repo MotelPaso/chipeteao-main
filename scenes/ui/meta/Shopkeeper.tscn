@@ -1,16 +1,31 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/relic_shop/shopkeeper.gd" id="1_keeper"]
-[ext_resource type="Texture2D" path="res://assets/ui/shopkeeper/blacksmith.svg" id="2_smith"]
+[ext_resource type="Texture2D" path="res://assets/ui/vendor/blacksmith_normal.png" id="2_normal"]
 
 [node name="Shopkeeper" type="Control"]
-custom_minimum_size = Vector2(250, 420)
+custom_minimum_size = Vector2(360, 470)
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("1_keeper")
 
-[node name="Column" type="VBoxContainer" parent="."]
+[node name="FigureFrame" type="Control" parent="."]
+editor_description = "Marco del herrero, pegado abajo. El rebote al cambiar de cara escala este nodo desde los pies; la respiración escala Figure adentro."
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -350.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Figure" type="TextureRect" parent="FigureFrame"]
+unique_name_in_owner = true
+texture_filter = 4
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -18,55 +33,52 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 2
+texture = ExtResource("2_normal")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Speech" type="VBoxContainer" parent="."]
+editor_description = "Globo de diálogo. Su borde de abajo (la punta) queda fijo sobre la cabeza; una frase larga hace crecer el globo hacia arriba, así el herrero nunca se mueve."
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 126.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = -4
 alignment = 2
 
-[node name="Speech" type="VBoxContainer" parent="Column"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = -3
-
-[node name="Bubble" type="PanelContainer" parent="Column/Speech"]
+[node name="Bubble" type="PanelContainer" parent="Speech"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Text" type="Label" parent="Column/Speech/Bubble"]
+[node name="Text" type="Label" parent="Speech/Bubble"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 0)
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_font_sizes/font_size = 16
 text = "¿Qué quieres, pequeño superviviente?"
 horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="TailSlot" type="Control" parent="Column/Speech"]
+[node name="TailSlot" type="Control" parent="Speech"]
 editor_description = "Punta del globo. Mueve Tail (y TailOutline con ella) para cambiar de dónde sale la voz."
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Tail" type="Polygon2D" parent="Column/Speech/TailSlot"]
+[node name="Tail" type="Polygon2D" parent="Speech/TailSlot"]
 unique_name_in_owner = true
-position = Vector2(112, 0)
-polygon = PackedVector2Array(-12, 0, 14, 0, 6, 18)
+position = Vector2(150, 0)
+polygon = PackedVector2Array(-16, 0, 16, 0, 2, 22)
 
-[node name="TailOutline" type="Line2D" parent="Column/Speech/TailSlot"]
+[node name="TailOutline" type="Line2D" parent="Speech/TailSlot"]
 unique_name_in_owner = true
-position = Vector2(112, 0)
-points = PackedVector2Array(-12, 1, 6, 18, 14, 1)
+position = Vector2(150, 0)
+points = PackedVector2Array(-16, 2, 2, 22, 16, 2)
 joint_mode = 2
 begin_cap_mode = 2
 end_cap_mode = 2
-
-[node name="Figure" type="TextureRect" parent="Column"]
-unique_name_in_owner = true
-texture_filter = 4
-custom_minimum_size = Vector2(250, 312)
-layout_mode = 2
-mouse_filter = 2
-texture = ExtResource("2_smith")
-expand_mode = 1
-stretch_mode = 5

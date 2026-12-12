@@ -91,8 +91,17 @@ const RADIUS_SMALL := 9
 ## mando o el teclado. Va por fuera del borde de tinta del control. Grosor y
 ## cuánto sobresale, en píxeles.
 const FOCUS_COLOR := ACCENT
-const FOCUS_RING_WIDTH := 4
+const FOCUS_RING_WIDTH := 5
 const FOCUS_RING_EXPAND := 6.0
+## Estado «seleccionado» (style_choice, style_selected_card): lo elegido en
+## un grupo (calidad gráfica, cantidad de jugadores, el raider elegido). Es
+## amarillo, como el foco y la acción principal (ver UiRoles): cuerpo amarillo
+## con texto y borde de tinta, o borde amarillo en las cartas.
+const SELECTED_BG := ACCENT
+const SELECTED_BORDER := ACCENT
+const SELECTED_TEXT := INK
+## Color de un interruptor encendido (verde: «activado»; el amarillo es del foco).
+const TOGGLE_ON := ACCENT_MINT
 
 ## Escala de un botón al pasar el mouse y al presionarlo, y duración del
 ## tween (segundos).
@@ -294,6 +303,41 @@ static func style_card(button: Button, border: Color, width: int = 3,
 			add_hard_shadow(box, CARD_SHADOW_OFFSET)
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", focus_ring(RADIUS))
+
+
+## Caja del estado seleccionado (ver SELECTED_BG): tinta, borde crema y sin
+## sombra (se ve hundido). `radius` y `width` siguen al control que la usa.
+static func selected_box(radius: int = BUTTON_RADIUS,
+		width: int = BUTTON_BORDER_WIDTH) -> StyleBoxFlat:
+	var box := flat(SELECTED_BG, radius)
+	box.border_color = INK
+	box.set_border_width_all(width)
+	add_hard_shadow(box, BUTTON_SHADOW_OFFSET)
+	box.content_margin_left = BUTTON_MARGIN.x
+	box.content_margin_right = BUTTON_MARGIN.x
+	box.content_margin_top = BUTTON_MARGIN.y
+	box.content_margin_bottom = BUTTON_MARGIN.y
+	return box
+
+
+## Botón de un grupo de opciones (toggle_mode + ButtonGroup): papel en reposo,
+## seleccionado con selected_box (amarillo, texto de tinta); el foco sigue
+## siendo el anillo.
+static func style_choice(button: Button) -> void:
+	style_button(button)
+	for state: String in ["pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, selected_box())
+	for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(color_name, SELECTED_TEXT)
+
+
+## Carta de style_card en estado seleccionado: cuerpo amarillo con borde de
+## tinta. Conserva el anillo de foco de style_card.
+static func style_selected_card(button: Button, width: int = 3) -> void:
+	style_card(button, SELECTED_BORDER, width, false)
+	var box := selected_box(RADIUS, width)
+	for state: String in ["normal", "hover"]:
+		button.add_theme_stylebox_override(state, box)
 
 
 ## Aplica el sistema completo a un Button: styleboxes por estado, colores de
@@ -517,7 +561,7 @@ static func toggle_icon(on: bool, accent: Color = ACCENT,
 ## estado, sin cromo de botón alrededor y un anillo de acento con el foco,
 ## para que teclado y control vean en qué interruptor están (misma regla que
 ## style_card: el foco se lee tan fuerte como el hover).
-static func style_toggle(check: CheckButton, accent: Color = ACCENT) -> void:
+static func style_toggle(check: CheckButton, accent: Color = TOGGLE_ON) -> void:
 	var on := toggle_icon(true, accent)
 	var off := toggle_icon(false, accent)
 	for icon_name: String in ["checked", "checked_disabled", "checked_mirrored",

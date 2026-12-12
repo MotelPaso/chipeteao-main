@@ -14,9 +14,10 @@ extends Control
 ## principal. El título vive entero en la escena (texto, fuente, color), y el
 ## color de texto de %BadgeLabel en la escena también pinta su píldora.
 ##
-## Ganchos de las subclases: _tracks_shards(), _slides_in() y _build_rows(list). Momentos
-## compartidos que llama una subclase: payoff() (reclamar / comprar),
-## reject() (no alcanza) y rebuild().
+## Ganchos de las subclases: _tracks_shards(), _slides_in(), _extra_hints() y
+## _build_rows(list). Momentos compartidos que llama una subclase: payoff()
+## (comprar en la Armería; el registro tiene su propio reclamo), reject() (no
+## alcanza) y rebuild().
 
 ## Margen interno (píxeles) de la tarjeta de cada fila: lados y arriba/abajo.
 const CARD_MARGIN_H := 16.0
@@ -60,6 +61,7 @@ const SCROLL_STEP := 110
 @onready var _badge_label: Label = %BadgeLabel
 @onready var _list: VBoxContainer = %List
 @onready var _back_button: Button = %BackButton
+@onready var _title_label: Label = %TitleLabel
 ## Todo el contenido de la pantalla (título, lista, Volver), sin el fondo: lo
 ## que MenuNav hace entrar y salir.
 @onready var _content: Control = $Center
@@ -70,16 +72,15 @@ var _count_tween: Tween = null
 
 
 func _ready() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var badge := _badge_label.get_theme_color(&"font_color")
 	UiTheme.style_badge(_badge_label, badge, UiTheme.PANEL_BG,
 			badge.darkened(UiTheme.BADGE_EDGE_DARKEN))
 	_badge_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UiTheme.style_button(_back_button, UiTheme.ACCENT, true)
-	_back_button.pressed.connect(_on_back_pressed)
+	UiRoles.style_title(_title_label)
+	UiRoles.secondary(_back_button)
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
-	_back_button.get_parent().add_child(InputHints.build([
-			["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]]))
+	MenuNav.setup_screen(_back_button, _on_back_pressed, _back_button.get_parent(),
+			[["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]] + _extra_hints())
 	if _scroll != null:
 		# Un control que recorre los botones de las filas debe ver el enfocado.
 		_scroll.follow_focus = true
@@ -91,7 +92,10 @@ func _ready() -> void:
 	# filas ya vienen con ella y no se escalonan además.
 	if not MenuNav.arrive(_content, _slides_in()):
 		play_entrance()
-	_back_button.grab_focus()
+	# El foco empieza en el primer botón de fila (Reclamar, Comprar): es lo
+	# que se viene a hacer aquí. Sin botones de fila, en Volver.
+	var row_buttons := _row_buttons()
+	(row_buttons[0] if not row_buttons.is_empty() else _back_button).grab_focus()
 
 
 func _exit_tree() -> void:
@@ -103,9 +107,7 @@ func _exit_tree() -> void:
 ## Esc sale, igual que en el resto del juego (la pausa, los ajustes y la
 ## ruleta también lo respetan).
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
-		get_viewport().set_input_as_handled()
+	MenuNav.back_on_cancel(self, event, _on_back_pressed)
 
 
 ## Desplazamiento con control o flechas. El foco solo recorre BOTONES y la
@@ -183,7 +185,7 @@ func _set_badge_step(value: float) -> void:
 
 # --- momentos compartidos ---------------------------------------------
 
-## El momento de pago (reclamar una misión, comprar un rango): cuenta el
+## El momento de pago (comprar un rango en la Armería): cuenta el
 ## saldo hacia arriba o abajo, hace destellar la fila en oro y reordena la
 ## lista cuando termina el destello.
 func payoff(row: Control, before: int, after: int, sound: StringName) -> void:
@@ -258,10 +260,7 @@ func _link_row_focus() -> Array[Button]:
 	var loop: Array[Control] = []
 	loop.append_array(buttons)
 	loop.append(_back_button)
-	for i in loop.size():
-		var here := loop[i]
-		here.focus_neighbor_top = here.get_path_to(loop[(i - 1 + loop.size()) % loop.size()])
-		here.focus_neighbor_bottom = here.get_path_to(loop[(i + 1) % loop.size()])
+	MenuFocus.link_loop(loop)
 	return buttons
 
 
@@ -325,6 +324,12 @@ func _tracks_shards() -> bool:
 ## porque con el deslizamiento apagado nadie más la llama.
 func _slides_in() -> bool:
 	return true
+
+
+## Indicaciones de botones extra bajo Volver, después de Elegir y Volver:
+## pares [acción o lista de acciones, texto] como los de InputHints.build.
+func _extra_hints() -> Array:
+	return []
 
 
 ## Llena la lista. Se llama al abrir y después de cada pago.

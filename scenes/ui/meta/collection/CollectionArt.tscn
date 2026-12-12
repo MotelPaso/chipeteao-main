@@ -1,8 +1,13 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/collection/collection_art.gd" id="1_art"]
 [ext_resource type="Script" path="res://scripts/ui/meta/collection/map_postcard.gd" id="2_postcard"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="3_display"]
+[ext_resource type="Shader" path="res://assets/ui/silhouette_blur.gdshader" id="4_blur"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_picture"]
+resource_local_to_scene = true
+shader = ExtResource("4_blur")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shackle"]
 draw_center = false
@@ -31,7 +36,7 @@ script = ExtResource("1_art")
 [node name="Postcard" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false
-editor_description = "Postal del mapa, dibujada con la paleta del bioma (grupo Postal)."
+editor_description = "Postal del mapa: la foto de assets/ui/maps/<id>.png (silueta oscura y borrosa si está sin descubrir), o un dibujo con la paleta del bioma si falta el PNG."
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -42,6 +47,19 @@ offset_right = -3.0
 offset_bottom = -3.0
 mouse_filter = 2
 script = ExtResource("2_postcard")
+
+[node name="Picture" type="TextureRect" parent="Postcard"]
+visible = false
+texture_filter = 4
+material = SubResource("ShaderMaterial_picture")
+editor_description = "La foto del mapa; la pone map_postcard.gd. Recorta sin deformar (Keep Aspect Covered) y su material la vuelve silueta si el mapa está sin descubrir."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
 [node name="Photo" type="TextureRect" parent="."]
 unique_name_in_owner = true
@@ -64,11 +82,13 @@ stretch_mode = 6
 unique_name_in_owner = true
 visible = false
 texture_filter = 4
-editor_description = "Icono de un objeto o de un tomo. Su aire lo pone collection_art.gd (icon_padding)."
+editor_description = "Icono de un objeto, un tomo, un arma o una evolución, centrado. Su lado lo pone collection_art.gd (icon_padding), con tope en el tamaño real de la textura."
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
@@ -76,7 +96,7 @@ stretch_mode = 5
 [node name="Glyph" type="Label" parent="."]
 unique_name_in_owner = true
 texture_filter = 2
-editor_description = "Sigla grande de un arma, o la inicial de un raider o enemigo sin foto. El tamaño lo pone collection_art.gd (glyph_height)."
+editor_description = "Inicial de un raider o enemigo mientras no hay foto. El tamaño lo pone collection_art.gd (glyph_height)."
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -90,27 +110,6 @@ theme_override_font_sizes/font_size = 34
 text = "R"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="Badge" type="Label" parent="."]
-unique_name_in_owner = true
-visible = false
-editor_description = "Sigla del objeto o del tomo, en la esquina."
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -8.0
-offset_top = -8.0
-offset_right = -8.0
-offset_bottom = -8.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-theme_type_variation = &"BadgeLabel"
-theme_override_font_sizes/font_size = 12
-text = "PA"
 
 [node name="Lock" type="Control" parent="."]
 unique_name_in_owner = true

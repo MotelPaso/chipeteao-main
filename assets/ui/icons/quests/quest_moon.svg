@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Incursiones: una luna creciente. Dibujo propio. -->
+  <g stroke="#15131a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M80 14 C52 16 30 38 30 66 C30 94 52 116 80 116 C92 116 102 112 110 106 C78 104 58 86 58 62 C58 40 72 22 92 16 C88 14 84 14 80 14 Z" fill="#ffd23f"/>
+<circle cx="56" cy="88" r="5" fill="#ffa62b" stroke-width="4"/>
+  </g>
+</svg>

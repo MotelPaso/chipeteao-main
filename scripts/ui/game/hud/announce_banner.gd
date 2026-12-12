@@ -30,12 +30,29 @@ extends Label
 @export_group("Letra")
 ## Espacio extra entre letras, en píxeles.
 @export var letter_spacing: int = 1
+@export_group("Co-op (franja)")
+## Tamaño de letra en la franja de la partida, en píxeles.
+@export var compact_font_size: int = 17
+## Contorno en la franja, en píxeles.
+@export var compact_outline_size: int = 5
+## Escala máxima del golpe del aviso de recompensa en la franja.
+@export var compact_major_pop_scale: float = 1.12
 
 var _tween: Tween
 
 
 func _ready() -> void:
 	add_theme_font_override("font", UiTheme.spaced_font(letter_spacing))
+
+
+## Pasa a la forma de la franja de co-op: una línea al centro de la franja.
+## La llama SeamStrip, que ya lo puso en su lugar.
+func set_compact() -> void:
+	major_pop_scale = compact_major_pop_scale
+	add_theme_font_size_override("font_size", compact_font_size)
+	add_theme_constant_override("outline_size", compact_outline_size)
+	pivot_offset = size * 0.5
+	resized.connect(func() -> void: pivot_offset = size * 0.5)
 
 
 ## Un cartel breve que se desvanece solo.

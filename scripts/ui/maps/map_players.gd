@@ -78,35 +78,35 @@ func _add_row(slot: int) -> void:
 	var box := HBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", row_separation)
-	_own(box)
+	MapSection.own(box)
 	add_child(box)
 	var tag := Label.new()
 	UiTheme.style_badge(tag, UiTheme.INK, MapDraw.player_color(slot))
-	_own(tag)
+	MapSection.own(tag)
 	box.add_child(tag)
 	var name_label := Label.new()
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.add_theme_color_override("font_color", name_color)
-	_own(name_label)
+	MapSection.own(name_label)
 	box.add_child(name_label)
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = bar_size
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
-	_own(bar)
+	MapSection.own(bar)
 	box.add_child(bar)
 	var fill := UiTheme.style_bar(bar, bar_color, bar_corner_radius)
 	var hp := Label.new()
 	hp.add_theme_color_override("font_color", name_color)
-	_own(hp)
+	MapSection.own(hp)
 	box.add_child(hp)
 	var points := Label.new()
 	points.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	points.add_theme_font_override("font", UiTheme.display_font())
 	points.add_theme_color_override("font_color", points_color)
-	_own(points)
+	MapSection.own(points)
 	box.add_child(points)
 	_rows.append({"tag": tag, "name": name_label, "bar": bar, "fill": fill, "hp": hp,
 			"points": points, "down": false})
@@ -164,10 +164,3 @@ func _fit_columns() -> void:
 	var show_names := size.x / float(columns) >= name_min_row_width
 	for row: Dictionary in _rows:
 		(row["name"] as Control).visible = show_names
-
-
-## Cada Control que se crea en código: nunca toma foco (Tab es ui_focus_next)
-## ni recibe el mouse (el mundo sigue vivo detrás).
-func _own(control: Control) -> void:
-	control.focus_mode = Control.FOCUS_NONE
-	control.mouse_filter = Control.MOUSE_FILTER_IGNORE

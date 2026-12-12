@@ -80,7 +80,7 @@ func setup(rows: Array[Dictionary]) -> void:
 		var box := HBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.add_theme_constant_override("separation", name_value_gap)
-		_own(box)
+		MapSection.own(box)
 		add_child(box)
 		var name_label := Label.new()
 		name_label.text = String(row.label)
@@ -88,12 +88,12 @@ func setup(rows: Array[Dictionary]) -> void:
 		# Un nombre largo se recorta con puntos antes que ensanchar la celda.
 		name_label.clip_text = true
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_own(name_label)
+		MapSection.own(name_label)
 		box.add_child(name_label)
 		var value_label := Label.new()
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value_label.add_theme_font_override("font", UiTheme.display_font())
-		_own(value_label)
+		MapSection.own(value_label)
 		box.add_child(value_label)
 		_cells.append({"box": box, "name": name_label, "value": value_label, "sign": 0})
 	_apply_look()
@@ -175,10 +175,3 @@ func _apply_look() -> void:
 func _fit_columns() -> void:
 	var minimum := compact_cell_min_width if compact else cell_min_width
 	columns = clampi(int(size.x / maxf(minimum, 1.0)), 1, max_columns)
-
-
-## Cada Control que se crea en código: nunca toma foco (Tab es ui_focus_next)
-## ni recibe el mouse (el mundo sigue vivo detrás).
-func _own(control: Control) -> void:
-	control.focus_mode = Control.FOCUS_NONE
-	control.mouse_filter = Control.MOUSE_FILTER_IGNORE

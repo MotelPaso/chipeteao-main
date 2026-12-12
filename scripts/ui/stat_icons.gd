@@ -57,15 +57,15 @@ const LABELS: Dictionary[String, String] = {
 	"gambling": "Azar",
 }
 
-## Texturas ya cargadas, por nombre de archivo.
+## Texturas ya cargadas (de aquí y de ItemIcons), por ruta res://.
 static var _cache: Dictionary[String, Texture2D] = {}
 
 
 ## El icono de ese stat. Nunca falla: sin fila propia devuelve el de respaldo,
 ## y null solo si tampoco existe el archivo de respaldo.
 static func texture(stat: String) -> Texture2D:
-	var icon := _load(String(ICON_FILES.get(stat, FALLBACK_FILE)))
-	return icon if icon != null else _load(FALLBACK_FILE)
+	var icon := load_cached(ICON_DIR + String(ICON_FILES.get(stat, FALLBACK_FILE)))
+	return icon if icon != null else load_cached(ICON_DIR + FALLBACK_FILE)
 
 
 ## Nombre que ve el jugador de ese stat, o el propio id si no tiene fila.
@@ -89,12 +89,12 @@ static func main_stats(effects: Array, limit: int = 2) -> Array[String]:
 	return stats
 
 
-static func _load(file_name: String) -> Texture2D:
-	if _cache.has(file_name):
-		return _cache[file_name]
-	var path := ICON_DIR + file_name
+## La textura en `path`, cargada una sola vez; null si no existe.
+static func load_cached(path: String) -> Texture2D:
+	if _cache.has(path):
+		return _cache[path]
 	var icon: Texture2D = null
 	if ResourceLoader.exists(path, "Texture2D"):
 		icon = load(path) as Texture2D
-	_cache[file_name] = icon
+	_cache[path] = icon
 	return icon

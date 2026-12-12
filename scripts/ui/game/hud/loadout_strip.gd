@@ -1,6 +1,7 @@
 class_name LoadoutStrip
 extends Container
-## Franja de equipo del jugador 1. HUD.tscn tiene dos, apiladas en LoadoutDock
+## Franja de equipo de un jugador. En co-op cada bloque (PlayerPanel.tscn)
+## tiene una de armas y tomos. En solitario HUD.tscn tiene dos, apiladas en LoadoutDock
 ## (abajo a la izquierda, crece hacia arriba y nunca llega a la barra de vida):
 ##   - BuildStrip, la fila de abajo: armas con su nivel, tomos con sus pilas y
 ##     con una línea de tinta entre grupo y grupo;
@@ -126,12 +127,14 @@ func gather_build(body: Node = null) -> Array[Dictionary]:
 					else UpgradePool.weapon_display_name(weapon.name)
 			entries.append({
 				"glyph": LoadoutTile.catalog_glyph(row, title),
-				"library": LoadoutTile.ICON_LIBRARY_WEAPONS,
+				"library": LoadoutTile.ICON_LIBRARY_EVOLUTIONS if weapon.evolved \
+						else LoadoutTile.ICON_LIBRARY_WEAPONS,
 				"entry_id": UpgradePool.weapon_id_for_node(weapon.name),
 				"color": evolved_weapon_color if weapon.evolved else weapon_color,
 				# Siempre el NIVEL del arma, también evolucionada (el borde ámbar
-				# ya dice que evolucionó).
-				"corner": UiTheme.WEAPON_LEVEL_ABBREV % weapon.upgrade_level,
+				# ya dice que evolucionó). Cuenta desde N1, como las cartas:
+				# upgrade_level es 0 al ganar el arma.
+				"corner": UiTheme.WEAPON_LEVEL_ABBREV % (weapon.upgrade_level + 1),
 				"tip": title, "icon": String(row.get("icon", "")),
 			})
 	var stats := PlayerStats.find_in(player)
@@ -208,6 +211,8 @@ func _fit(entries: Array[Dictionary]) -> Array[Dictionary]:
 		"library": String(entries[-1].get("library", "")),
 		"color": overflow_color, "corner": "", "icon": "",
 		"tip": overflow_tip_format % hidden,
+		# Es un contador, no un objeto: se lee su texto, nunca el escudo de reserva.
+		"text_only": true,
 	})
 	return fitted
 

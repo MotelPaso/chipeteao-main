@@ -1,62 +1,131 @@
 [gd_scene format=3 uid="uid://dp0oi6k0ab7op"]
 
 [ext_resource type="Script" uid="uid://0vip16s4242y" path="res://scripts/ui/game/upgrade_card_ui/upgrade_card.gd" id="1_card"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="2_display"]
 
 [node name="UpgradeCard" type="Button" unique_id=1780925708]
-custom_minimum_size = Vector2(230, 250)
+custom_minimum_size = Vector2(264, 352)
+focus_mode = 2
+mouse_default_cursor_shape = 2
 script = ExtResource("1_card")
 
-[node name="CardBox" type="VBoxContainer" parent="." unique_id=1986886296]
-layout_mode = 0
+[node name="Frame" type="Panel" parent="." unique_id=1316820371]
+unique_name_in_owner = true
+editor_description = "El marco de color de la carta (sticker: contorno de tinta y sombra dura). Es lo que gira y respira; sus hijos se mueven con él. Su StyleBox lo arma upgrade_card.gd con el grupo Marco de la raíz."
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = 14.0
-offset_right = -16.0
-offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
 
-[node name="RarityLabel" type="Label" parent="CardBox" unique_id=1105747527]
+[node name="Ring" type="Panel" parent="Frame" unique_id=1903395121]
 unique_name_in_owner = true
+editor_description = "Anillo de foco amarillo (UiTheme.focus_ring). Hijo del marco para girar con él."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="MarginContainer" parent="Frame" unique_id=1986886296]
+texture_filter = 2
+editor_description = "Texto e icono. Texture Filter: Linear suaviza el borde de las letras cuando la carta está girada."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="CardBox" type="VBoxContainer" parent="Frame/Content" unique_id=1580260321]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="RarityLabel" type="Label" parent="Frame/Content/CardBox" unique_id=1105747527]
+unique_name_in_owner = true
+editor_description = "Cinta de arriba: la rareza, o «Arma nueva» / «Tomo nuevo»."
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 14
-text = "COMÚN"
+theme_override_font_sizes/font_size = 17
+text = "ÉPICO"
 horizontal_alignment = 1
 
-[node name="Body" type="VBoxContainer" parent="CardBox" unique_id=1418736502]
+[node name="IconSlot" type="CenterContainer" parent="Frame/Content/CardBox" unique_id=1711950417]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="IconChip" type="PanelContainer" parent="Frame/Content/CardBox/IconSlot" unique_id=1462734102]
+unique_name_in_owner = true
+editor_description = "Ficha de papel del icono. Tamaño, color y contorno: grupo Icono de la raíz."
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Icon" type="TextureRect" parent="Frame/Content/CardBox/IconSlot/IconChip" unique_id=1235711131]
+unique_name_in_owner = true
+texture_filter = 4
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Glyph" type="Label" parent="Frame/Content/CardBox/IconSlot/IconChip" unique_id=1880431507]
+unique_name_in_owner = true
+editor_description = "Sigla del arma (campo glyph de WeaponCatalog): se ve cuando el arma no tiene icono."
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
+theme_override_fonts/font = ExtResource("2_display")
+theme_override_font_sizes/font_size = 44
+text = "EC"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Body" type="VBoxContainer" parent="Frame/Content/CardBox" unique_id=1418736502]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 theme_override_constants/separation = 10
+alignment = 1
 
-[node name="TitleLabel" type="Label" parent="CardBox/Body" unique_id=99162496]
+[node name="TitleLabel" type="Label" parent="Frame/Content/CardBox/Body" unique_id=99162496]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
+theme_override_fonts/font = ExtResource("2_display")
+theme_override_font_sizes/font_size = 28
 text = "Título"
 horizontal_alignment = 1
-autowrap_mode = 2
+autowrap_mode = 3
 
-[node name="DescLabel" type="Label" parent="CardBox/Body" unique_id=229451569]
+[node name="DescLabel" type="Label" parent="Frame/Content/CardBox/Body" unique_id=229451569]
 unique_name_in_owner = true
+editor_description = "Efecto con números («Daño 7 → 9») o, en un arma nueva, su descripción. Su tamaño de letra está en el grupo Texto de la raíz (uno para números, otro para descripciones)."
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.082, 0.075, 0.102, 1)
+theme_override_constants/line_spacing = -2
 text = "Descripción"
 horizontal_alignment = 1
 vertical_alignment = 1
-autowrap_mode = 2
+autowrap_mode = 3
 
-[node name="WeapLabel" type="Label" parent="CardBox" unique_id=539472152]
+[node name="WeapLabel" type="Label" parent="Frame/Content/CardBox" unique_id=539472152]
 unique_name_in_owner = true
+editor_description = "Chapa de abajo: el arma que mejora la carta y su nivel («Espada corta · N1 → N2»)."
 layout_mode = 2
-theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
-theme_override_font_sizes/font_size = 13
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 16
 text = "arma"
 horizontal_alignment = 1
 vertical_alignment = 1
