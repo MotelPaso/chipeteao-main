@@ -3,10 +3,11 @@ extends VBoxContainer
 ## Lobby de co-op local del selector de personaje (CoopLobby.tscn, 1-4
 ## jugadores): la fila "Jugadores" con los botones de cantidad y el aviso de
 ## controles, y la fila de slots, un botón por jugador con su raider; el
-## resaltado es el slot al que asigna el próximo clic en una carta. J1 juega
-## con teclado y mouse y cada jugador extra necesita su propio control, así
-## que la cantidad se valida contra los controles conectados y se achica sola
-## si uno se desconecta. Con 1 jugador todo es el flujo solo.
+## resaltado es el slot al que asigna el próximo clic en una carta. Con un
+## control por jugador todos juegan con control; si falta uno, J1 juega con
+## teclado y mouse. La cantidad se valida contra los controles conectados y
+## se achica sola si uno se desconecta. Mover un control dice qué jugador
+## será (ver _input). Con 1 jugador todo es el flujo solo.
 
 ## Cambió la cantidad de jugadores o el raider de un slot: el selector
 ## refresca las cartas y el texto de Iniciar.
@@ -39,11 +40,23 @@ signal slots_rebuilt
 ## Grosor del borde de los demás slots, en píxeles.
 @export var slot_idle_border_width: int = 2
 
+@export_group("Identificar controles")
+## Fuerza (0-1) de la vibración corta al identificar un control del grupo.
+@export_range(0.0, 1.0) var identify_rumble_strength: float = 0.5
+## Segundos de esa vibración.
+@export var identify_rumble_seconds: float = 0.2
+## Segundos mínimos entre dos avisos del mismo control.
+@export var identify_cooldown_seconds: float = 0.6
+## Escala del slot que destella al identificar su control.
+@export var identify_flash_scale: float = 1.15
+
 @export_group("Textos")
 ## Aviso cuando faltan controles (%d = controles que faltan, %d = jugadores).
 @export var missing_pads_format: String = "Conecta %d control(es) para %d jugadores"
 ## Aviso con 3-4 jugadores (%d = último jugador, %d = controles conectados).
 @export var party_hint_format: String = "J1 teclado+mouse · J2-J%d control · %d control(es)"
+## Aviso cuando hay un control por jugador (%d = jugadores, %d = controles).
+@export var all_pads_hint_format: String = "J1-J%d con control · %d control(es) · LB/RB: ¿qué jugador eres?"
 ## Aviso con 2 jugadores (%d = controles conectados).
 @export var duo_hint_format: String = "J1 teclado+mouse · J2 control · %d control(es)"
 ## Aviso en solo con controles conectados (%d = controles).
@@ -52,6 +65,15 @@ signal slots_rebuilt
 @export var no_pads_hint: String = "Conecta controles para co-op local"
 ## Texto de un botón de slot (%d = jugador, %s = raider).
 @export var slot_text_format: String = "J%d: %s"
+## Aviso al identificar un control del grupo: qué jugador será (%d = jugador).
+@export var pad_owner_format: String = "Ese control es J%d"
+## Aviso cuando se apagó un control que ya estaba (los Xbox se duermen
+## solos): sin él, J1 pasa al teclado y cada control cambia de jugador.
+@export var pad_dropped_hint_format: String = "¡Se apagó un control! Préndelo con el botón Xbox (hay %d de %d)"
+## Aviso al identificar un control que sobra en el grupo elegido.
+## Lo mismo, corto, pegado al aviso de identificar (%d = controles, %d = jugadores).
+@export var pad_dropped_short_format: String = "falta un control (hay %d de %d)"
+@export var pad_spare_text: String = "Ese control no juega (sobra)"
 ## Aviso al presionar Iniciar si se desconectó un control y queda uno solo.
 @export var lost_pad_solo_text: String = "Se desconectó un control — vuelves al modo solo"
 ## Mismo aviso cuando sigue habiendo grupo (%d = jugadores que quedan).
@@ -67,6 +89,16 @@ var _slot_buttons: Array[Button] = []
 ## Suscripción a Input guardada para soltarla en _exit_tree (Input sobrevive
 ## a esta escena).
 var _on_pads_changed: Callable
+## Último aviso de identificación por control (ms de Time.get_ticks_msec).
+var _identified_msec: Dictionary = {}
+## Más controles vistos a la vez (en este lobby o en el grupo de la partida
+## anterior), para notar si uno se apagó.
+var _pads_seen_max: int = 0
+## Grupo que eligió la gente: si se achicó porque un control se durmió,
+## vuelve a este tamaño cuando el control despierta.
+var _wanted_count: int = 1
+## Raider de cada slot que se quitó al achicar el grupo (slot -> id).
+var _dropped_characters: Dictionary = {}
 
 @onready var _players_row: HBoxContainer = %PlayersRow
 @onready var _slot_row: HBoxContainer = %SlotRow
@@ -77,6 +109,10 @@ var _on_pads_changed: Callable
 
 
 func _ready() -> void:
+	# Un control que se durmió en la pantalla final o en los menús también
+	# cuenta: el grupo anterior dice cuántos había.
+	if Coop.is_coop():
+		_pads_seen_max = Coop.party_pad_count()
 	if _count_buttons.size() != Coop.MAX_PLAYERS:
 		push_warning("CoopLobby: %d count buttons for Coop.MAX_PLAYERS=%d"
 				% [_count_buttons.size(), Coop.MAX_PLAYERS])
@@ -143,6 +179,7 @@ func assign(character_id: String) -> void:
 ## vuelve a validar.
 func restore_session() -> void:
 	_characters = Coop.character_ids.duplicate()
+	_wanted_count = Coop.player_count
 	_set_count(mini(Coop.player_count, _max_supported_players()), true)
 
 
@@ -161,8 +198,8 @@ func entrance_rows() -> Array[Control]:
 	return [_players_row, _slot_row]
 
 
-## Congela el grupo en el autoload Coop: slot 0 con teclado y mouse, el resto
-## un control conectado cada uno (en el orden del sistema); en solo se
+## Congela el grupo en el autoload Coop con los dispositivos de
+## slot_devices_for (un control por jugador, o J1 en teclado si falta uno); en solo se
 ## configura 1, así una sesión co-op anterior no se cuela. Normalmente
 ## joy_connection_changed ya achicó el grupo, pero un control puede morir
 ## entre esa señal y este clic: si faltan controles, achica el grupo, lo
@@ -175,9 +212,10 @@ func commit_party() -> bool:
 		_hint.text = lost_pad_solo_text if usable <= 1 \
 				else lost_pad_party_format % usable
 		return false
-	var slot_devices: Array[int] = [Coop.KEYBOARD_DEVICE]
-	for extra in range(1, _count):
-		slot_devices.append(pads[extra - 1])
+	# Con un control por jugador, J1 también juega con control (la feria es
+	# de 4 controles y nadie en el teclado). Si falta uno, J1 se queda con
+	# teclado y mouse como antes.
+	var slot_devices := slot_devices_for(_count, pads)
 	var slot_characters: Array[String] = []
 	if _count > 1:
 		for i in _count:
@@ -186,6 +224,74 @@ func commit_party() -> bool:
 		slot_characters.append(GameConfig.selected_character_id)
 	Coop.configure(_count, slot_devices, slot_characters)
 	return true
+
+
+## Dispositivo de cada jugador para un grupo de `count` con esos controles.
+## Con un control por jugador, J1 también usa control (en la feria nadie
+## juega en el teclado); si falta uno, J1 se queda con teclado y mouse. Los
+## controles van en orden de id, así lo que muestra el lobby al mover un
+## control es lo mismo que arma Iniciar.
+static func slot_devices_for(count: int, pads: Array[int]) -> Array[int]:
+	if count <= 1:
+		# Solo: el espacio de teclado acepta teclado y CUALQUIER control.
+		return [Coop.KEYBOARD_DEVICE]
+	var sorted_pads := pads.duplicate()
+	sorted_pads.sort()
+	var slot_devices: Array[int] = []
+	if sorted_pads.size() < count:
+		slot_devices.append(Coop.KEYBOARD_DEVICE)
+	for pad: int in sorted_pads:
+		if slot_devices.size() >= count:
+			break
+		slot_devices.append(pad)
+	return slot_devices
+
+
+## Botones con los que el menú ya hace algo: no identifican, así navegar no
+## hace vibrar ni tapa el aviso de abajo.
+const MENU_PAD_BUTTONS: Array[JoyButton] = [JOY_BUTTON_A, JOY_BUTTON_B,
+		JOY_BUTTON_START, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN,
+		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+
+
+## Con grupo elegido, apretar un botón que el menú no usa (LB, RB, X, Y...)
+## dice qué jugador será ese control: su slot destella, el control vibra un
+## momento y el aviso lo nombra. No se consume el evento.
+func _input(event: InputEvent) -> void:
+	if _count <= 1 or not is_visible_in_tree():
+		return
+	var button := event as InputEventJoypadButton
+	if button == null or not button.pressed or MENU_PAD_BUTTONS.has(button.button_index):
+		return
+	var device := button.device
+	var now := Time.get_ticks_msec()
+	if now - int(_identified_msec.get(device, -100000)) < int(identify_cooldown_seconds * 1000.0):
+		return
+	_identified_msec[device] = now
+	var slot := slot_devices_for(_count, Input.get_connected_joypads()).find(device)
+	_hint.text = pad_spare_text if slot == -1 else pad_owner_format % (slot + 1)
+	# El aviso de control dormido no se pierde por identificar otro.
+	var pads := Input.get_connected_joypads().size()
+	if _pads_dropped(pads):
+		_hint.text += " · " + pad_dropped_short_format % [pads, _count]
+	if slot == -1:
+		return
+	Input.start_joy_vibration(device, identify_rumble_strength * 0.5,
+			identify_rumble_strength, identify_rumble_seconds)
+	if slot < _slot_buttons.size():
+		var slot_button := _slot_buttons[slot]
+		slot_button.pivot_offset = slot_button.size * 0.5
+		# Comparte la ranura de tween de UiTheme.attach_motion, así el destello
+		# y el crecer al pasar el mouse no se pelean la escala.
+		UiTheme.kill_meta_tween(slot_button, &"ui_motion_tween")
+		var rest := slot_hover_grow if slot_button.has_focus() or slot_button.is_hovered() \
+				else 1.0
+		var tween := slot_button.create_tween()
+		tween.set_ignore_time_scale(true)
+		tween.tween_property(slot_button, "scale",
+				Vector2.ONE * identify_flash_scale, 0.08)
+		tween.tween_property(slot_button, "scale", Vector2.ONE * rest, 0.18)
+		slot_button.set_meta(&"ui_motion_tween", tween)
 
 
 ## J1 juega con teclado y mouse (o con cualquier control en solo); cada
@@ -202,14 +308,21 @@ func _on_count_pressed(count: int) -> void:
 		var missing := maxi(count - 1 - Input.get_connected_joypads().size(), 1)
 		_hint.text = missing_pads_format % [missing, count]
 		return
+	_wanted_count = count
 	_set_count(count)
 
 
 func _set_count(count: int, silent: bool = false) -> void:
 	_count = clampi(count, 1, Coop.MAX_PLAYERS)
 	# Llena los slots nuevos con la elección solo actual y limpia ids viejos
-	# o bloqueados.
+	# o bloqueados. Un slot que se quitó guarda su raider: si el grupo vuelve
+	# a crecer (un control dormido despertó), lo recupera.
+	for i in range(_count, _characters.size()):
+		_dropped_characters[i] = _characters[i]
+	var old_size := _characters.size()
 	_characters.resize(_count)
+	for i in range(old_size, _count):
+		_characters[i] = String(_dropped_characters.get(i, ""))
 	for i in _count:
 		# by_id, nunca by_id_or_default: un id que salió del catálogo hay que
 		# REEMPLAZARLO aquí, y la fila de respaldo reportaría el desbloqueo del
@@ -231,6 +344,10 @@ func _refresh_rows() -> void:
 		# Se desconectó un control en el lobby: vuelve a lo que funciona.
 		_set_count(supported, true)
 		return
+	if _count < _wanted_count and supported >= _wanted_count:
+		# El control volvió: el grupo recupera el tamaño que se eligió.
+		_set_count(_wanted_count, true)
+		return
 	for i in _count_buttons.size():
 		var count := i + 1
 		var selected := count == _count
@@ -244,7 +361,12 @@ func _refresh_rows() -> void:
 			for color_name: String in ["font_color", "font_hover_color", "font_focus_color"]:
 				button.add_theme_color_override(color_name, count_unusable_color)
 	var pads := Input.get_connected_joypads().size()
-	if _count > 2:
+	_pads_seen_max = maxi(_pads_seen_max, pads)
+	if _pads_dropped(pads):
+		_hint.text = pad_dropped_hint_format % [pads, _count]
+	elif _count > 1 and pads >= _count:
+		_hint.text = all_pads_hint_format % [_count, pads]
+	elif _count > 2:
 		_hint.text = party_hint_format % [_count, pads]
 	elif _count == 2:
 		# "J2-J2" se lee como un rango vacío: con dos jugadores se nombra el
@@ -295,3 +417,9 @@ func _refresh_slot_row() -> void:
 	if had_focus:
 		_slot_buttons[clampi(_editing_slot, 0, _slot_buttons.size() - 1)].grab_focus()
 	slots_rebuilt.emit()
+
+
+## Hay menos controles que jugadores, pero antes hubo suficientes: lo más
+## probable es que uno se haya dormido.
+func _pads_dropped(pads: int) -> bool:
+	return _count > 1 and pads < _count and _pads_seen_max >= _count

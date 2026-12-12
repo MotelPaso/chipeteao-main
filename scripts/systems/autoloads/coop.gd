@@ -48,6 +48,24 @@ const PAD_INTERACT_BUTTON := JOY_BUTTON_Y
 ## el mapa.
 const PAD_MAP_BUTTON := JOY_BUTTON_BACK
 
+## Aviso en pantalla mientras haya espacios sin control (%s = "J2" o
+## "J2 y J3").
+const PAD_LOST_FORMAT: String = "%s sin control: reconéctalo"
+## Aviso cuando ese espacio vuelve a tener control (%d = jugador).
+const PAD_KEYBOARD_LEFT_FORMAT: String = "%s sin control: usa teclado"
+const PAD_BACK_FORMAT: String = "%s: control conectado"
+## Cada cuántos segundos de juego se repite el aviso de un control que falta,
+## y cuántas veces como máximo por cada desconexión.
+const PAD_LOST_REPEAT_SECONDS: float = 15.0
+const PAD_LOST_REPEATS: int = 3
+## Lo que dura un cartel de controles antes de mostrar el siguiente.
+const PAD_BANNER_SECONDS: float = 3.5
+
+## El control de un espacio de co-op se desconectó (connected = false) o
+## volvió (true, quizás con otro id). La partida sigue; ese jugador queda
+## quieto hasta que vuelva.
+signal slot_pad_changed(slot: int, connected: bool)
+
 var player_count: int = 1
 ## Dispositivo por espacio: KEYBOARD_DEVICE o un id de control.
 var devices: Array[int] = [KEYBOARD_DEVICE]
@@ -59,11 +77,48 @@ var character_ids: Array[String] = []
 ## EnemyBase): una horda de 200 pregunta por el jugador más cercano en cada
 ## tick, así el array del grupo se arma una vez por tick y no por enemigo.
 var _players_snapshot: Array[Node3D] = []
+## Controles de la sesión que se desconectaron y no han vuelto (ver
+## is_device_lost). Se arma en configure() y lo mantiene joy_connection_changed.
+var _lost_devices: Array[int] = []
+## Control que tomó el espacio de teclado (J1 con teclado porque al empezar
+## faltaba un control, y el control se prendió en plena partida); -1 = ninguno.
+## Ese espacio sigue aceptando teclado y mouse además del control.
+var _keyboard_slot_pad: int = -1
+## Avisos de control esperando un HUD de partida (y que la pausa termine: este
+## autoload se detiene con el árbol, así el cartel no se pierde detrás del
+## menú de pausa o de las cartas).
+## Se guarda por espacio (no texto) para que un mismo jugador no salga dos
+## veces si desconecta y reconecta durante la pausa.
+var _pending_back: Array[int] = []
+var _pending_keyboard_left: Array[int] = []
+## HUD (instance id) al que ya se le avisó de los espacios sin control; uno
+## nuevo (otra partida, Reintentar) vuelve a recibir el aviso.
+var _hud_told_id: int = 0
+## Segundos de juego desde el último aviso de espacios sin control: otros
+## carteles lo tapan, así que se repite cada PAD_LOST_REPEAT_SECONDS, unas
+## pocas veces (alguien que se fue no debe tapar los carteles toda la partida).
+var _lost_told_ago: float = 0.0
+var _lost_repeats_left: int = 0
+## Segundos que faltan para que el cartel anterior de controles termine: los
+## avisos salen de a uno, así ninguno se corta ni tapa a otro.
+var _banner_wait: float = 0.0
 var _players_snapshot_frame: int = -1
+
+
+func _ready() -> void:
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	set_process(false)
 
 
 func is_coop() -> bool:
 	return player_count > 1
+
+
+## true si el control `device` de la sesión se desconectó y no ha vuelto (el
+## teclado nunca se pierde). Las pantallas que solo escuchan al control de un
+## jugador lo usan para no quedar trabadas si ese control se desconecta.
+func is_device_lost(device: int) -> bool:
+	return device != KEYBOARD_DEVICE and _lost_devices.has(device)
 
 
 ## La llama el lobby de selección justo antes de empezar una partida (y una
@@ -78,6 +133,19 @@ func configure(count: int, slot_devices: Array[int], slot_characters: Array[Stri
 	for slot: int in player_count:
 		resolved[slot] = slot_devices[slot] if slot < slot_devices.size() else KEYBOARD_DEVICE
 	devices = resolved
+	_lost_devices.clear()
+	_keyboard_slot_pad = -1
+	_pending_back.clear()
+	_pending_keyboard_left.clear()
+	_hud_told_id = 0
+	_lost_told_ago = 0.0
+	_lost_repeats_left = PAD_LOST_REPEATS
+	_banner_wait = 0.0
+	var connected := Input.get_connected_joypads()
+	for device: int in devices:
+		if device != KEYBOARD_DEVICE and not connected.has(device):
+			_lost_devices.append(device)
+	set_process(is_coop() and not _lost_slots().is_empty())
 	character_ids = slot_characters.duplicate()
 	character_ids.resize(player_count)
 	invalidate_players()
@@ -98,6 +166,35 @@ func device_for_slot(slot: int) -> int:
 	return devices[slot] if slot < devices.size() else KEYBOARD_DEVICE
 
 
+## true si en co-op la entrada de `device` (un id de control o
+## KEYBOARD_DEVICE para teclado y mouse) es del espacio `slot`.
+func slot_accepts_device(slot: int, device: int) -> bool:
+	var own := device_for_slot(slot)
+	if device == own:
+		return true
+	return own == KEYBOARD_DEVICE and _keyboard_slot_pad >= 0 and device == _keyboard_slot_pad
+
+
+## true si una pantalla que solo escucha al dueño de `slot` (las cartas de
+## mejora) debe dejar contestar a cualquiera: el espacio quedó sin control, o
+## es J1 en teclado y se le cayó el control que estaba usando (en la feria
+## nadie está en el teclado, así la carta no deja el juego detenido).
+func slot_pick_open(slot: int) -> bool:
+	if is_slot_lost(slot):
+		return true
+	return device_for_slot(slot) == KEYBOARD_DEVICE and _keyboard_slot_pad >= 0 \
+			and is_device_lost(_keyboard_slot_pad)
+
+
+## true si el espacio quedó sin con qué jugar: su control se desconectó (o el
+## control que tomó el espacio de teclado). Las pantallas que solo escuchan al
+## dueño dejan contestar a cualquiera mientras tanto.
+func is_slot_lost(slot: int) -> bool:
+	# El espacio del teclado nunca queda sin con qué jugar: si se le cae el
+	# control que adoptó, sigue con teclado y mouse.
+	return is_device_lost(device_for_slot(slot))
+
+
 ## Nombre de acción que debe leer un espacio. En solitario (y para un
 ## espacio fuera de rango) se usa la acción del proyecto, así siguen
 ## funcionando los atajos existentes y los eventos de cualquier control.
@@ -116,8 +213,8 @@ func look_vector(slot: int) -> Vector2:
 		return _pad_look(device)
 	if is_coop():
 		# En co-op el espacio de teclado es dueño del mouse; los controles son
-		# de los demás.
-		return Vector2.ZERO
+		# de los demás, salvo el que tomó este espacio en plena partida.
+		return _pad_look(_keyboard_slot_pad) if _keyboard_slot_pad >= 0 else Vector2.ZERO
 	var best := Vector2.ZERO
 	for pad: int in Input.get_connected_joypads():
 		var candidate := _pad_look(pad)
@@ -127,6 +224,10 @@ func look_vector(slot: int) -> Vector2:
 
 
 func _pad_look(device: int) -> Vector2:
+	if is_device_lost(device):
+		# Un control desconectado puede dejar su último valor de eje guardado:
+		# la cámara no debe seguir girando sola.
+		return Vector2.ZERO
 	var raw := Vector2(
 			Input.get_joy_axis(device, JOY_AXIS_RIGHT_X),
 			Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))
@@ -211,17 +312,179 @@ func _rebuild_slot_actions() -> void:
 	if not is_coop():
 		return
 	for slot: int in player_count:
-		var device := device_for_slot(slot)
-		for base: StringName in BASE_ACTIONS:
-			var slot_action := action(slot, base)
-			InputMap.add_action(slot_action, 0.5)
-			if device == KEYBOARD_DEVICE:
-				for event: InputEvent in InputMap.action_get_events(base):
-					if event is InputEventKey or event is InputEventMouseButton:
-						InputMap.action_add_event(slot_action, event.duplicate())
-			else:
-				for event: InputEvent in _pad_events_for(base, device):
+		_build_slot_actions(slot)
+
+
+## Crea las acciones de un espacio para su dispositivo actual (antes borra
+## las que tuviera, por si el control cambió de id al reconectarse).
+func _build_slot_actions(slot: int) -> void:
+	var device := device_for_slot(slot)
+	for base: StringName in BASE_ACTIONS:
+		var slot_action := action(slot, base)
+		if InputMap.has_action(slot_action):
+			InputMap.erase_action(slot_action)
+		InputMap.add_action(slot_action, 0.5)
+		if device == KEYBOARD_DEVICE:
+			for event: InputEvent in InputMap.action_get_events(base):
+				if event is InputEventKey or event is InputEventMouseButton:
+					InputMap.action_add_event(slot_action, event.duplicate())
+			if _keyboard_slot_pad >= 0:
+				for event: InputEvent in _pad_events_for(base, _keyboard_slot_pad):
 					InputMap.action_add_event(slot_action, event)
+		else:
+			for event: InputEvent in _pad_events_for(base, device):
+				InputMap.action_add_event(slot_action, event)
+
+
+# --- Controles que se desconectan en plena partida ---------------------------
+
+## Un control se desconecta: su espacio suelta todo lo que tenía apretado
+## (si no, ese jugador seguiría corriendo solo) y se avisa en pantalla hasta
+## que vuelva. Al volver, si trae el mismo id las acciones siguen sirviendo;
+## si Windows le da otro id, lo toma el primer espacio que perdió su control.
+## Un control nuevo sin espacio perdido toma el espacio de teclado, si hay
+## uno (en la feria nadie juega con teclado: J1 queda en teclado solo si un
+## control estaba apagado al apretar Iniciar).
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if not is_coop():
+		return
+	var slot := devices.find(device)
+	if slot == -1 and device == _keyboard_slot_pad:
+		slot = devices.find(KEYBOARD_DEVICE)
+	if not connected:
+		if slot == -1:
+			return
+		if not _lost_devices.has(device):
+			_lost_devices.append(device)
+		_pending_back.erase(slot)
+		if devices[slot] == KEYBOARD_DEVICE:
+			# J1 sigue con teclado: no se le sueltan las teclas que tiene
+			# apretadas (Godot ya limpia el estado del control que se fue).
+			if not _pending_keyboard_left.has(slot):
+				_pending_keyboard_left.append(slot)
+		else:
+			for base: StringName in BASE_ACTIONS:
+				var slot_action := action(slot, base)
+				if InputMap.has_action(slot_action):
+					Input.action_release(slot_action)
+			_hud_told_id = 0
+			_lost_repeats_left = PAD_LOST_REPEATS
+		set_process(true)
+		slot_pad_changed.emit(slot, false)
+		return
+	var was_lost := _lost_devices.has(device)
+	_lost_devices.erase(device)
+	if slot != -1 and not was_lost:
+		return
+	if slot == -1:
+		for candidate: int in player_count:
+			if devices[candidate] != KEYBOARD_DEVICE and is_device_lost(devices[candidate]):
+				slot = candidate
+				# El id viejo ya no es de nadie: si vuelve, es un control nuevo.
+				_lost_devices.erase(devices[slot])
+				devices[slot] = device
+				_build_slot_actions(slot)
+				break
+	if slot == -1:
+		var keyboard_slot := devices.find(KEYBOARD_DEVICE)
+		if keyboard_slot == -1 or (_keyboard_slot_pad >= 0 \
+				and not is_device_lost(_keyboard_slot_pad)):
+			return
+		slot = keyboard_slot
+		_keyboard_slot_pad = device
+		_build_slot_actions(slot)
+	# Un zumbido corto: con controles iguales, así quien lo prendió sabe que
+	# es el de ese jugador.
+	# Solo en partida: en el menú se confundiría con el zumbido del lobby.
+	if get_tree().get_first_node_in_group(&"hud") != null:
+		Input.start_joy_vibration(device, 0.3, 0.6, 0.3)
+	_pending_keyboard_left.erase(slot)
+	if not _pending_back.has(slot):
+		_pending_back.append(slot)
+	set_process(true)
+	slot_pad_changed.emit(slot, true)
+
+
+## Muestra los avisos cuando hay un HUD de partida y el juego no está en
+## pausa (este nodo se detiene con el árbol). Mientras falte algún control, un
+## HUD nuevo también recibe el aviso.
+func _process(delta: float) -> void:
+	# La espera del cartel anterior corre aunque no quede nada que decir: si
+	# no, quedaría congelada y el próximo aviso saldría 3,5 s tarde.
+	_banner_wait = maxf(_banner_wait - delta, 0.0)
+	var lost := _lost_slots()
+	if not is_coop() or (lost.is_empty() and _pending_back.is_empty() \
+			and _pending_keyboard_left.is_empty()):
+		if _banner_wait <= 0.0:
+			set_process(false)
+		return
+	# El HUD es un CanvasLayer; oculto (una escena del jefe) el cartel no se
+	# vería, así que el aviso espera.
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud == null or not bool(hud.get(&"visible")):
+		return
+	_lost_told_ago += delta
+	if _banner_wait > 0.0:
+		return
+	# Un aviso por cartel, una línea corta: announce reemplaza el texto y el
+	# cartel compacto de ui-v2 tiene una sola línea. Lo que falta va primero.
+	var line := ""
+	if not lost.is_empty() and (hud.get_instance_id() != _hud_told_id \
+			or (_lost_repeats_left > 0 and _lost_told_ago >= PAD_LOST_REPEAT_SECONDS)):
+		if hud.get_instance_id() == _hud_told_id:
+			_lost_repeats_left -= 1
+		_hud_told_id = hud.get_instance_id()
+		_lost_told_ago = 0.0
+		line = PAD_LOST_FORMAT % _slot_names(lost)
+	elif not _pending_keyboard_left.is_empty():
+		line = PAD_KEYBOARD_LEFT_FORMAT % _slot_names(_pending_keyboard_left)
+		_pending_keyboard_left.clear()
+	elif not _pending_back.is_empty():
+		var back: Array[int] = []
+		for slot: int in _pending_back:
+			if not lost.has(slot):
+				back.append(slot)
+		_pending_back.clear()
+		if not back.is_empty():
+			line = PAD_BACK_FORMAT % _slot_names(back)
+	if not line.is_empty():
+		hud.call(&"announce", line)
+		_banner_wait = PAD_BANNER_SECONDS
+	elif lost.is_empty():
+		set_process(false)
+
+
+## Controles que usaba el grupo: uno por espacio con control, más el que
+## adoptó el espacio de teclado. El lobby lo usa para notar uno dormido.
+func party_pad_count() -> int:
+	var count := 0
+	for device: int in devices:
+		if device != KEYBOARD_DEVICE:
+			count += 1
+	if _keyboard_slot_pad >= 0:
+		count += 1
+	return count
+
+
+## "J2", "J2 y J3", "J2, J3 y J4".
+func _slot_names(slots: Array[int]) -> String:
+	var sorted_slots := slots.duplicate()
+	sorted_slots.sort()
+	var names: Array[String] = []
+	for slot: int in sorted_slots:
+		names.append("J%d" % (slot + 1))
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, -1)) + " y " + names[-1]
+
+
+## Espacios que hoy no tienen con qué jugar.
+func _lost_slots() -> Array[int]:
+	var lost: Array[int] = []
+	for slot: int in player_count:
+		if is_slot_lost(slot):
+			lost.append(slot)
+	return lost
 
 
 func _clear_slot_actions() -> void:

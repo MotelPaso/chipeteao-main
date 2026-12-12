@@ -210,6 +210,9 @@ func _open(title: String, requested_recipient: Node = null) -> bool:
 		return false
 	get_tree().paused = true
 	_recipient = recipient
+	# En co-op contesta solo el control de quien recibe la carta.
+	_pick_gate.owner_slot = int(recipient.get("player_index")) \
+			if Coop.is_coop() else PickGate.ANY_SLOT
 	_show_player_tag()
 	_level_label.text = title
 	_roll()

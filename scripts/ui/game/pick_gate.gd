@@ -16,6 +16,8 @@ extends Node
 ## Los demás menús (pausa, vendedor, ruleta, menú principal) siguen con
 ## ui_accept y no usan esto.
 
+## owner_slot de "cualquier jugador" (el valor de solitario).
+const ANY_SLOT: int = -1
 ## Acción que elige (project.godot).
 const PICK_ACTION: StringName = &"ui_pick"
 ## Acción de aceptar de Godot: aquí se traga entera, así los botones no la ven.
@@ -43,6 +45,12 @@ var _opened_usec: int = 0
 var _hint_tween: Tween = null
 ## Botón aplastado con ui_pick que espera la soltada para elegir.
 var _held: BaseButton = null
+## Co-op: solo el control (o teclado y mouse) de este jugador (espacio de
+## Coop, desde 0) puede contestar la pantalla. ANY_SLOT = cualquiera, como en
+## solitario. Lo fija la pantalla dueña en cada apertura. Si ese jugador se
+## queda sin control, vuelve a contestar cualquiera, así la partida no queda
+## trabada.
+var owner_slot: int = ANY_SLOT
 
 
 ## La llama la pantalla cada vez que aparece (también entre elecciones
@@ -71,6 +79,13 @@ func _input(event: InputEvent) -> void:
 	var screen := get_parent() as CanvasLayer
 	if screen == null or not screen.visible:
 		return
+	if owner_slot != ANY_SLOT and Coop.is_coop() and not Coop.slot_pick_open(owner_slot):
+		var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+		var device := event.device if from_pad else Coop.KEYBOARD_DEVICE
+		if not Coop.slot_accepts_device(owner_slot, device):
+			# El control de otro jugador: ni elige ni mueve el foco.
+			get_viewport().set_input_as_handled()
+			return
 	var click := event as InputEventMouseButton
 	if click != null:
 		if click.pressed and not is_ready():
