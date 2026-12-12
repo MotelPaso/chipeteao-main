@@ -86,9 +86,21 @@ func deal(dim: CanvasItem, title: Control, cards: Array[UpgradeCard], quick: boo
 				.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Corta el reparto y el gesto en curso (el selector se pliega sin elegir).
+func stop() -> void:
+	for tween: Tween in [_deal_tween, _pick_tween]:
+		if tween != null and tween.is_valid():
+			tween.kill()
+
+
 ## La carta `index` da un golpe hacia arriba y las demás caen y se apagan;
-## `on_done` corre cuando termina el gesto.
+## `on_done` corre cuando termina el gesto. Si el reparto aún no terminó (una
+## elección rápida, o la primera carta que se marca sola), lo lleva a su final
+## de golpe: si no, sus tweens pelean con los del gesto y este no se ve.
 func pick(cards: Array[UpgradeCard], index: int, on_done: Callable) -> void:
+	if _deal_tween != null and _deal_tween.is_valid() and _deal_tween.is_running():
+		_deal_tween.custom_step(3600.0)
+		_deal_tween.kill()
 	if _pick_tween != null and _pick_tween.is_valid():
 		_pick_tween.kill()
 	_pick_tween = create_tween().set_parallel()

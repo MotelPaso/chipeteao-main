@@ -56,6 +56,12 @@ func _physics_process(delta: float) -> void:
 	_touch_enemies()
 
 
+## Para PartyPower: cada enemigo recibe un golpe por vuelta de cooldown (lo
+## toque el orbe que lo toque), así que a UN cuerpo le llega uno por vuelta.
+func focus_pulse_seconds() -> float:
+	return effective_cooldown()
+
+
 ## Presentación: avanza el reloj de la órbita y coloca los orbes en el mundo.
 func _update_ring(delta: float) -> void:
 	_angle = wrapf(_angle + orbit_speed * delta, 0.0, TAU)

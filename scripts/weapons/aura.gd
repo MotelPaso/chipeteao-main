@@ -28,6 +28,12 @@ var _rehit: Dictionary[int, float] = {}
 @onready var _disc: MeshInstance3D = $Disc
 
 
+## Para PartyPower: cada cuerpo recibe un golpe por vuelta de cooldown, así que
+## a UN cuerpo le llega un golpe por vuelta aunque el anillo toque a veinte.
+func focus_pulse_seconds() -> float:
+	return effective_cooldown()
+
+
 func _physics_process(delta: float) -> void:
 	var radius := reach()
 	_disc.global_position = global_position + Vector3.DOWN * disc_drop

@@ -7,9 +7,12 @@ extends RefCounted
 
 const OUTLINE_MATERIAL: ShaderMaterial = preload("res://assets/materials/outline.tres")
 
-## Copias con borde de los materiales compartidos de las mallas (id del
-## material original -> copia): una sola copia por material, no una por cuerpo.
-static var _outlined: Dictionary[int, Material] = {}
+## Copia con borde de cada material compartido de una malla, por instance id
+## del material: una sola copia por material, no una por cuerpo. Cada partida
+## recarga las escenas y sus materiales, así que la tabla suelta las copias de
+## materiales ya liberados cada vez que dobla su tamaño.
+static var _copies: Dictionary = {}
+static var _prune_at: int = 64
 
 
 ## Pone el borde a todas las mallas bajo `root` (y a `root` si es una malla).
@@ -61,9 +64,20 @@ static func _wants_outline(material: Material) -> bool:
 
 
 static func _outlined_copy(shared: Material) -> Material:
-	var key := shared.get_instance_id()
-	if not _outlined.has(key):
-		var copy := shared.duplicate() as Material
+	var id := shared.get_instance_id()
+	var copy: Material = _copies.get(id) as Material
+	if copy == null:
+		copy = shared.duplicate() as Material
 		copy.next_pass = OUTLINE_MATERIAL
-		_outlined[key] = copy
-	return _outlined[key]
+		_copies[id] = copy
+		if _copies.size() >= _prune_at:
+			_prune()
+	return copy
+
+
+## Suelta las copias cuyo material ya se liberó (un instance id no se repite).
+static func _prune() -> void:
+	for id: int in _copies.keys():
+		if not is_instance_id_valid(id):
+			_copies.erase(id)
+	_prune_at = maxi(64, _copies.size() * 2)

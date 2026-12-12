@@ -107,11 +107,13 @@ func handle_input(event: InputEvent, downed: bool) -> void:
 	if not _owns_mouse():
 		return
 	# Esc es del PauseMenu (Player se pausa con el árbol). Un clic vuelve a
-	# capturar el mouse si quedó libre durante la partida.
+	# capturar el mouse si quedó libre durante la partida, salvo mientras este
+	# jugador elige carta: en co-op la partida sigue y el clic es para las cartas.
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		_apply_look(event.relative)
 	elif event is InputEventMouseButton and event.pressed \
-			and Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+			and Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED \
+			and not _body.is_choosing_card():
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 

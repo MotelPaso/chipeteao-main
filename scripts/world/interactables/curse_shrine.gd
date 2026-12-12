@@ -85,6 +85,11 @@ func _reward_options(_keys: int) -> Array[Dictionary]:
 			"amount": amount,
 			"cost": cost,
 			"cost_amount": cost_amount,
+			# La dificultad se fija al ofrecer: en co-op se elige con la partida
+			# andando y la Sangre de demonio del anillo puede cambiar entretanto;
+			# se cobra lo que decía la carta.
+			"difficulty_cost": _difficulty_cost(cost_amount),
+			"base_difficulty": _base_difficulty(),
 		})
 	return options
 
@@ -122,8 +127,9 @@ func _difficulty_cost(amount: float) -> float:
 func _grant_choice(option: Dictionary, _keys: int, recipient: Node) -> String:
 	grant_boon(String(option.stat), float(option.amount))
 	var cost: Dictionary = option.cost
-	var difficulty_step := _pay_cost(cost, float(option.cost_amount), recipient)
-	var always := _base_difficulty() / 100.0
+	var difficulty_step := _pay_cost(cost, float(option.cost_amount), recipient,
+			float(option.get("difficulty_cost", _difficulty_cost(float(option.cost_amount)))))
+	var always := float(option.get("base_difficulty", _base_difficulty())) / 100.0
 	RunState.add_difficulty(always, "altars")
 	difficulty_step += always
 	RunState.demonic_uses += 1
@@ -135,12 +141,14 @@ func _grant_choice(option: Dictionary, _keys: int, recipient: Node) -> String:
 
 
 ## Una rama por kind de costo. Devuelve la fracción de DIFICULTAD sumada (0
-## para los demás kinds), que es lo que informa el log.
-func _pay_cost(cost: Dictionary, amount: float, recipient: Node) -> float:
+## para los demás kinds), que es lo que informa el log. difficulty_cost es el
+## costo de dificultad ya escalado que mostró la carta.
+func _pay_cost(cost: Dictionary, amount: float, recipient: Node,
+		difficulty_cost: float) -> float:
 	var fraction := amount / 100.0
 	match String(cost.kind):
 		"difficulty":
-			var step := _difficulty_cost(amount) / 100.0
+			var step := difficulty_cost / 100.0
 			RunState.add_difficulty(step, "altars")
 			return step
 		"sky_duration":

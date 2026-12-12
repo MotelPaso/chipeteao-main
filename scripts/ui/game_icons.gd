@@ -34,7 +34,7 @@ static func path(library: String, id: String) -> String:
 ## Ícono de `id` en esa biblioteca, o null si no tiene.
 static func texture(library: String, id: String) -> Texture2D:
 	var file := path(library, id)
-	return StatIcons.load_cached(file) if not file.is_empty() else null
+	return StatIcons.load_icon(file) if not file.is_empty() else null
 
 
 ## Ícono de `id` en esa biblioteca o, si no tiene, el escudo de reserva.
@@ -45,7 +45,7 @@ static func texture_or_fallback(library: String, id: String) -> Texture2D:
 
 ## El escudo de reserva.
 static func fallback() -> Texture2D:
-	return StatIcons.load_cached(FALLBACK_PATH)
+	return StatIcons.load_icon(FALLBACK_PATH)
 
 
 ## Ícono del arma con ese id (WeaponCatalog), o el de reserva.

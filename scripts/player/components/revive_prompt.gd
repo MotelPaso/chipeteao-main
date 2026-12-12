@@ -12,10 +12,15 @@ const PCT_UNSET: int = -2
 const INTERACT_TOKEN := "[Interactuar]"
 ## Centinela de "el botón nunca se pintó" (-1 ya es teclado).
 const DEVICE_UNSET: int = -2
+## "Los compañeros usan mandos de distinto tipo": el cartel va sin botón.
+const MIXED_DEVICE: int = -3
 
 @export_group("Textos")
 ## Texto mientras nadie lo está reviviendo.
 @export var down_text: String = "CAÍDO — mantén [Interactuar] cerca"
+## Texto sin botón, cuando los compañeros en pie usan mandos de distinto tipo
+## (o no queda nadie que pueda apretar).
+@export var down_mixed_text: String = "CAÍDO — acércate para revivir"
 ## Texto mientras un compañero lo revive; el porcentaje se agrega al final ("Reviviendo... 42%").
 @export var reviving_text: String = "Reviviendo..."
 
@@ -74,7 +79,10 @@ func refresh(rescuing: bool, progress: float, device: int = -1) -> void:
 	else:
 		modulate = down_color
 		_last_device = device
-		PromptGlyph3D.apply(self, down_text, device, "interact", INTERACT_TOKEN)
+		if device == MIXED_DEVICE:
+			PromptGlyph3D.plain(self, down_mixed_text)
+		else:
+			PromptGlyph3D.apply(self, down_text, device, "interact", INTERACT_TOKEN)
 
 
 ## Un mando nuevo (o el mismo número con otro mando): rehace el botón.

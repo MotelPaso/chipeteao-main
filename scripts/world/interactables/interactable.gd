@@ -107,6 +107,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Cada raider responde solo a SU acción (solo: la del proyecto; co-op: la
 	# copia de su slot), así el altar se resuelve para quien apretó.
 	for body: Node3D in live_players_in_range():
+		# Quien elige una carta sin pausa tiene el botón ocupado en el selector.
+		if body.has_method(&"is_choosing_card") and body.call(&"is_choosing_card"):
+			continue
 		var interact_name: StringName = &"interact"
 		if body.has_method(&"interact_action"):
 			interact_name = body.call(&"interact_action")

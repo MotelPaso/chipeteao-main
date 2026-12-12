@@ -85,7 +85,7 @@ func tick(delta: float) -> void:
 	var nearest_dist := INF
 	for node: Node in get_tree().get_nodes_in_group("player"):
 		var mate := node as Player
-		if mate == null or not mate.is_inside_tree():
+		if mate == null or not mate.is_inside_tree() or mate.is_choosing_card():
 			continue
 		var dist := _body.global_position.distance_to(mate.global_position)
 		if dist < nearest_dist:
@@ -106,13 +106,10 @@ func tick(delta: float) -> void:
 			return
 	else:
 		_progress = maxf(_progress - revive_decay_rate * delta, 0.0)
-	_prompt.refresh(rescuing, _progress,
-			PadGlyphs.device_for(nearest.player_index) if nearest != null
-			else Coop.KEYBOARD_DEVICE)
+	_prompt.refresh(rescuing, _progress, _sign_device(nearest, nearest_dist))
 
 
-## Mando (o teclado, -1) del compañero en pie más cercano: el cartel muestra
-## su botón de interactuar.
+## Dispositivo cuyo botón muestra el cartel al caer (ver _sign_device).
 func _nearest_mate_device() -> int:
 	var nearest: Player = null
 	var nearest_dist := INF
@@ -124,8 +121,36 @@ func _nearest_mate_device() -> int:
 		if dist < nearest_dist:
 			nearest_dist = dist
 			nearest = mate
-	return PadGlyphs.device_for(nearest.player_index) if nearest != null \
-			else Coop.KEYBOARD_DEVICE
+	return _sign_device(nearest, nearest_dist)
+
+
+## Mando (o teclado, -1) cuyo botón de interactuar muestra el cartel. Todas
+## las pantallas ven el mismo cartel 3D, así que solo lleva botón cuando todos
+## los que siguen en pie usan el mismo tipo de mando (un genérico cuenta como
+## Xbox: se le muestran esos botones); el estilo es el del más cercano. Si los
+## tipos se mezclan, o no queda nadie que pueda apretar, devuelve
+## RevivePrompt.MIXED_DEVICE (cartel sin botón): el tutorial ya le muestra a
+## cada uno su botón. Un compañero cuyo mando se desconectó no cuenta.
+func _sign_device(nearest: Player, _nearest_dist: float) -> int:
+	var device := RevivePrompt.MIXED_DEVICE
+	var family := &""
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		var mate := node as Player
+		if mate == null or mate == _body or not mate.is_inside_tree() \
+				or Coop.is_slot_lost(mate.player_index):
+			continue
+		var mate_device := PadGlyphs.device_for(mate.player_index)
+		var mate_family := PadKind.family_for(mate_device)
+		if mate_family == PadKind.GENERIC:
+			mate_family = PadKind.XBOX
+		if family == &"":
+			family = mate_family
+			device = mate_device
+		elif mate_family != family:
+			return RevivePrompt.MIXED_DEVICE
+		if mate == nearest:
+			device = mate_device
+	return device
 
 
 ## Pide a cada arma con campos en el suelo que los suelte. Parte opcional
@@ -145,3 +170,6 @@ func _revive(rescuer: Player = null) -> void:
 	# tools/verificar.sh cuenta las líneas "Player revived:".
 	print("Player revived: p%d by p%d" % [
 			_body.player_index, rescuer.player_index if rescuer != null else -1])
+	# El tutorial deja de mostrarle el aviso de rescate a quien ya rescató.
+	if rescuer != null:
+		get_tree().call_group(&"tutorial_hints", &"note_revive", rescuer.player_index)
