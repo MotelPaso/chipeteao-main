@@ -66,6 +66,10 @@ const MAX_MOUSE_SENSITIVITY := 2.0
 ## guarda el índice. Un guardado sin la llave juega en Alta.
 const DEFAULT_GRAPHICS_QUALITY := 0
 const MAX_GRAPHICS_QUALITY := 2
+## Reescalado al empezar: 0 = Auto (la escala de la calidad gráfica). Ver
+## FSR2_SCALE_BY_UPSCALER en settings_apply.gd para los demás.
+const DEFAULT_UPSCALER := 0
+const MAX_UPSCALER := 3
 
 ## Ids viejos de personaje -> id actual. load_from_disk traduce con esta tabla
 ## los personajes desbloqueados y comprados y los contadores runs_as_/wins_as_
@@ -126,6 +130,8 @@ var show_fps: bool = false
 var show_ground_cover: bool = true
 ## Índice del preset gráfico, 0..MAX_GRAPHICS_QUALITY (ver la const de arriba).
 var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
+## Índice del reescalado, 0..MAX_UPSCALER (0 Auto; 1-3 FSR 2, o MetalFX en Mac).
+var upscaler: int = DEFAULT_UPSCALER
 
 ## Búfer de la incursión: bump() suma aquí (como delta) y raise_to() en
 ## _run_highs (como máximo absoluto); los dos llegan a `counters` solo cuando
@@ -538,6 +544,7 @@ func _apply_defaults() -> void:
 	show_fps = false
 	show_ground_cover = true
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
+	upscaler = DEFAULT_UPSCALER
 
 
 ## Si "settings" falta o viene mal formado se quedan los valores que
@@ -560,6 +567,7 @@ func _load_settings(value: Variant) -> void:
 	graphics_quality = clampi(
 			_as_int(settings.get("graphics_quality"), DEFAULT_GRAPHICS_QUALITY),
 			0, MAX_GRAPHICS_QUALITY)
+	upscaler = clampi(_as_int(settings.get("upscaler"), DEFAULT_UPSCALER), 0, MAX_UPSCALER)
 
 
 ## El libro que se guarda. Solo escribe `counters`: lo pendiente en el búfer
@@ -583,6 +591,7 @@ func _to_save_dict() -> Dictionary[String, Variant]:
 			"show_fps": show_fps,
 			"show_ground_cover": show_ground_cover,
 			"graphics_quality": graphics_quality,
+			"upscaler": upscaler,
 		},
 	}
 

@@ -423,6 +423,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Player 1 / P1 | Jugador 1 / J1 (NUNCA «P1») |
 | Show FPS | Mostrar FPS (FPS no se traduce ni se declina) |
 | graphics quality | calidad gráfica (iteración 64; los tres niveles son adjetivos femeninos que concuerdan con «calidad»: Alta, Media, Baja — nunca «High/Medium/Low» ni «Ultra») |
+| upscaling (FSR 2 / MetalFX) | reescalado (opciones: Auto, Calidad, Equilibrado, Rendimiento; los nombres de AMD en español. «FSR 2» y «MetalFX» no se traducen) |
 | jump | salto (mid-air jump = salto en el aire) |
 | power-up | power-up (con guion, invariable en plural: «power-up»/«power-ups») |
 
@@ -742,6 +743,8 @@ evolución.
 | `Show FPS` | Mostrar FPS |
 | `%d FPS` | %d FPS |
 | `Graphics quality` | Calidad gráfica |
+| `Upscaling` | Reescalado |
+| `Auto` / `Quality` / `Balanced` / `Performance` (upscaling) | Auto / Calidad / Equilibrado / Rendimiento |
 | `High` (quality) | Alta |
 | `Medium` (quality) | Media |
 | `Low` (quality) | Baja |

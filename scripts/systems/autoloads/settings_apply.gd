@@ -1,7 +1,7 @@
 extends Node
 ## Autoload "Settings": el único que APLICA los ajustes guardados en
 ## SaveData (volumen de efectos, ambiente y música, sensibilidad del mouse,
-## pantalla completa, contador de FPS, vegetación del suelo, calidad gráfica).
+## pantalla completa, contador de FPS, vegetación del suelo, calidad gráfica y reescalado).
 ## Va después de Sfx para que existan los buses de código, y antes de
 ## cargar cualquier escena para que buses y modo de ventana estén bien desde
 ## el primer frame. El panel de ajustes escribe por la API set_* de aquí, que
@@ -46,6 +46,19 @@ const MSAA_BY_QUALITY: Array[int] = [-1, Viewport.MSAA_2X, Viewport.MSAA_DISABLE
 ## SplitScreen.build mete cada una en este grupo y la calidad se aplica
 ## también al grupo.
 const WORLD_VIEW_GROUP := &"world_views"
+
+## --- Reescalado temporal (FSR 2 / MetalFX) ---------------------------------
+## Índice = SaveData.upscaler: 0 Auto, 1 Calidad, 2 Equilibrado, 3 Rendimiento.
+## Auto deja la escala de la calidad gráfica (FSR 1 bajo la nativa). Los otros
+## dibujan el 3D a esta fracción de la ventana y lo reconstruyen con los
+## cuadros anteriores: MetalFX temporal en Mac (driver Metal) y FSR 2.2 en el
+## resto. En 4K se ve casi nativo y le pide mucho menos a la gráfica. Las
+## fracciones son las de AMD (1.5x, 1.7x y 2x por eje). Solo alivia a la GPU:
+## la lógica del juego (CPU) no cambia.
+const FSR2_SCALE_BY_UPSCALER: Array[float] = [-1.0, 0.67, 0.59, 0.5]
+## Nitidez del filtro de FSR 2 (0 = la más nítida, 2 = sin filtro). Solo rige
+## con reescalado temporal; Auto usa la del proyecto.
+const FSR2_SHARPNESS := 0.2
 ## Dónde guarda un sol la configuración de sombras de su arena, para que
 ## volver a Alta la restaure en vez de adivinar los valores del motor.
 const SUN_AUTHORED_META := &"authored_sun_shadow"
@@ -143,27 +156,75 @@ func set_graphics_quality(quality: int) -> void:
 	_request_save()
 
 
-## La escala 3D de la calidad actual (1.0 = nativa).
+func set_upscaler(upscaler: int) -> void:
+	SaveData.upscaler = clampi(upscaler, 0, SaveData.MAX_UPSCALER)
+	apply_graphics()
+	_request_save()
+
+
+## True si el reescalado elegido es temporal (cualquier opción menos Auto) y
+## esta máquina lo puede hacer. FSR 2 y MetalFX existen solo en Forward+: si
+## Godot arrancó en Compatibilidad (la red cuando no hay Vulkan, D3D12 ni
+## Metal) o en Mobile, se queda en Auto, que ahí al menos conserva el MSAA.
+static func uses_temporal_upscaler() -> bool:
+	return SaveData.upscaler > 0 and temporal_upscaler_available()
+
+
+## True si esta máquina puede reescalar en el tiempo: solo con Forward+. El
+## panel apaga las tres opciones temporales cuando no.
+static func temporal_upscaler_available() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+## El reescalador temporal de esta máquina: MetalFX temporal con el driver
+## Metal (Mac con Apple Silicon) si la gráfica lo trae, FSR 2.2 en cualquier
+## otro caso. Se pregunta antes porque, sin MetalFX temporal, Godot no cae a
+## FSR 2 sino a MetalFX espacial, que no suaviza bordes (y el MSAA ya va
+## apagado).
+static func temporal_scaling_mode() -> Viewport.Scaling3DMode:
+	if RenderingServer.get_current_rendering_driver_name() == "metal":
+		var device := RenderingServer.get_rendering_device()
+		if device != null and device.has_feature(RenderingDevice.SUPPORTS_METALFX_TEMPORAL):
+			return Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
+	return Viewport.SCALING_3D_MODE_FSR2
+
+
+## La escala 3D en efecto (1.0 = nativa): la del reescalado temporal si está
+## en uso, si no la de la calidad actual.
 static func render_scale() -> float:
+	if uses_temporal_upscaler():
+		return FSR2_SCALE_BY_UPSCALER[clampi(SaveData.upscaler, 1,
+				FSR2_SCALE_BY_UPSCALER.size() - 1)]
 	return RENDER_SCALE_BY_QUALITY[clampi(SaveData.graphics_quality, 0,
 			RENDER_SCALE_BY_QUALITY.size() - 1)]
 
 
-## Da a un viewport la escala 3D de la calidad. FSR 1 bajo la nativa (un
-## reescalador espacial que funciona en todo driver Forward+, Metal
-## incluido) y bilineal simple en 1.0, donde no se escala nada.
+## Da a un viewport la escala 3D en efecto. Con reescalado temporal, MetalFX
+## o FSR 2 con FSR2_SHARPNESS. En Auto, FSR 1 bajo la nativa (un reescalador
+## espacial que funciona en todo driver Forward+, Metal incluido) con la
+## nitidez del proyecto, y bilineal simple en 1.0, donde no se escala nada.
 static func apply_render_scale(viewport: Viewport) -> void:
 	if viewport == null:
 		return
 	var scale := render_scale()
 	viewport.scaling_3d_scale = scale
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 \
-			else Viewport.SCALING_3D_MODE_BILINEAR
+	if uses_temporal_upscaler():
+		viewport.scaling_3d_mode = temporal_scaling_mode()
+		viewport.fsr_sharpness = FSR2_SHARPNESS
+	else:
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 \
+				else Viewport.SCALING_3D_MODE_BILINEAR
+		viewport.fsr_sharpness = float(ProjectSettings.get_setting(
+				"rendering/scaling_3d/fsr_sharpness", 0.2))
 
 
-## El MSAA 3D de la calidad actual (el del proyecto en Alta), para el raíz y
-## para cada vista de pantalla dividida.
+## El MSAA 3D del viewport raíz en la calidad actual (el del proyecto en Alta).
+## Con reescalado temporal va apagado: FSR 2 y MetalFX ya suavizan los
+## bordes con su propio antialiasing temporal (MetalFX ni lo admite), y el
+## MSAA encima solo cuesta.
 static func msaa_3d() -> int:
+	if uses_temporal_upscaler():
+		return Viewport.MSAA_DISABLED
 	var msaa: int = MSAA_BY_QUALITY[clampi(SaveData.graphics_quality, 0,
 			MSAA_BY_QUALITY.size() - 1)]
 	if msaa < 0:
@@ -199,12 +260,19 @@ static func _apply_bus_volume(bus_name: StringName, value: float) -> void:
 ## Pública para el harness de soak, que apunta SaveData a su propio guardado
 ## después de que este autoload ya aplicó el del jugador.
 func apply_graphics() -> void:
-	var msaa := msaa_3d() as Viewport.MSAA
-	apply_render_scale(get_tree().root)
-	get_tree().root.msaa_3d = msaa
+	var root := get_tree().root
+	# El orden importa en Mac: cada setter reconfigura los búferes, y MetalFX
+	# temporal con MSAA encendido avisa por consola. Al entrar al modo
+	# temporal se apaga el MSAA antes de cambiar el modo; al salir, el modo
+	# cambia antes de volver a prender el MSAA.
+	if uses_temporal_upscaler():
+		root.msaa_3d = msaa_3d() as Viewport.MSAA
+		apply_render_scale(root)
+	else:
+		apply_render_scale(root)
+		root.msaa_3d = msaa_3d() as Viewport.MSAA
 	for node: Node in get_tree().get_nodes_in_group(WORLD_VIEW_GROUP):
 		apply_render_scale(node as Viewport)
-		(node as Viewport).msaa_3d = msaa
 	_apply_sun_shadows()
 
 

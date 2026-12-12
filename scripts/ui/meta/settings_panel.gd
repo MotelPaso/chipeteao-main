@@ -57,6 +57,11 @@ const VOLUME_MAX := 100.0
 @export var slider_fill_edge_lighten: float = 0.3
 ## Cuánto se aclara el agarrador con el mouse encima (0-1).
 @export var slider_grabber_hover_lighten: float = 0.25
+## Ayuda de Calidad, Equilibrado y Rendimiento: con ellos la escala del 3D la
+## fija el reescalado, y la calidad gráfica solo cambia las sombras del sol.
+@export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en los Mac con Apple Silicon). Mientras esté activo, la calidad gráfica solo cambia las sombras."
+## Ayuda de esas tres opciones cuando el juego no corre con Forward+.
+@export_multiline var upscale_unavailable_tooltip: String = "No disponible: el reescalado temporal necesita el renderizador Forward+."
 
 @onready var _panel: PanelContainer = %Panel
 @onready var _sfx_slider: HSlider = %SfxSlider
@@ -76,6 +81,11 @@ const VOLUME_MAX := 100.0
 ## más que estilizar y recorrer con control.
 @onready var _quality_buttons: Array[Button] = [%QualityHigh as Button,
 		%QualityMedium as Button, %QualityLow as Button]
+## Reescalado: un botón por índice de SaveData.upscaler (Auto, y Calidad,
+## Equilibrado, Rendimiento con FSR 2 o MetalFX), en su propio ButtonGroup.
+@onready var _upscale_buttons: Array[Button] = [%UpscaleAuto as Button,
+		%UpscaleQuality as Button, %UpscaleBalanced as Button,
+		%UpscalePerformance as Button]
 @onready var _back_button: Button = %BackButton
 @onready var _dim: ColorRect = $Dim
 @onready var _title_label: Label = %TitleLabel
@@ -99,6 +109,11 @@ func _ready() -> void:
 		var button := _quality_buttons[index]
 		button.button_group = quality_group
 		button.toggled.connect(_on_quality_toggled.bind(index))
+	var upscale_group := ButtonGroup.new()
+	for index in _upscale_buttons.size():
+		var button := _upscale_buttons[index]
+		button.button_group = upscale_group
+		button.toggled.connect(_on_upscale_toggled.bind(index))
 	_back_button.pressed.connect(close)
 	_link_focus()
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
@@ -173,9 +188,27 @@ func _refresh_controls() -> void:
 	_ground_check.set_pressed_no_signal(SaveData.show_ground_cover)
 	for index in _quality_buttons.size():
 		_quality_buttons[index].set_pressed_no_signal(index == SaveData.graphics_quality)
+	# Sin Forward+ las opciones temporales no hacen nada (el juego queda en
+	# Auto): se ven apagadas y el panel muestra Auto, que es lo que corre.
+	var temporal_ok := Settings.temporal_upscaler_available()
+	var shown_upscaler := SaveData.upscaler if temporal_ok else 0
+	for index in _upscale_buttons.size():
+		var button := _upscale_buttons[index]
+		if index > 0:
+			button.disabled = not temporal_ok
+			# Apagado tampoco recibe el foco: izquierda/derecha desde Auto no
+			# debe caer en una opción que no hace nada.
+			button.focus_mode = Control.FOCUS_ALL if temporal_ok else Control.FOCUS_NONE
+			button.tooltip_text = upscale_temporal_tooltip if temporal_ok \
+					else upscale_unavailable_tooltip
+		button.set_pressed_no_signal(index == shown_upscaler)
+	if not temporal_ok:
+		var auto := _upscale_buttons[0]
+		auto.focus_neighbor_left = NodePath(".")
+		auto.focus_neighbor_right = NodePath(".")
 	_refresh_sensitivity_label(_sensitivity_slider.value)
 	_refresh_volume_labels()
-	_aim_at_chosen_quality()
+	_aim_at_chosen_buttons()
 
 
 ## Navegación con control y teclado, cableada a mano. Con la búsqueda
@@ -184,38 +217,51 @@ func _refresh_controls() -> void:
 ## quedan más cerca que las filas de arriba). Cada fila nombra a sus vecinos
 ## y la columna da la vuelta, así que el foco nunca sale del panel:
 ##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Pantalla completa ↕ FPS
-##   ↕ Pasto y piedras ↕ Calidad (Alta ↔ Media ↔ Baja) ↕ Volver ↕ (de vuelta a Efectos)
+##   ↕ Pasto y piedras ↕ Calidad (Alta ↔ Media ↔ Baja)
+##   ↕ Reescalado (Auto ↔ Calidad ↔ Equilibrado ↔ Rendimiento) ↕ Volver
+##   ↕ (de vuelta a Efectos)
 ## Izquierda/derecha sobre un slider mueve su valor (lo hace HSlider); sobre
 ## un control simple no va a ningún lado en vez de salir del panel.
 func _link_focus() -> void:
 	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
 			_sensitivity_slider, _fullscreen_check, _fps_check, _ground_check,
-			_quality_buttons[0], _back_button]
+			_quality_buttons[0], _upscale_buttons[0], _back_button]
 	MenuFocus.link_loop(column, true)
 	for here in column:
 		MenuFocus.wire(here, SIDE_LEFT, here)
 		MenuFocus.wire(here, SIDE_RIGHT, here)
-	# La fila de calidad: todos sus botones comparten las filas de arriba y de
-	# abajo, e izquierda/derecha recorren la fila sin salirse de ella.
-	for i in _quality_buttons.size():
-		var button := _quality_buttons[i]
-		MenuFocus.wire(button, SIDE_TOP, _ground_check)
-		MenuFocus.wire(button, SIDE_BOTTOM, _back_button)
-		MenuFocus.wire(button, SIDE_LEFT, _quality_buttons[maxi(i - 1, 0)])
-		MenuFocus.wire(button, SIDE_RIGHT,
-				_quality_buttons[mini(i + 1, _quality_buttons.size() - 1)])
-	_aim_at_chosen_quality()
+	_link_button_row(_quality_buttons, _ground_check, _upscale_buttons[0])
+	_link_button_row(_upscale_buttons, _quality_buttons[0], _back_button)
+	_aim_at_chosen_buttons()
 
 
-## Entrar a la fila de calidad desde arriba o abajo cae en el preset que
-## está ENCENDIDO, no siempre en Alta.
-func _aim_at_chosen_quality() -> void:
-	var chosen := _quality_buttons[0]
+static func _link_button_row(row: Array[Button], above: Control, below: Control) -> void:
+	for i in row.size():
+		var button := row[i]
+		MenuFocus.wire(button, SIDE_TOP, above)
+		MenuFocus.wire(button, SIDE_BOTTOM, below)
+		MenuFocus.wire(button, SIDE_LEFT, row[maxi(i - 1, 0)])
+		MenuFocus.wire(button, SIDE_RIGHT, row[mini(i + 1, row.size() - 1)])
+
+
+## Entrar a una fila de botones desde arriba o abajo cae en la opción que
+## está ENCENDIDA, no siempre en la primera.
+func _aim_at_chosen_buttons() -> void:
+	var quality := _chosen(_quality_buttons)
+	var upscale := _chosen(_upscale_buttons)
+	MenuFocus.wire(_ground_check, SIDE_BOTTOM, quality)
+	for button in _upscale_buttons:
+		MenuFocus.wire(button, SIDE_TOP, quality)
 	for button in _quality_buttons:
+		MenuFocus.wire(button, SIDE_BOTTOM, upscale)
+	MenuFocus.wire(_back_button, SIDE_TOP, upscale)
+
+
+static func _chosen(row: Array[Button]) -> Button:
+	for button in row:
 		if button.button_pressed:
-			chosen = button
-	MenuFocus.wire(_ground_check, SIDE_BOTTOM, chosen)
-	MenuFocus.wire(_back_button, SIDE_TOP, chosen)
+			return button
+	return row[0]
 
 
 func _refresh_sensitivity_label(value: float) -> void:
@@ -267,7 +313,13 @@ func _on_ground_toggled(on: bool) -> void:
 func _on_quality_toggled(on: bool, index: int) -> void:
 	if on:
 		Settings.set_graphics_quality(index)
-		_aim_at_chosen_quality()
+		_aim_at_chosen_buttons()
+
+
+func _on_upscale_toggled(on: bool, index: int) -> void:
+	if on:
+		Settings.set_upscaler(index)
+		_aim_at_chosen_buttons()
 
 
 ## Los límites de los sliders salen del código que acota los valores
@@ -314,9 +366,9 @@ func _apply_styles() -> void:
 	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
 		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	# Calidad: el preset elegido usa el estado seleccionado de UiTheme
+	# Los presets elegidos usan el estado seleccionado de UiTheme
 	# (amarillo con tinta); el foco sigue siendo el anillo.
-	for button: Button in _quality_buttons:
+	for button: Button in _quality_buttons + _upscale_buttons:
 		UiTheme.style_choice(button)
 	UiRoles.style_title(_title_label)
 	UiRoles.secondary(_back_button)

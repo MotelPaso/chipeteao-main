@@ -397,6 +397,9 @@ class Driver extends Node:
 					_fail("no %QualityMedium / %QualityHigh under the settings panel")
 					return false
 				var quality_before := SaveData.graphics_quality
+				# Las escalas de abajo son las de la calidad: valen en Auto.
+				var upscaler_at_start := SaveData.upscaler
+				Settings.set_upscaler(0)
 				medium.button_pressed = true
 				if SaveData.graphics_quality != 1 or high.button_pressed \
 						or not is_equal_approx(get_tree().root.scaling_3d_scale, 0.75):
@@ -409,6 +412,54 @@ class Driver extends Node:
 					_fail("pressing %%QualityHigh left quality=%d scale=%.2f" % [
 							SaveData.graphics_quality, get_tree().root.scaling_3d_scale])
 					return false
+				Settings.set_graphics_quality(quality_before)
+				# Reescalado: Calidad debe poner el reescalador temporal (FSR 2, o
+				# MetalFX en Mac) a 0.67 sin MSAA en el viewport raíz, y Auto debe
+				# devolver la escala y el modo de la calidad.
+				var fsr_quality := panel.get_node_or_null("%UpscaleQuality") as Button
+				var fsr_auto := panel.get_node_or_null("%UpscaleAuto") as Button
+				if fsr_quality == null or fsr_auto == null:
+					_fail("no %UpscaleQuality / %UpscaleAuto under the settings panel")
+					return false
+				var upscaler_before := upscaler_at_start
+				var root := get_tree().root
+				if fsr_quality.disabled != not Settings.temporal_upscaler_available() \
+						or not fsr_quality.is_visible_in_tree():
+					_fail("%%UpscaleQuality disabled=%s visible=%s with method %s" % [
+							fsr_quality.disabled, fsr_quality.is_visible_in_tree(),
+							RenderingServer.get_current_rendering_method()])
+					return false
+				if not Settings.temporal_upscaler_available():
+					# Sin Forward+ no hay reescalado temporal que probar.
+					Settings.set_upscaler(upscaler_before)
+					Settings.set_graphics_quality(quality_before)
+					_phase = 2
+					return false
+				# En Alta, para saber sin consultar a Settings qué debe devolver
+				# Auto: escala nativa, bilineal y el MSAA del proyecto.
+				Settings.set_graphics_quality(0)
+				var project_msaa := int(ProjectSettings.get_setting(
+						"rendering/anti_aliasing/quality/msaa_3d", 0))
+				fsr_quality.button_pressed = true
+				if SaveData.upscaler != 1 or fsr_auto.button_pressed \
+						or root.scaling_3d_mode not in [Viewport.SCALING_3D_MODE_FSR2,
+								Viewport.SCALING_3D_MODE_METALFX_TEMPORAL] \
+						or not is_equal_approx(root.scaling_3d_scale, 0.67) \
+						or root.msaa_3d != Viewport.MSAA_DISABLED:
+					_fail("pressing %%UpscaleQuality left upscaler=%d mode=%d scale=%.2f msaa=%d" % [
+							SaveData.upscaler, root.scaling_3d_mode, root.scaling_3d_scale,
+							root.msaa_3d])
+					return false
+				fsr_auto.button_pressed = true
+				if SaveData.upscaler != 0 \
+						or root.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR \
+						or not is_equal_approx(root.scaling_3d_scale, 1.0) \
+						or root.msaa_3d != project_msaa:
+					_fail("pressing %%UpscaleAuto at Alta left upscaler=%d mode=%d scale=%.2f msaa=%d" % [
+							SaveData.upscaler, root.scaling_3d_mode, root.scaling_3d_scale,
+							root.msaa_3d])
+					return false
+				Settings.set_upscaler(upscaler_before)
 				Settings.set_graphics_quality(quality_before)
 				_phase = 2
 				return false
