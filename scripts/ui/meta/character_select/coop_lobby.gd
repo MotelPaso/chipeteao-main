@@ -27,6 +27,8 @@ signal slots_rebuilt
 @export var slot_button_size: Vector2 = Vector2(150, 36)
 ## Tamaño de fuente del texto de un slot.
 @export var slot_font_size: int = 16
+## Ancho máximo del ícono del mando en cada botón de slot.
+@export var slot_icon_width: int = 22
 ## Escala de un botón de slot al pasar el mouse.
 @export var slot_hover_grow: float = 1.05
 ## Cuánto se aclara el tinte del raider para el texto del slot en edición (0-1).
@@ -56,6 +58,8 @@ signal slots_rebuilt
 ## Aviso con 3-4 jugadores (%d = último jugador, %d = controles conectados).
 @export var party_hint_format: String = "J1 teclado+mouse · J2-J%d control · %d control(es)"
 ## Aviso cuando hay un control por jugador (%d = jugadores, %d = controles).
+## "LB/RB" se cambia por los gatillos de los mandos conectados ("L1/R1" en
+## PlayStation, "L/R" en Switch).
 @export var all_pads_hint_format: String = "J1-J%d con control · %d control(es) · LB/RB: ¿qué jugador eres?"
 ## Aviso con 2 jugadores (%d = controles conectados).
 @export var duo_hint_format: String = "J1 teclado+mouse · J2 control · %d control(es)"
@@ -67,12 +71,15 @@ signal slots_rebuilt
 @export var slot_text_format: String = "J%d: %s"
 ## Aviso al identificar un control del grupo: qué jugador será (%d = jugador).
 @export var pad_owner_format: String = "Ese control es J%d"
+## Lo mismo cuando se sabe qué mando es (%s = DualSense, Xbox, Switch...;
+## %d = jugador).
+@export var pad_owner_named_format: String = "Ese control (%s) es J%d"
 ## Aviso cuando se apagó un control que ya estaba (los Xbox se duermen
 ## solos): sin él, J1 pasa al teclado y cada control cambia de jugador.
-@export var pad_dropped_hint_format: String = "¡Se apagó un control! Préndelo con el botón Xbox (hay %d de %d)"
-## Aviso al identificar un control que sobra en el grupo elegido.
+@export var pad_dropped_hint_format: String = "¡Se apagó un control! Préndelo con el botón del centro (hay %d de %d)"
 ## Lo mismo, corto, pegado al aviso de identificar (%d = controles, %d = jugadores).
 @export var pad_dropped_short_format: String = "falta un control (hay %d de %d)"
+## Aviso al identificar un control que sobra en el grupo elegido.
 @export var pad_spare_text: String = "Ese control no juega (sobra)"
 ## Aviso al presionar Iniciar si se desconectó un control y queda uno solo.
 @export var lost_pad_solo_text: String = "Se desconectó un control — vuelves al modo solo"
@@ -269,7 +276,12 @@ func _input(event: InputEvent) -> void:
 		return
 	_identified_msec[device] = now
 	var slot := slot_devices_for(_count, Input.get_connected_joypads()).find(device)
-	_hint.text = pad_spare_text if slot == -1 else pad_owner_format % (slot + 1)
+	if slot == -1:
+		_hint.text = pad_spare_text
+	elif PadKind.family_for(device) == PadKind.GENERIC:
+		_hint.text = pad_owner_format % (slot + 1)
+	else:
+		_hint.text = pad_owner_named_format % [PadKind.display_name(device), slot + 1]
 	# El aviso de control dormido no se pierde por identificar otro.
 	var pads := Input.get_connected_joypads().size()
 	if _pads_dropped(pads):
@@ -365,7 +377,7 @@ func _refresh_rows() -> void:
 	if _pads_dropped(pads):
 		_hint.text = pad_dropped_hint_format % [pads, _count]
 	elif _count > 1 and pads >= _count:
-		_hint.text = all_pads_hint_format % [_count, pads]
+		_hint.text = (all_pads_hint_format % [_count, pads]).replace("LB/RB", _shoulders_text())
 	elif _count > 2:
 		_hint.text = party_hint_format % [_count, pads]
 	elif _count == 2:
@@ -394,12 +406,22 @@ func _refresh_slot_row() -> void:
 	if _count <= 1:
 		slots_rebuilt.emit()
 		return
+	var devices := slot_devices_for(_count, Input.get_connected_joypads())
 	for slot in _count:
 		var slot_button := Button.new()
 		slot_button.custom_minimum_size = slot_button_size
 		var character := CharacterCatalog.by_id_or_default(_characters[slot])
 		slot_button.text = slot_text_format % [slot + 1, String(character.display_name)]
 		slot_button.add_theme_font_size_override("font_size", slot_font_size)
+		# El botón de confirmar del mando de ese jugador (Cruz, A, B de
+		# Nintendo, Enter): se ve de un vistazo quién tiene qué mando.
+		var device: int = devices[slot] if slot < devices.size() else Coop.KEYBOARD_DEVICE
+		var badge := PadGlyphs.texture_for_device(device, "ui_accept")
+		if badge != null:
+			slot_button.icon = badge
+			slot_button.expand_icon = false
+			slot_button.add_theme_constant_override("icon_max_width", slot_icon_width)
+			slot_button.tooltip_text = PadKind.display_name(device)
 		slot_button.pressed.connect(func() -> void:
 			_editing_slot = slot
 			Sfx.play(&"card_pick")
@@ -417,6 +439,17 @@ func _refresh_slot_row() -> void:
 	if had_focus:
 		_slot_buttons[clampi(_editing_slot, 0, _slot_buttons.size() - 1)].grab_focus()
 	slots_rebuilt.emit()
+
+
+## "LB/RB", "L1/R1", "L/R" según los mandos conectados, sin repetir.
+func _shoulders_text() -> String:
+	var parts: PackedStringArray = []
+	for fam: StringName in PadGlyphs.connected_families():
+		var names: Dictionary = PadGlyphs._NAMES[fam]
+		var pair := "%s/%s" % [names[JOY_BUTTON_LEFT_SHOULDER], names[JOY_BUTTON_RIGHT_SHOULDER]]
+		if not parts.has(pair):
+			parts.append(pair)
+	return " o ".join(parts) if not parts.is_empty() else "LB/RB"
 
 
 ## Hay menos controles que jugadores, pero antes hubo suficientes: lo más

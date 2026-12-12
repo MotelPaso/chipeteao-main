@@ -27,6 +27,11 @@ const HINT_GAP := 22
 ## caen sobre el fondo 3D de la partida y de los menús.
 const TEXT_COLOR := UiTheme.TEXT_NORMAL
 const TEXT_OUTLINE := 4
+## `device` de build(): seguir al último dispositivo usado (menús).
+const FOLLOW_LAST := -2
+
+## Dispositivo fijo de esta fila (-1 teclado, 0+ un mando) o FOLLOW_LAST.
+var _device: int = FOLLOW_LAST
 
 
 func _ready() -> void:
@@ -35,25 +40,29 @@ func _ready() -> void:
 
 
 ## Una fila centrada de indicaciones que nunca toma el mouse ni el foco.
-## `hints` es una lista de pares [acción o lista de acciones, texto].
-static func build(hints: Array) -> InputHints:
+## `hints` es una lista de pares [acción o lista de acciones, texto]. Con
+## `device` (-1 teclado, 0+ un mando) los íconos son siempre los de ese
+## dispositivo, por ejemplo los del jugador que elige carta en co-op; por
+## defecto siguen la regla de arriba (mando conectado o teclado).
+static func build(hints: Array, device: int = FOLLOW_LAST) -> InputHints:
 	var row := InputHints.new()
+	row._device = device
 	row.name = "InputHints"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", HINT_GAP)
 	for hint: Array in hints:
 		var actions: Array = hint[0] if hint[0] is Array else [hint[0]]
-		row.add_child(_prompt(actions, String(hint[1])))
+		row.add_child(_prompt(actions, String(hint[1]), device))
 	return row
 
 
-static func _prompt(actions: Array, text: String) -> HBoxContainer:
+static func _prompt(actions: Array, text: String, device: int = FOLLOW_LAST) -> HBoxContainer:
 	var prompt := HBoxContainer.new()
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt.add_theme_constant_override("separation", ICON_GAP)
 	for action: Variant in actions:
-		prompt.add_child(_icon(String(action)))
+		prompt.add_child(_icon(String(action), device))
 	var label := Label.new()
 	label.text = text
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -66,7 +75,7 @@ static func _prompt(actions: Array, text: String) -> HBoxContainer:
 	return prompt
 
 
-static func _icon(action: String) -> TextureRect:
+static func _icon(action: String, device: int = FOLLOW_LAST) -> TextureRect:
 	var icon := TextureRect.new()
 	# El servidor de pantalla headless (tools/verificar.sh corre todos los
 	# harness con --headless) no traduce una tecla física a keycode, y el
@@ -76,6 +85,12 @@ static func _icon(action: String) -> TextureRect:
 	if DisplayServer.get_name() != "headless":
 		var texture := ControllerIconTexture.new()
 		texture.path = action
+		if device == Coop.KEYBOARD_DEVICE:
+			texture.force_type = ControllerIconTexture.ForceType.KEYBOARD_MOUSE
+		elif device >= 0:
+			texture.force_type = ControllerIconTexture.ForceType.CONTROLLER
+			texture.force_device = mini(device, ControllerIconTexture.ForceDevice.ANY - 1) \
+					as ControllerIconTexture.ForceDevice
 		icon.texture = texture
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -84,13 +99,15 @@ static func _icon(action: String) -> TextureRect:
 	return icon
 
 
-func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+func _on_joy_connection_changed(_joy: int, _connected: bool) -> void:
 	_apply_device()
 
 
 ## Con algún mando conectado fuerza los glifos de mando; sin mando deja que el
-## addon muestre el teclado.
+## addon muestre el teclado. Una fila con dispositivo fijo no cambia.
 func _apply_device() -> void:
+	if _device != FOLLOW_LAST:
+		return
 	var force := ControllerIconTexture.ForceType.NONE
 	if not Input.get_connected_joypads().is_empty():
 		force = ControllerIconTexture.ForceType.CONTROLLER

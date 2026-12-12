@@ -56,8 +56,9 @@ func _ready() -> void:
 
 ## Arma la indicación de saltar: `action` es la acción ya resuelta para el
 ## primer jugador y `text` lo que dice al lado.
-func set_skip_hint(action: String, text: String) -> void:
-	_skip_hint.add_child(InputHints.build([[action, text]]))
+func set_skip_hint(action: String, text: String,
+		device: int = InputHints.FOLLOW_LAST) -> void:
+	_skip_hint.add_child(InputHints.build([[action, text]], device))
 	_skip_hint.move_child(_skip_bar, -1)
 
 

@@ -57,7 +57,7 @@ func set_downed(down: bool) -> void:
 		# frame y pausa el árbol: un cartel mostrado ahora quedaría encima de
 		# la pantalla de fin (es no_depth_test).
 		if not get_tree().get_nodes_in_group("player").is_empty():
-			_prompt.open()
+			_prompt.open(_nearest_mate_device())
 	else:
 		_body.remove_from_group("downed_players")
 		_body.add_to_group("player")
@@ -80,11 +80,18 @@ func tick(delta: float) -> void:
 	# Se guarda QUIÉN rescata: el log lo nombra, y así el soak distingue un
 	# rescate real de un raider que volvió solo.
 	var rescuer: Player = null
+	# El cartel muestra el botón del compañero en pie más cercano.
+	var nearest: Player = null
+	var nearest_dist := INF
 	for node: Node in get_tree().get_nodes_in_group("player"):
 		var mate := node as Player
 		if mate == null or not mate.is_inside_tree():
 			continue
-		if _body.global_position.distance_to(mate.global_position) > revive_radius:
+		var dist := _body.global_position.distance_to(mate.global_position)
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest = mate
+		if dist > revive_radius:
 			continue
 		if Input.is_action_pressed(mate.interact_action()):
 			rescuing = true
@@ -99,7 +106,26 @@ func tick(delta: float) -> void:
 			return
 	else:
 		_progress = maxf(_progress - revive_decay_rate * delta, 0.0)
-	_prompt.refresh(rescuing, _progress)
+	_prompt.refresh(rescuing, _progress,
+			PadGlyphs.device_for(nearest.player_index) if nearest != null
+			else Coop.KEYBOARD_DEVICE)
+
+
+## Mando (o teclado, -1) del compañero en pie más cercano: el cartel muestra
+## su botón de interactuar.
+func _nearest_mate_device() -> int:
+	var nearest: Player = null
+	var nearest_dist := INF
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		var mate := node as Player
+		if mate == null or mate == _body or not mate.is_inside_tree():
+			continue
+		var dist := _body.global_position.distance_to(mate.global_position)
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest = mate
+	return PadGlyphs.device_for(nearest.player_index) if nearest != null \
+			else Coop.KEYBOARD_DEVICE
 
 
 ## Pide a cada arma con campos en el suelo que los suelte. Parte opcional

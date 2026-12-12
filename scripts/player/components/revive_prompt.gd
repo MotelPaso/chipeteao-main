@@ -7,6 +7,11 @@ extends Label3D
 
 ## Centinela de "el cartel nunca se pintó", distinto de "nadie lo revive" (-1).
 const PCT_UNSET: int = -2
+## Marca de down_text que se cambia por el botón de interactuar del compañero
+## más cercano (Cruz, A, B, E...).
+const INTERACT_TOKEN := "[Interactuar]"
+## Centinela de "el botón nunca se pintó" (-1 ya es teclado).
+const DEVICE_UNSET: int = -2
 
 @export_group("Textos")
 ## Texto mientras nadie lo está reviviendo.
@@ -22,6 +27,8 @@ const PCT_UNSET: int = -2
 
 ## Último porcentaje entero pintado (-1 = nadie lo revive).
 var _last_pct: int = PCT_UNSET
+## Dispositivo cuyo botón muestra el cartel (-1 = teclado).
+var _last_device: int = DEVICE_UNSET
 
 
 func _ready() -> void:
@@ -31,27 +38,51 @@ func _ready() -> void:
 	outline_modulate = UiTheme.INK
 
 
-## Muestra el cartel en el estado "caído".
-func open() -> void:
+func _enter_tree() -> void:
+	if not PadGlyphs.changed.is_connected(_on_glyphs_changed):
+		PadGlyphs.changed.connect(_on_glyphs_changed)
+
+
+func _exit_tree() -> void:
+	if PadGlyphs.changed.is_connected(_on_glyphs_changed):
+		PadGlyphs.changed.disconnect(_on_glyphs_changed)
+
+
+## Muestra el cartel en el estado "caído" con el botón de `device`, el mando
+## del compañero más cercano (-1 = teclado).
+func open(device: int = -1) -> void:
 	visible = true
 	_last_pct = PCT_UNSET
-	refresh(false, 0.0)
+	_last_device = DEVICE_UNSET
+	refresh(false, 0.0, device)
 
 
-## Pinta el estado actual; `progress` va de 0 a 1. El texto solo cambia por
-## porcentaje entero (~33 pasos en todo el rescate), así los demás ticks no
-## arman el String.
-func refresh(rescuing: bool, progress: float) -> void:
+## Pinta el estado actual; `progress` va de 0 a 1 y `device` es el mando (o
+## -1, teclado) del compañero más cercano, cuyo botón muestra el cartel. El
+## texto solo cambia por porcentaje entero (~33 pasos en todo el rescate) o
+## si cambia el compañero, así los demás ticks no arman el String.
+func refresh(rescuing: bool, progress: float, device: int = -1) -> void:
 	var pct := roundi(progress * 100.0) if rescuing else -1
-	if pct == _last_pct:
+	if pct == _last_pct and (rescuing or device == _last_device):
 		return
 	_last_pct = pct
 	if rescuing:
-		text = "%s %d%%" % [reviving_text, pct]
 		modulate = reviving_color
+		PromptGlyph3D.plain(self, "%s %d%%" % [reviving_text, pct])
+		# Al soltar, el botón se vuelve a pintar.
+		_last_device = DEVICE_UNSET
 	else:
-		text = down_text
 		modulate = down_color
+		_last_device = device
+		PromptGlyph3D.apply(self, down_text, device, "interact", INTERACT_TOKEN)
+
+
+## Un mando nuevo (o el mismo número con otro mando): rehace el botón.
+func _on_glyphs_changed() -> void:
+	if visible and _last_pct == -1:
+		var device := _last_device
+		_last_pct = PCT_UNSET
+		refresh(false, 0.0, device if device != DEVICE_UNSET else -1)
 
 
 func close() -> void:

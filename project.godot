@@ -30,6 +30,7 @@ Settings="*res://scripts/systems/autoloads/settings_apply.gd"
 Pools="*res://scripts/systems/autoloads/pools.gd"
 ScreenFade="*res://scripts/ui/screen_fade.gd"
 ControllerIcons="*res://addons/controller_icons/ControllerIcons.gd"
+PadGlyphs="*res://scripts/systems/autoloads/pad_glyphs.gd"
 MenuBackdrop="*res://scripts/ui/menu/menu_backdrop.gd"
 
 [display]

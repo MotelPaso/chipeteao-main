@@ -98,7 +98,9 @@ func _ready() -> void:
 	_entrance.flash_requested.connect(_overlay.flash)
 	_rebirth.shake_requested.connect(_rebirth_camera.shake)
 	_rebirth.flash_requested.connect(_overlay.flash)
-	_overlay.set_skip_hint(String(Coop.action(0, skip_action_name)), skip_hint_text)
+	# En co-op salta J1: el ícono es el de su mando (o su teclado).
+	_overlay.set_skip_hint(String(Coop.action(0, skip_action_name)), skip_hint_text,
+			PadGlyphs.device_for(0) if Coop.is_coop() else InputHints.FOLLOW_LAST)
 	_song = _music
 	set_process(false)
 

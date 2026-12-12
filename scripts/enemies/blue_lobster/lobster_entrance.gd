@@ -105,7 +105,9 @@ var _title: String = ""
 func _ready() -> void:
 	add_to_group(GROUP)
 	_camera.add_to_group(CAMERA_GROUP)
-	_overlay.set_skip_hint(String(Coop.action(0, skip_action_name)), skip_hint_text)
+	# En co-op salta J1: el ícono es el de su mando (o su teclado).
+	_overlay.set_skip_hint(String(Coop.action(0, skip_action_name)), skip_hint_text,
+			PadGlyphs.device_for(0) if Coop.is_coop() else InputHints.FOLLOW_LAST)
 	set_process(false)
 
 
