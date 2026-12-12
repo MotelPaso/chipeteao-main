@@ -201,7 +201,7 @@ func _standoff(bounds: Node3D, near: Vector2) -> Vector2:
 func _save(stem: String) -> void:
 	for frame in SETTLE_FRAMES:
 		await RenderingServer.frame_post_draw
-	var image := get_viewport().get_texture().get_image()
+	var image := Settings.viewport_image(get_viewport())
 	var path := _dir.path_join(stem + ".png")
 	var error := image.save_png(path)
 	if error != OK:

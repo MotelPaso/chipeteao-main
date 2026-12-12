@@ -2059,6 +2059,27 @@ con otro renderizador el juego queda en Auto y el panel muestra esas opciones
 apagadas. La línea `Graphics:` imprime la escala real del raíz, así que con
 reescalado temporal dice 0.67, 0.59 o 0.50.
 
+**HDR automático** (Ajustes → «HDR automático», `SaveData.hdr`, guardado como
+`settings.hdr`, encendido por defecto): `SettingsApply._refresh_hdr()` pide
+salida HDR (`Window.hdr_output_requested` del raíz) solo si
+`hdr_available()`: la plataforma la trae (`FEATURE_HDR_OUTPUT`) y la pantalla
+de la ventana la admite ahora (`window_is_hdr_output_supported()`). En Windows
+eso exige el HDR de Windows activado y el driver D3D12 (Godot 4.7 no saca HDR
+con Vulkan en Windows; el proyecto usa Vulkan por defecto, así que hay que
+lanzar con `--rendering-driver d3d12` o poner
+`rendering/rendering_device/driver.windows="d3d12"`); en Mac, Metal en una
+pantalla EDR. En una pantalla SDR no se pide nada, porque pedir HDR obliga al
+raíz a dibujar el 2D en lineal. Se revisa cada `HDR_POLL_SECONDS` (2 s) y con
+`output_max_linear_value_changed`. Mientras la ventana saca HDR de verdad
+(`_hdr_look`), cada `WorldEnvironment` que dibuja el raíz pasa de Filmic (que
+no aprovecha HDR) a AgX con `HDR_AGX_EXPOSURE_SCALE`, `HDR_AGX_CONTRAST` y
+`HDR_AGX_WHITE`, que dejan los medios tonos como con Filmic; el tonemap
+original queda en la meta `sdr_tonemap` y vuelve exacto al apagar. Las
+arenas que entran después lo reciben por `node_added`, y las vistas de
+pantalla dividida reciben `use_hdr_2d`. Los retratos 3D de los menús siguen en
+SDR. Al arrancar se imprime `Graphics: hdr_supported=%s driver=%s` y en cada
+cambio `Graphics: hdr=%s max_linear=%.2f` (y la señal `hdr_changed`, que usa el panel).
+
 ## La horda en PCs modestos
 
 El equipo juega en PCs con Windows, gráficas integradas y GTX 10xx. Con 300 a

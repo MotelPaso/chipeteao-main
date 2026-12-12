@@ -319,5 +319,5 @@ func _shoot(stem: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _frames(20)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(
+	Settings.viewport_image(get_viewport()).save_png(
 			dir.path_join("select_%s.png" % stem))

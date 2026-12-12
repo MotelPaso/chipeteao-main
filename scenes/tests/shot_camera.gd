@@ -151,8 +151,7 @@ func final_shot() -> void:
 func _frame() -> Image:
 	if not is_instance_valid(_viewport):
 		return null
-	var texture := _viewport.get_texture()
-	return texture.get_image() if texture != null else null
+	return Settings.viewport_image(_viewport)
 
 
 func _write(image: Image, stem: String) -> void:

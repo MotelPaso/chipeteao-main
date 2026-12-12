@@ -114,7 +114,7 @@ func _shoot_moment(moment: String) -> void:
 func _save(stem: String) -> void:
 	for frame: int in SETTLE_FRAMES:
 		await RenderingServer.frame_post_draw
-	var image := _viewport.get_texture().get_image()
+	var image := Settings.viewport_image(_viewport)
 	var path := "%s/%s.png" % [_dir, stem]
 	if image == null or image.save_png(path) != OK:
 		push_warning("ViewShots: cannot write '%s'" % path)

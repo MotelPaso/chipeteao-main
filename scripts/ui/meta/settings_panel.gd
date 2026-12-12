@@ -62,6 +62,12 @@ const VOLUME_MAX := 100.0
 @export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en los Mac con Apple Silicon). Mientras esté activo, la calidad gráfica solo cambia las sombras."
 ## Ayuda de esas tres opciones cuando el juego no corre con Forward+.
 @export_multiline var upscale_unavailable_tooltip: String = "No disponible: el reescalado temporal necesita el renderizador Forward+."
+## Ayuda de «HDR automático» mientras el juego se ve en HDR.
+@export_multiline var hdr_on_tooltip: String = "La pantalla tiene HDR activo y el juego lo está usando: las luces fuertes brillan más que el blanco normal."
+## Ayuda de «HDR automático» cuando esta pantalla no saca HDR ahora.
+@export_multiline var hdr_off_tooltip: String = "El juego usa HDR solo si la pantalla lo admite y está activado (en Windows: Configuración > Pantalla > Usar HDR, con D3D12). Ahora se ve como siempre."
+## Ayuda de «HDR automático» cuando el jugador lo apagó.
+@export_multiline var hdr_disabled_tooltip: String = "Apagado: el juego se ve en SDR aunque la pantalla tenga HDR."
 
 @onready var _panel: PanelContainer = %Panel
 @onready var _sfx_slider: HSlider = %SfxSlider
@@ -73,6 +79,7 @@ const VOLUME_MAX := 100.0
 @onready var _ambient_value: Label = %AmbientValue
 @onready var _music_value: Label = %MusicValue
 @onready var _fullscreen_check: CheckButton = %FullscreenCheck
+@onready var _hdr_check: CheckButton = %HdrCheck
 @onready var _fps_check: CheckButton = %FpsCheck
 @onready var _ground_check: CheckButton = %GroundCheck
 ## Preset gráfico: un botón por índice de SaveData.graphics_quality (Alta,
@@ -102,6 +109,8 @@ func _ready() -> void:
 	_music_slider.value_changed.connect(_on_music_changed)
 	_sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	_hdr_check.toggled.connect(_on_hdr_toggled)
+	Settings.hdr_changed.connect(_on_hdr_changed)
 	_fps_check.toggled.connect(_on_fps_toggled)
 	_ground_check.toggled.connect(_on_ground_toggled)
 	var quality_group := ButtonGroup.new()
@@ -186,6 +195,8 @@ func _refresh_controls() -> void:
 	_fullscreen_check.disabled = GameConfig.feria_mode
 	_fps_check.set_pressed_no_signal(SaveData.show_fps)
 	_ground_check.set_pressed_no_signal(SaveData.show_ground_cover)
+	_hdr_check.set_pressed_no_signal(SaveData.hdr)
+	_refresh_hdr_tooltip()
 	for index in _quality_buttons.size():
 		_quality_buttons[index].set_pressed_no_signal(index == SaveData.graphics_quality)
 	# Sin Forward+ las opciones temporales no hacen nada (el juego queda en
@@ -216,15 +227,15 @@ func _refresh_controls() -> void:
 ## que quedan DETRÁS de este panel (son enfocables y, medidas borde a borde,
 ## quedan más cerca que las filas de arriba). Cada fila nombra a sus vecinos
 ## y la columna da la vuelta, así que el foco nunca sale del panel:
-##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Pantalla completa ↕ FPS
-##   ↕ Pasto y piedras ↕ Calidad (Alta ↔ Media ↔ Baja)
+##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Pantalla completa ↕ HDR
+##   ↕ FPS ↕ Pasto y piedras ↕ Calidad (Alta ↔ Media ↔ Baja)
 ##   ↕ Reescalado (Auto ↔ Calidad ↔ Equilibrado ↔ Rendimiento) ↕ Volver
 ##   ↕ (de vuelta a Efectos)
 ## Izquierda/derecha sobre un slider mueve su valor (lo hace HSlider); sobre
 ## un control simple no va a ningún lado en vez de salir del panel.
 func _link_focus() -> void:
 	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
-			_sensitivity_slider, _fullscreen_check, _fps_check, _ground_check,
+			_sensitivity_slider, _fullscreen_check, _hdr_check, _fps_check, _ground_check,
 			_quality_buttons[0], _upscale_buttons[0], _back_button]
 	MenuFocus.link_loop(column, true)
 	for here in column:
@@ -300,6 +311,24 @@ func _on_fullscreen_toggled(on: bool) -> void:
 	Settings.set_fullscreen(on)
 
 
+func _on_hdr_toggled(on: bool) -> void:
+	Settings.set_hdr(on)
+	_refresh_hdr_tooltip()
+
+
+func _on_hdr_changed(_active: bool) -> void:
+	_refresh_hdr_tooltip()
+
+
+func _refresh_hdr_tooltip() -> void:
+	if not SaveData.hdr:
+		_hdr_check.tooltip_text = hdr_disabled_tooltip
+	elif Settings.hdr_active():
+		_hdr_check.tooltip_text = hdr_on_tooltip
+	else:
+		_hdr_check.tooltip_text = hdr_off_tooltip
+
+
 func _on_fps_toggled(on: bool) -> void:
 	Settings.set_show_fps(on)
 
@@ -363,7 +392,7 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber_disabled", grabber)
 		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
 		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for check: CheckButton in [_fullscreen_check, _fps_check, _ground_check]:
+	for check: CheckButton in [_fullscreen_check, _hdr_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)
 		check.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	# Los presets elegidos usan el estado seleccionado de UiTheme
