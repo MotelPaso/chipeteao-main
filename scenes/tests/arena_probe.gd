@@ -622,6 +622,10 @@ func _ready() -> void:
 					% [SaveData.MAX_GRAPHICS_QUALITY, graphics])
 		else:
 			SaveData.graphics_quality = graphics.to_int()
+			# El reescalado también se fija (en Auto): un guardado temporal
+			# con reescalado temporal haría que la calidad no rija y el MSAA
+			# de la línea Graphics: saliera en 0.
+			SaveData.upscaler = 0
 			Settings.apply_graphics()
 			print("ArenaProbe: graphics=%d" % SaveData.graphics_quality)
 	add_child(scene.instantiate())

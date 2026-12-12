@@ -2010,6 +2010,22 @@ preset en `RunState.stage_changed` y guarda lo que su arena tenía de fábrica
 `Graphics: quality=%d scale=%.2f suns=%d views=%d msaa=%d` (el MSAA del
 viewport raíz); el soak de co-op corre en Media (`BONK_GRAPHICS=1`) y lo exige.
 
+**Reescalado** (Ajustes → «Reescalado», `SaveData.upscaler`, guardado como
+`settings.upscaler`): Auto deja todo lo de la calidad gráfica. Calidad,
+Equilibrado y Rendimiento dibujan el 3D al 67, 59 y 50 %
+(`FSR2_SCALE_BY_UPSCALER`) y lo reconstruyen con un reescalador temporal:
+MetalFX temporal con el driver Metal si la gráfica lo trae
+(`temporal_scaling_mode()`), FSR 2.2 en el resto, con `FSR2_SHARPNESS`. Las
+vistas de pantalla dividida reciben la misma escala y el mismo modo.
+Mientras rige, la escala y el MSAA ya no salen de la calidad: el MSAA va
+apagado (FSR 2 y MetalFX traen su propio antialiasing temporal) y la calidad
+solo mueve las sombras del sol. `apply_graphics()` apaga el MSAA antes de
+poner el modo temporal y lo prende después de salir, porque MetalFX avisa si
+ve los dos juntos. Solo corre con Forward+ (`temporal_upscaler_available()`);
+con otro renderizador el juego queda en Auto y el panel muestra esas opciones
+apagadas. La línea `Graphics:` imprime la escala real del raíz, así que con
+reescalado temporal dice 0.67, 0.59 o 0.50.
+
 ## La horda en PCs modestos
 
 El equipo juega en PCs con Windows, gráficas integradas y GTX 10xx. Con 300 a
