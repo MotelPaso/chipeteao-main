@@ -155,7 +155,6 @@ func open(victory: bool) -> void:
 	# muestra como incursión completa.
 	var extracted := not _party_wiped() and not (GameConfig.feria_mode and victory)
 	var ending: Dictionary = ENDINGS[_ending_key(victory, extracted)]
-	_title_label.add_theme_color_override("font_color", ending.color as Color)
 	_title_label.text = String(ending.title)
 	_subtitle_label.text = String(ending.subtitle)
 	_style_result(bool(ending.victory))
@@ -309,9 +308,8 @@ func _on_menu_pressed() -> void:
 		return
 
 
-## Sistema de diseño UiTheme: panel de estadísticas con línea de acento y
-## Reintentar turquesa como botón principal. La tipografía del título y del
-## subtítulo vive en la escena; el color del título lo elige el final.
+## Roles de UiRoles: título de pantalla, Otra vez como principal y Menú como
+## secundario. La tabla y las esquirlas se pintan solas.
 func _apply_styles() -> void:
 	UiRoles.style_title(_title_label)
 	UiRoles.primary(_retry_button)
