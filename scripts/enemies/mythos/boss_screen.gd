@@ -69,6 +69,8 @@ static func _drop_stale() -> void:
 
 static func _show_world_ui(tree: SceneTree, shown: bool) -> void:
 	tree.call_group(&"hud", "set_cinematic", not shown)
+	# Un selector de cartas co-op abierto (no pausa) se esconde con el HUD.
+	tree.call_group(&"upgrade_ui", "set_cinematic", not shown)
 	for node: Node in tree.get_nodes_in_group(SPLIT_SCREEN_GROUP):
 		var split := node as CanvasItem
 		if split != null:

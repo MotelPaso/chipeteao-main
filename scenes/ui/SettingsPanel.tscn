@@ -192,6 +192,19 @@ text = "Pantalla completa"
 unique_name_in_owner = true
 size_flags_horizontal = 10
 
+[node name="HdrRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+theme_override_constants/separation = 16
+
+[node name="HdrLabel" type="Label" parent="Center/Panel/VBox/HdrRow"]
+custom_minimum_size = Vector2(200, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "HDR automático"
+
+[node name="HdrCheck" type="CheckButton" parent="Center/Panel/VBox/HdrRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 10
+
 [node name="FpsRow" type="HBoxContainer" parent="Center/Panel/VBox"]
 theme_override_constants/separation = 16
 

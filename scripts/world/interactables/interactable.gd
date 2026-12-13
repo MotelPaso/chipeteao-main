@@ -12,11 +12,13 @@ signal interaction_completed
 signal interaction_cancelled
 
 ## Marcador del botón en cada línea de aviso. "interact" está en E y en un
-## botón del control (Coop.PAD_INTERACT_BUTTON): la etiqueta lo cambia según
-## el raider que está en el anillo.
+## botón del control (Coop.PAD_INTERACT_BUTTON): PromptGlyph3D lo cambia por
+## el ícono del mando (o teclado) del raider más cercano en el anillo: Y en
+## Xbox, Triángulo en PlayStation, X en Nintendo, E en teclado.
 const INTERACT_TOKEN: String = "[E]"
-## Lo que muestra el marcador para un slot que juega con control.
-const PAD_INTERACT_GLYPH: String = "[Y]"
+## Cada cuánto se revisa quién está más cerca cuando hay 2+ raiders en el
+## anillo (el ícono sigue al más cercano).
+const GLYPH_RECHECK_SECONDS: float = 0.25
 
 @export_group("Aviso flotante")
 ## Línea del aviso mientras un raider está en el anillo; el botón se escribe [E] y se cambia por el del raider.
@@ -60,6 +62,10 @@ var _players_in_range: Array[Node3D] = []
 var _held_loop: StringName = &""
 
 var _prompt: Label3D
+## Dispositivo cuyo botón muestra el aviso (-2 = aún no se dibujó).
+var _glyph_device: int = -2
+var _glyph_text: String = ""
+var _glyph_timer: Timer
 ## Lo enciende sink_away para no apilar dos salidas.
 var _sinking: bool = false
 
@@ -77,6 +83,14 @@ func _ready() -> void:
 	_prompt.modulate = prompt_color
 	_prompt.position = Vector3.UP * prompt_height
 	add_child(_prompt)
+	_glyph_timer = Timer.new()
+	_glyph_timer.wait_time = GLYPH_RECHECK_SECONDS
+	_glyph_timer.timeout.connect(_refresh_prompt)
+	add_child(_glyph_timer)
+	# Se conectó o cambió un mando; y en solo el botón sigue a lo último
+	# que se tocó (teclado o control).
+	PadGlyphs.changed.connect(_on_glyphs_changed)
+	ControllerIcons.input_type_changed.connect(_on_last_input_changed)
 	_refresh_prompt()
 
 
@@ -93,6 +107,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Cada raider responde solo a SU acción (solo: la del proyecto; co-op: la
 	# copia de su slot), así el altar se resuelve para quien apretó.
 	for body: Node3D in live_players_in_range():
+		# Quien elige una carta sin pausa tiene el botón ocupado en el selector.
+		if body.has_method(&"is_choosing_card") and body.call(&"is_choosing_card"):
+			continue
 		var interact_name: StringName = &"interact"
 		if body.has_method(&"interact_action"):
 			interact_name = body.call(&"interact_action")
@@ -290,6 +307,7 @@ func _on_body_exited(body: Node3D) -> void:
 		return
 	_players_in_range.erase(body)
 	if not _players_in_range.is_empty():
+		_refresh_prompt()  # el más cercano puede ser otro: su botón
 		return  # sigue habiendo alguien en el anillo: no hay salida de rango
 	player_in_range = false
 	_refresh_prompt()
@@ -299,17 +317,46 @@ func _on_body_exited(body: Node3D) -> void:
 func _refresh_prompt() -> void:
 	if _prompt == null:
 		return
-	_prompt.text = prompt_text.replace(INTERACT_TOKEN, _interact_glyph())
-	_prompt.visible = available and player_in_range
+	if Coop.is_coop() and player_in_range:
+		live_players_in_range()  # saca del anillo a los que ya no existen
+	var shown := available and player_in_range
+	_prompt.visible = shown
+	if _glyph_timer != null:
+		var crowded := shown and _players_in_range.size() > 1
+		if crowded and _glyph_timer.is_stopped():
+			_glyph_timer.start()
+		elif not crowded and not _glyph_timer.is_stopped():
+			_glyph_timer.stop()
+	if not shown and _glyph_device != -2:
+		return  # oculto: se redibuja al volver a mostrarse
+	var device := _interact_device()
+	if device == _glyph_device and prompt_text == _glyph_text:
+		return
+	_glyph_device = device
+	_glyph_text = prompt_text
+	PromptGlyph3D.apply(_prompt, prompt_text, device, "interact", INTERACT_TOKEN)
 
 
-## Glifo del botón para el raider más cercano: el slot de teclado (y toda
-## partida solo) ve "[E]"; un slot con control ve su botón.
-func _interact_glyph() -> String:
+## Dispositivo del raider más cercano en el anillo (-1 = teclado). En solo,
+## el último que se usó: el raider responde al teclado y a cualquier control.
+func _interact_device() -> int:
+	if not Coop.is_coop():
+		return PadGlyphs.device_for(-1)
 	var body := nearest_live_player()
 	if body == null:
-		return INTERACT_TOKEN
+		# Solo queda un caído en el anillo: se deja el botón que había.
+		return _glyph_device if _glyph_device != -2 else Coop.KEYBOARD_DEVICE
 	var slot: Variant = body.get("player_index")
-	if slot == null or Coop.device_for_slot(int(slot)) == Coop.KEYBOARD_DEVICE:
-		return INTERACT_TOKEN
-	return PAD_INTERACT_GLYPH
+	if slot == null:
+		return Coop.KEYBOARD_DEVICE
+	return PadGlyphs.device_for(int(slot))
+
+
+func _on_glyphs_changed() -> void:
+	_glyph_device = -2  # el mismo número puede ser otro mando
+	_refresh_prompt()
+
+
+func _on_last_input_changed(_type: int, _device: int) -> void:
+	if not Coop.is_coop() and _prompt != null and _prompt.visible:
+		_refresh_prompt()

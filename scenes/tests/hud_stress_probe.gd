@@ -455,7 +455,7 @@ func _shoot(stem: String) -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(dir)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(dir.path_join(stem + ".png"))
+	Settings.viewport_image(get_viewport()).save_png(dir.path_join(stem + ".png"))
 
 
 func _fail(where: String, message: String) -> void:

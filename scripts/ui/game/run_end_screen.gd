@@ -18,10 +18,10 @@ extends CanvasLayer
 ## Aspecto: la derrota cae grande con una sacudida y la victoria aterriza con
 ## un rebote y un brillo en bucle; luego entran escalonados la tabla, las
 ## esquirlas, la línea de notas y los botones (~0.8 s). Los botones se
-## eligen con ui_pick, no con ui_accept, y responden pasada la espera del hijo
-## PickGate: morir apretando Cruz no salta esta pantalla. Otra vez y Menú
-## pasan por ScreenFade.leave_run, dueño de la limpieza, que mantiene el árbol
-## en pausa durante el corte. Todos los
+## eligen con ui_pick o ui_accept, y responden pasada la espera del hijo
+## PickGate y solo a una pulsación nueva: morir apretando Cruz no salta esta
+## pantalla. Otra vez y Menú pasan por ScreenFade.leave_run, dueño de la
+## limpieza, que mantiene el árbol en pausa durante el corte. Todos los
 ## tweens ignoran la escala de tiempo (una muerte puede caer en pleno
 ## hit-stop).
 
@@ -132,6 +132,8 @@ func _ready() -> void:
 	var hints := InputHints.build([[PickGate.PICK_ACTION, accept_hint_text]])
 	_buttons_row.get_parent().add_child(hints)
 	_pick_gate.hint = hints
+	# A también vale aquí: quien juega por primera vez aprieta A en «Otra vez».
+	_pick_gate.accept_picks = true
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_menu_button.pressed.connect(_on_menu_pressed)
 	if GameConfig.feria_mode:
@@ -155,7 +157,6 @@ func open(victory: bool) -> void:
 	# muestra como incursión completa.
 	var extracted := not _party_wiped() and not (GameConfig.feria_mode and victory)
 	var ending: Dictionary = ENDINGS[_ending_key(victory, extracted)]
-	_title_label.add_theme_color_override("font_color", ending.color as Color)
 	_title_label.text = String(ending.title)
 	_subtitle_label.text = String(ending.subtitle)
 	_style_result(bool(ending.victory))
@@ -309,9 +310,8 @@ func _on_menu_pressed() -> void:
 		return
 
 
-## Sistema de diseño UiTheme: panel de estadísticas con línea de acento y
-## Reintentar turquesa como botón principal. La tipografía del título y del
-## subtítulo vive en la escena; el color del título lo elige el final.
+## Roles de UiRoles: título de pantalla, Otra vez como principal y Menú como
+## secundario. La tabla y las esquirlas se pintan solas.
 func _apply_styles() -> void:
 	UiRoles.style_title(_title_label)
 	UiRoles.primary(_retry_button)

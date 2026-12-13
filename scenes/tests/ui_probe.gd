@@ -389,6 +389,21 @@ class Driver extends Node:
 				if SaveData.show_fps != before:
 					_fail("toggling %FpsCheck twice did not restore SaveData.show_fps")
 					return false
+				# HDR automático: el interruptor llega al guardado y, en esta
+				# pantalla sin HDR, nunca pide salida HDR (el SDR queda igual).
+				var hdr_check := panel.get_node_or_null("%HdrCheck") as CheckButton
+				if hdr_check == null or hdr_check.disabled or not hdr_check.is_visible_in_tree():
+					_fail("no usable %HdrCheck under the settings panel")
+					return false
+				var hdr_before := SaveData.hdr
+				for i in 2:
+					hdr_check.button_pressed = not hdr_check.button_pressed
+					if SaveData.hdr != (hdr_before != (i == 0)):
+						_fail("toggling %%HdrCheck left SaveData.hdr=%s" % SaveData.hdr)
+						return false
+					if not Settings.hdr_available() and get_tree().root.hdr_output_requested:
+						_fail("%HdrCheck requested HDR output on a screen without HDR")
+						return false
 				# Preset gráfico: Media debe llegar al guardado y a la escala 3D del
 				# viewport raíz, y Alta debe devolver exactamente la escala nativa 1.0.
 				var medium := panel.get_node_or_null("%QualityMedium") as Button

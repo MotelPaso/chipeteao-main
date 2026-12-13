@@ -18,7 +18,8 @@ extends CanvasLayer
 ## primera carta y enlaza las vecinas izquierda/derecha: con el árbol pausado y
 ## Esc bloqueado, un selector que no se puede contestar con control o teclado
 ## congela la partida. Se elige con ui_pick, no con ui_accept, y cada reparto
-## ignora la entrada un momento (hijo PickGate).
+## ignora la entrada un momento (hijo PickGate). En co-op no pausa: se dibuja en
+## la vista del dueño y los demás siguen jugando (hijo LivePick).
 
 ## Tipos de pedido en la cola (ver _open_request).
 const KIND_BONUS := "bonus"
@@ -42,6 +43,8 @@ const KIND_CHOICE := "choice"
 @export var recipient_tag_template: String = "J%d elige"
 ## Indicación del botón de aceptar bajo las cartas.
 @export var accept_hint_text: String = "Elegir"
+## Título en co-op sin pausa: el título y los segundos que quedan para elegir.
+@export var countdown_title_template: String = "%s  ·  %d s"
 
 @onready var _dim: ColorRect = %Dim
 ## Tiempos y escalas del reparto y de la elección (nodo Motion de esta escena).
@@ -52,6 +55,8 @@ const KIND_CHOICE := "choice"
 @onready var _player_tag: Label = %PlayerTag
 ## Elegir con ui_pick y la espera al aparecer (nodo PickGate de esta escena).
 @onready var _pick_gate: PickGate = $PickGate
+## Co-op: la elección corre sin pausar a los demás (nodo LivePick).
+@onready var _live: CoopLivePick = $LivePick
 @onready var _cards: Array[UpgradeCard] = [%Card1 as UpgradeCard, %Card2 as UpgradeCard,
 		%Card3 as UpgradeCard]
 
@@ -59,6 +64,9 @@ var _offer: Array[Dictionary] = []
 ## true desde la pausa hasta que aparecen las cartas: lo que llega en esa
 ## ventana se encola igual que si el selector ya estuviera a la vista.
 var _opening: bool = false
+## true si el altar de esta elección se liberó en la ventana previa: ya pagó la
+## primera opción, así que al aparecer las cartas esa se marca como elegida.
+var _settled_early: bool = false
 var _pending_levels: int = 0
 ## Elecciones ganadas en espera, en orden de llegada: las tiradas extra y las
 ## opciones armadas comparten cola para que ninguna se adelante a la otra.
@@ -77,6 +85,8 @@ var _picking: bool = false
 ## El raider dueño de esta elección (ver PickRecipients).
 var _recipient: Node = null
 var _recipients := PickRecipients.new()
+## Título de la elección en pantalla, sin la cuenta regresiva.
+var _title: String = ""
 
 
 func _ready() -> void:
@@ -93,12 +103,25 @@ func _ready() -> void:
 	_pick_gate.hint = hints
 	for i in _cards.size():
 		_cards[i].pressed.connect(_on_card_pressed.bind(i))
+	_live.seconds_changed.connect(_on_live_seconds)
+	_live.timed_out.connect(_on_live_timed_out)
+	_live.run_ended.connect(_cancel_pick)
 
 
 ## Contrato de PauseMenu ("ui_blocking"): true mientras esta capa es dueña de la
 ## pausa del árbol, incluida la ventana previa en la que todavía no se ve nada.
+## Una elección co-op sin pausa no es dueña de nada: el menú de pausa y la
+## tienda se pueden abrir encima.
 func is_blocking() -> bool:
-	return visible or _opening
+	return (visible or _opening) and not _live_on()
+
+
+## True mientras una elección co-op sin pausa está abierta. Se consulta
+## también antes de _ready y al salir del árbol (el grupo "ui_blocking" lo
+## pregunta en cualquier momento), cuando el nodo hijo todavía no existe o ya
+## se liberó.
+func _live_on() -> bool:
+	return is_instance_valid(_live) and _live.active
 
 
 ## Público (hoy lo llama el Altar de codicia, por el grupo "upgrade_ui"): una elección gratis
@@ -208,9 +231,17 @@ func _open(title: String, requested_recipient: Node = null) -> bool:
 		# CUERPO y no hay contra qué sortear. Se resuelve ANTES de pausar: un
 		# selector vacío sobre un árbol pausado traba la partida.
 		return false
-	get_tree().paused = true
 	_recipient = recipient
+	if _live.wants_live():
+		_live.begin(self, recipient)
+	else:
+		get_tree().paused = true
+	_pick_gate.live = _live_on()
+	# En co-op contesta solo el control de quien recibe la carta.
+	_pick_gate.owner_slot = int(recipient.get("player_index")) \
+			if Coop.is_coop() else PickGate.ANY_SLOT
 	_show_player_tag()
+	_title = title
 	_level_label.text = title
 	_roll()
 	if visible:
@@ -222,7 +253,7 @@ func _open(title: String, requested_recipient: Node = null) -> bool:
 	# las cartas aparecen tras un respiro para que se lea el pulso de nivel. El
 	# temporizador corre en pausa e ignora la escala de tiempo del hit-stop.
 	_opening = true
-	var timer := get_tree().create_timer(_motion.reveal_delay, true, false, true)
+	var timer := get_tree().create_timer(_motion.reveal_delay, not _live_on(), false, true)
 	timer.timeout.connect(_reveal, CONNECT_ONE_SHOT)
 	return true
 
@@ -236,9 +267,13 @@ func _reveal() -> void:
 	if not RunState.run_active:
 		_cancel_pick()
 		return
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if not _live_on():
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
 	_deal(false)
+	if _settled_early:
+		_settled_early = false
+		_on_card_pressed(0)
 
 
 ## Reparte la oferta en pantalla (quick = cambio en el lugar entre elecciones
@@ -247,13 +282,14 @@ func _deal(quick: bool) -> void:
 	_motion.deal(_dim, _title_frame, _cards, quick)
 	_pick_gate.open()
 	_focus_first_card()
+	_live.start_countdown()
 
 
 ## Acceso con teclado y control: sin un foco explícito nada aquí responde a
-## ui_left/ui_right ni a ui_pick (PickGate aprieta la carta con foco), y con el árbol pausado y Esc bloqueado por el
-## contrato "ui_blocking", quien juega solo con control queda atascado. El foco
-## se vuelve a tomar en cada reparto (una elección encadenada cambia la oferta
-## bajo el cursor).
+## ui_left/ui_right ni a ui_pick (PickGate aprieta la carta con foco), y con
+## el árbol pausado y Esc bloqueado por el contrato "ui_blocking", quien juega
+## solo con control queda atascado. El foco se vuelve a tomar en cada reparto
+## (una elección encadenada cambia la oferta bajo el cursor).
 func _focus_first_card() -> void:
 	var visible_cards: Array[Button] = []
 	for card: Button in _cards:
@@ -323,6 +359,7 @@ func _on_card_pressed(index: int) -> void:
 	if index >= _offer.size():
 		return
 	_picking = true
+	_live.stop_countdown()
 	Sfx.play(&"card_pick")
 	# Se aplica de inmediato; solo el gesto visual espera. Va al mismo
 	# destinatario para el que se sorteó la oferta (una mejora de arma debe caer
@@ -346,6 +383,7 @@ func _pick_choice(index: int) -> void:
 	if index >= options.size():
 		return
 	_picking = true
+	_live.stop_countdown()
 	Sfx.play(&"card_pick")
 	var callback: Callable = _choice.get("on_pick", Callable())
 	var chosen: Dictionary = options[index]
@@ -413,17 +451,22 @@ func _kill_shines() -> void:
 ## terminó debajo y otra capa ya es dueña de ambos.
 func _cancel_pick() -> void:
 	_opening = false
+	_settled_early = false
 	_picking = false
 	_pending_levels = 0
 	_pending_bonus.clear()
 	_choice = {}
 	_kill_shines()
+	_motion.stop()
 	visible = false
+	_live.end(self)
 
 
 func _close() -> void:
 	visible = false
 	_kill_shines()
+	var was_live := _live_on()
+	_live.end(self)
 	# No deja movimiento viejo para la próxima apertura (el reparto reinicia todo).
 	for card: Button in _cards:
 		card.scale = Vector2.ONE
@@ -433,7 +476,48 @@ func _close() -> void:
 	# partida terminó debajo del selector, u otra capa que bloquea está arriba,
 	# quitar la pausa aquí reanudaría el mundo detrás de la pantalla de fin y le
 	# quitaría el mouse a sus botones.
-	if not RunState.run_active or BlockingUi.other_open(get_tree(), self):
+	if was_live or not RunState.run_active or BlockingUi.other_open(get_tree(), self):
 		return
 	get_tree().paused = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+## Un altar que se libera con su elección abierta o en cola la cobra ya, con la
+## carta marcada (o la primera): después nadie la pagaría (ChargeShrine). En la
+## ventana previa a mostrar las cartas se paga la primera, y al aparecer las
+## cartas esa se marca como elegida sin volver a pagar.
+func settle_choice(source: Object) -> void:
+	for request: Dictionary in ChoiceRequests.take_from(_pending_bonus, source):
+		ChoiceRequests.pay(request, 0)
+	if not ChoiceRequests.pays_to(_choice, source):
+		return
+	if visible and not _opening and not _picking:
+		_on_card_pressed(maxi(CoopLivePick.timeout_index(_cards), 0))
+		return
+	ChoiceRequests.pay(_choice, 0)
+	_choice["on_pick"] = Callable()
+	_settled_early = _opening
+
+
+## La cinemática de un jefe toma (true) o suelta la pantalla (BossScreen).
+func set_cinematic(active: bool) -> void:
+	_live.set_cinematic(self, active)
+
+
+## Al volver de otra capa que pausó el árbol, la carta marcada recupera el foco
+## que le quitó esa capa (o la primera, si ya no hay ninguna).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED and _live_on() and visible \
+			and not _live.restore_focus(_cards):
+		_focus_first_card()
+
+
+func _on_live_seconds(seconds_left: int) -> void:
+	_level_label.text = countdown_title_template % [_title, seconds_left]
+
+
+## Se acabó el tiempo del dueño: se elige la carta marcada (o la primera).
+func _on_live_timed_out() -> void:
+	var index := CoopLivePick.timeout_index(_cards)
+	if visible and not _picking and index >= 0:
+		_on_card_pressed(index)

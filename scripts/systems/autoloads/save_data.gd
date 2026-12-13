@@ -70,6 +70,9 @@ const MAX_GRAPHICS_QUALITY := 2
 ## FSR2_SCALE_BY_UPSCALER en settings_apply.gd para los demás.
 const DEFAULT_UPSCALER := 0
 const MAX_UPSCALER := 3
+## HDR automático al empezar: encendido. Solo se usa si la pantalla lo admite
+## (ver la sección HDR de settings_apply.gd); en una pantalla SDR no cambia nada.
+const DEFAULT_HDR := true
 
 ## Ids viejos de personaje -> id actual. load_from_disk traduce con esta tabla
 ## los personajes desbloqueados y comprados y los contadores runs_as_/wins_as_
@@ -132,6 +135,8 @@ var show_ground_cover: bool = true
 var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
 ## Índice del reescalado, 0..MAX_UPSCALER (0 Auto; 1-3 FSR 2, o MetalFX en Mac).
 var upscaler: int = DEFAULT_UPSCALER
+## HDR automático: true = usarlo cuando la pantalla lo admita.
+var hdr: bool = DEFAULT_HDR
 
 ## Búfer de la incursión: bump() suma aquí (como delta) y raise_to() en
 ## _run_highs (como máximo absoluto); los dos llegan a `counters` solo cuando
@@ -545,6 +550,7 @@ func _apply_defaults() -> void:
 	show_ground_cover = true
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
 	upscaler = DEFAULT_UPSCALER
+	hdr = DEFAULT_HDR
 
 
 ## Si "settings" falta o viene mal formado se quedan los valores que
@@ -568,6 +574,7 @@ func _load_settings(value: Variant) -> void:
 			_as_int(settings.get("graphics_quality"), DEFAULT_GRAPHICS_QUALITY),
 			0, MAX_GRAPHICS_QUALITY)
 	upscaler = clampi(_as_int(settings.get("upscaler"), DEFAULT_UPSCALER), 0, MAX_UPSCALER)
+	hdr = _as_bool(settings.get("hdr"), DEFAULT_HDR)
 
 
 ## El libro que se guarda. Solo escribe `counters`: lo pendiente en el búfer
@@ -592,6 +599,7 @@ func _to_save_dict() -> Dictionary[String, Variant]:
 			"show_ground_cover": show_ground_cover,
 			"graphics_quality": graphics_quality,
 			"upscaler": upscaler,
+			"hdr": hdr,
 		},
 	}
 

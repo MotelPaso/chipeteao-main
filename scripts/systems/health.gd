@@ -48,6 +48,10 @@ const MIN_CHIP_DAMAGE: float = 1.0
 ## armadura y de la evasión) y lo cuenta. El godmode del soak no lo usa: sube
 ## max_hp para seguir ejercitando el camino de daño real.
 var invulnerable: bool = false
+## Co-op: el raider elige una carta sin pausar la partida (ver
+## Player.set_choosing_card). Rechaza los golpes como invulnerable, pero es otro
+## campo para que PowerUps no lo pise al refrescar Inmortalidad.
+var choosing_guard: bool = false
 ## Golpes rechazados por invulnerable (el soak lo lee para probar que un
 ## enemigo sí atacó).
 var blocked_hits: int = 0
@@ -91,7 +95,7 @@ func take_damage(amount: float, is_crit: bool = false, attacker: Node3D = null) 
 	# hay a quién devolverlo.
 	if reflect_fraction > 0.0 and attacker != null:
 		_reflect_to(attacker, amount * reflect_fraction)
-	if invulnerable:
+	if invulnerable or choosing_guard:
 		blocked_hits += 1
 		return 0.0
 	var evade_chance := _evasion_chance()

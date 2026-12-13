@@ -40,6 +40,8 @@ var _title_text: String = ""
 
 func _ready() -> void:
 	visible = false
+	# El cartel del tutorial (TutorialHints) se corre para no taparla.
+	add_to_group(&"tutorial_avoid")
 	var style := UiTheme.flat(card_color, card_corner_radius)
 	style.border_color = UiTheme.INK
 	style.set_border_width_all(card_border_width)

@@ -34,7 +34,7 @@ static func texture(row: Dictionary) -> Texture2D:
 		return load(icon_path) as Texture2D
 	var kind := String(row.get("kind", ""))
 	if KIND_FILES.has(kind):
-		var own := StatIcons.load_cached(ICON_DIR + KIND_FILES[kind])
+		var own := StatIcons.load_icon(ICON_DIR + KIND_FILES[kind])
 		if own != null:
 			return own
 	var stats := StatIcons.main_stats(row.get("effects", []), 1)

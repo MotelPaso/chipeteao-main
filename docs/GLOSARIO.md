@@ -866,6 +866,11 @@ evolución.
 | `%s ascends!` | ¡%s asciende! (hito de arma cada 10 niveles, iteración 46) |
 | `Reviviendo... %d%%` | Reviviendo... %d%% |
 | `CAÍDO — mantén [Interactuar] cerca` | CAÍDO — mantén [Interactuar] cerca |
+| `CAÍDO — acércate para revivir` (cartel sin botón: nadie cerca y mandos de distinto tipo) | CAÍDO — acércate para revivir |
+| `%s  ·  %d s` (co-op: título de las cartas con los segundos que quedan para elegir) | `%s  ·  %d s` |
+| `Move` (tutorial, junto al ícono del stick o de W A S D) | Muévete |
+| `Your weapon attacks by itself: pick up the gems to level up` (tutorial) | Tu arma ataca sola: junta las gemas para subir de nivel |
+| `Hold [button] next to J%d to revive` (tutorial de rescate; el ícono va entre las dos partes; con varios caídos, «J2 y J4») | Mantén [botón] junto a J%d para revivir |
 | `A patient wall of a raider whose swings only get meaner.` | Un muro con patas: sus golpes solo se ponen más feos. |
 | `A twitchy sharpshooter who always finds the soft spots.` | Un tirador nervioso que siempre encuentra el punto blando. |
 | `A soot-caked hermit whose fire blooms wider every level.` | Un ermitaño cubierto de hollín cuyo fuego se abre más en cada nivel. |

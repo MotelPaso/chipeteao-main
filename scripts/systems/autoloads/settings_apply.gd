@@ -1,7 +1,8 @@
 extends Node
 ## Autoload "Settings": el único que APLICA los ajustes guardados en
 ## SaveData (volumen de efectos, ambiente y música, sensibilidad del mouse,
-## pantalla completa, contador de FPS, vegetación del suelo, calidad gráfica y reescalado).
+## pantalla completa, HDR, contador de FPS, vegetación del suelo, calidad
+## gráfica y reescalado).
 ## Va después de Sfx para que existan los buses de código, y antes de
 ## cargar cualquier escena para que buses y modo de ventana estén bien desde
 ## el primer frame. El panel de ajustes escribe por la API set_* de aquí, que
@@ -63,7 +64,41 @@ const FSR2_SHARPNESS := 0.2
 ## volver a Alta la restaure en vez de adivinar los valores del motor.
 const SUN_AUTHORED_META := &"authored_sun_shadow"
 
+## --- HDR -------------------------------------------------------------------
+## Con SaveData.hdr encendido (por defecto), el juego pide salida HDR solo si
+## la pantalla donde está la ventana la admite AHORA: en Windows, con el HDR
+## de Windows activado y el driver D3D12 (Godot 4.7 no saca HDR con Vulkan en
+## Windows); en Mac, con Metal en una pantalla EDR (la de los MacBook Pro).
+## En cualquier otro caso no se pide nada y la imagen es la de siempre: pedir
+## HDR obliga al viewport raíz a dibujar el 2D en lineal, y eso cambia un poco
+## la mezcla de la interfaz aunque la pantalla sea SDR.
+## Segundos entre revisiones de la pantalla: activar o apagar el HDR de
+## Windows, o mover la ventana a otro monitor, se nota en a lo más esto.
+const HDR_POLL_SECONDS := 2.0
+## Filmic (el de las arenas) no aprovecha HDR: su curva termina en el blanco
+## de una pantalla SDR. Con HDR encendido las arenas pasan a AgX, que estira
+## las luces hasta el máximo de la pantalla. Exposición, contraste y blanco
+## están ajustados para que los medios tonos queden como con Filmic (a lo más
+## un 2 % de diferencia en sRGB entre negro y el blanco de Filmic); lo que
+## cambia son las luces fuertes (sol, fuego, magia), que ya no se queman en
+## blanco.
+const HDR_AGX_EXPOSURE_SCALE := 1.85
+const HDR_AGX_CONTRAST := 1.35
+const HDR_AGX_WHITE := 2.0
+## Dónde guarda un Environment su tonemap original mientras está en AgX, para
+## volver exacto al apagar el HDR. Duplicar el Environment (como hacen
+## SkyTint y HellSky) copia también esta marca.
+const HDR_SDR_LOOK_META := &"sdr_tonemap"
+
+## Avisa cuando el juego empieza o deja de verse en HDR (el panel de Ajustes
+## actualiza su ayuda con esto).
+signal hdr_changed(active: bool)
+
+## True mientras la ventana saca HDR de verdad y las arenas usan AgX.
+static var _hdr_look := false
+
 var _save_timer: Timer
+var _hdr_timer: Timer
 
 
 func _ready() -> void:
@@ -78,7 +113,19 @@ func _ready() -> void:
 	# uno. RunState se registra antes que este autoload.
 	RunState.stage_changed.connect(func(_index: int, _map_id: String) -> void:
 		_apply_sun_shadows())
+	# HDR: cada arena que entra recibe el tonemap que corresponde, y la
+	# ventana avisa cuando el HDR se enciende o se apaga por fuera (Windows,
+	# otro monitor).
+	get_tree().node_added.connect(_on_node_added)
+	get_tree().root.output_max_linear_value_changed.connect(
+			func(_value: float) -> void: _refresh_hdr())
+	_hdr_timer = Timer.new()
+	_hdr_timer.wait_time = HDR_POLL_SECONDS
+	_hdr_timer.timeout.connect(_refresh_hdr)
+	add_child(_hdr_timer)
+	_hdr_timer.start()
 	apply_all()
+	_print_hdr_support()
 
 
 ## Cerrar la ventana es la única salida que no pasa por el panel ni por la
@@ -97,6 +144,7 @@ func apply_all() -> void:
 	# En modo feria siempre va a pantalla completa, sin cambiar lo guardado.
 	_apply_fullscreen(SaveData.fullscreen or GameConfig.feria_mode)
 	apply_graphics()
+	_refresh_hdr()
 
 
 ## --- API del panel (recorta, guarda, aplica en vivo, agenda el guardado) ----
@@ -131,6 +179,14 @@ func set_fullscreen(on: bool) -> void:
 	SaveData.fullscreen = on
 	# En modo feria nadie puede volver a ventana desde Ajustes.
 	_apply_fullscreen(on or GameConfig.feria_mode)
+	_request_save()
+
+
+## HDR automático: encendido, se usa cuando la pantalla lo admite; apagado,
+## nunca se pide.
+func set_hdr(on: bool) -> void:
+	SaveData.hdr = on
+	_refresh_hdr()
 	_request_save()
 
 
@@ -216,6 +272,11 @@ static func apply_render_scale(viewport: Viewport) -> void:
 				else Viewport.SCALING_3D_MODE_BILINEAR
 		viewport.fsr_sharpness = float(ProjectSettings.get_setting(
 				"rendering/scaling_3d/fsr_sharpness", 0.2))
+	# Las vistas de pantalla dividida son SubViewports: la ventana solo les
+	# pasa HDR si dibujan en HDR ellas mismas. El viewport raíz lo maneja la
+	# ventana al pedir HDR, así que aquí no se toca.
+	if viewport is SubViewport and viewport.is_in_group(WORLD_VIEW_GROUP):
+		viewport.use_hdr_2d = _hdr_look
 
 
 ## El MSAA 3D del viewport raíz en la calidad actual (el del proyecto en Alta).
@@ -310,6 +371,111 @@ func _apply_sun_shadows() -> void:
 			sun.shadow_enabled = authored[0]
 			sun.directional_shadow_mode = REDUCED_SUN_SHADOW_MODE
 			sun.directional_shadow_max_distance = minf(distance, authored[2])
+
+
+## --- HDR ---------------------------------------------------------------------
+
+## True si la ventana principal puede sacar HDR ahora mismo: el motor lo
+## trae en esta plataforma, el driver lo hace (en Windows, D3D12) y la
+## pantalla y el sistema lo tienen activado. Sin ventana, nunca.
+static func hdr_available() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_HDR_OUTPUT):
+		return false
+	return DisplayServer.window_is_hdr_output_supported()
+
+
+## Una línea al arrancar con lo que hace falta saber si el HDR no prende:
+## si la pantalla lo admite y con qué driver corre el juego.
+static func _print_hdr_support() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	print("Graphics: hdr_supported=%s driver=%s" % [hdr_available(), driver])
+	if OS.get_name() == "Windows" and driver == "vulkan":
+		print("Graphics: HDR on Windows needs D3D12 (--rendering-driver d3d12)")
+
+
+## La imagen de un viewport lista para guardar como PNG. Con HDR el 2D se
+## dibuja en lineal y get_image() devuelve flotantes lineales, que en un PNG
+## salen oscuros: aquí pasan a sRGB de 8 bits (lo que pasa del blanco SDR se
+## recorta). Para las capturas de las pruebas, que en un Mac con pantalla EDR
+## corren con HDR encendido.
+static func viewport_image(viewport: Viewport) -> Image:
+	var texture := viewport.get_texture()
+	var image := texture.get_image() if texture != null else null
+	if image != null and image.get_format() in [Image.FORMAT_RGBAH, Image.FORMAT_RGBAF,
+			Image.FORMAT_RGBH, Image.FORMAT_RGBF]:
+		image.convert(Image.FORMAT_RGBA8)
+		image.linear_to_srgb()
+	return image
+
+
+## True mientras el juego se ve en HDR (para el panel y las pruebas).
+static func hdr_active() -> bool:
+	return _hdr_look
+
+
+## Pide o deja de pedir HDR según el ajuste y la pantalla actual. Corre al
+## arrancar, al cambiar el ajuste y cada HDR_POLL_SECONDS.
+func _refresh_hdr() -> void:
+	var root := get_tree().root
+	var want := SaveData.hdr and hdr_available()
+	if root.hdr_output_requested != want:
+		root.hdr_output_requested = want
+	_sync_hdr_look()
+
+
+## Lleva las arenas y las vistas al estado real de la ventana: AgX y vistas
+## en HDR solo si la ventana efectivamente saca HDR.
+func _sync_hdr_look() -> void:
+	var root := get_tree().root
+	var on := root.hdr_output_requested and DisplayServer.get_name() != "headless" \
+			and DisplayServer.window_is_hdr_output_enabled()
+	if on == _hdr_look:
+		return
+	_hdr_look = on
+	# Una línea por cambio (convención de RunManager), para los soaks y para
+	# ver en la consola si el HDR prendió.
+	print("Graphics: hdr=%s max_linear=%.2f" % [on, root.get_output_max_linear_value()])
+	for node: Node in root.find_children("*", "WorldEnvironment", true, false):
+		_apply_hdr_tonemap(node as WorldEnvironment)
+	for node: Node in get_tree().get_nodes_in_group(WORLD_VIEW_GROUP):
+		(node as SubViewport).use_hdr_2d = on
+	hdr_changed.emit(on)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is WorldEnvironment:
+		_apply_hdr_tonemap(node as WorldEnvironment)
+
+
+## Pone el Environment de una arena en AgX (HDR) o lo devuelve a su tonemap
+## original (SDR). Solo toca las arenas que dibuja la ventana: los retratos
+## 3D de los menús viven en SubViewports propios que siguen en SDR.
+static func _apply_hdr_tonemap(world_environment: WorldEnvironment) -> void:
+	var environment := world_environment.environment
+	if environment == null or world_environment.get_viewport() != world_environment.get_tree().root:
+		return
+	if _hdr_look:
+		if environment.has_meta(HDR_SDR_LOOK_META) \
+				or environment.tonemap_mode != Environment.TONE_MAPPER_FILMIC:
+			return
+		environment.set_meta(HDR_SDR_LOOK_META, [environment.tonemap_mode,
+				environment.tonemap_exposure, environment.tonemap_agx_contrast,
+				environment.tonemap_agx_white])
+		environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+		environment.tonemap_exposure *= HDR_AGX_EXPOSURE_SCALE
+		environment.tonemap_agx_contrast = HDR_AGX_CONTRAST
+		environment.tonemap_agx_white = HDR_AGX_WHITE
+	elif environment.has_meta(HDR_SDR_LOOK_META):
+		var sdr: Array = environment.get_meta(HDR_SDR_LOOK_META)
+		environment.tonemap_mode = sdr[0]
+		environment.tonemap_exposure = sdr[1]
+		environment.tonemap_agx_contrast = sdr[2]
+		environment.tonemap_agx_white = sdr[3]
+		environment.remove_meta(HDR_SDR_LOOK_META)
 
 
 static func _apply_fullscreen(on: bool) -> void:

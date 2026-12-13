@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://dmb3y3asfkd04" path="res://scripts/world/run/director/stage_fixtures.gd" id="11_fixtures"]
 [ext_resource type="Script" uid="uid://cixl32ratdnd3" path="res://scripts/systems/party/party_power.gd" id="12_power"]
 [ext_resource type="Script" path="res://scripts/systems/pickups/xp_gem_merger.gd" id="13_gemmerge"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TutorialHints.tscn" id="14_tutorial"]
 
 [node name="RunSystems" type="Node3D" unique_id=2086446746]
 script = ExtResource("1_runsys")
@@ -42,6 +43,9 @@ script = ExtResource("11_fixtures")
 [node name="UpgradeCardUI" parent="." unique_id=1865859061 instance=ExtResource("4_cardui")]
 
 [node name="HUD" parent="." unique_id=1478304278 instance=ExtResource("5_hud")]
+
+[node name="TutorialHints" parent="." node_paths=PackedStringArray("hud") instance=ExtResource("14_tutorial")]
+hud = NodePath("../HUD")
 
 [node name="RunEndScreen" parent="." unique_id=903522905 instance=ExtResource("6_runend")]
 

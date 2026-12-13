@@ -185,6 +185,12 @@ func _touch_enemies(delta: float) -> void:
 		_rehit[id] = tick_interval
 
 
+## Para PartyPower: cada enemigo recibe un golpe por tick_interval, así que a
+## UN cuerpo le llega uno por vuelta aunque el charco toque a veinte.
+func focus_pulse_seconds() -> float:
+	return tick_interval
+
+
 ## Verdadero si el cuerpo de `enemy` toca algún charco vivo (mismo criterio
 ## que WeaponBase.enemies_in_disc: el cuerpo entero, con ventana de altura).
 func _on_slime(enemy: EnemyBase) -> bool:

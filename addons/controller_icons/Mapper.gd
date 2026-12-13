@@ -17,40 +17,25 @@ func _convert_joypad_path(path: String, device: int, fallback: ControllerSetting
 ## a PS3 pad shows the PS4 art (same symbols), Joy-Cons show the
 ## Switch art and any newer Xbox pad the Xbox One art. Anything else (Steam,
 ## Stadia, generic pads...) falls back to settings.joypad_fallback.
+## Bonkraiders: the type is decided per device by PadKind
+## (scripts/systems/pad_kind.gd): USB vendor/product first, then SDL's name,
+## so every co-op player gets the art of THEIR pad.
 func _get_joypad_type(device, fallback, force_controller_icon_style):
 	if force_controller_icon_style != ControllerSettings.Devices.NONE:
 		return force_controller_icon_style
-	var available = Input.get_connected_joypads()
+	var available := PadKind.connected_devices()
 	if available.is_empty():
 		return fallback
-	# If the requested joypad is not on the connected joypad list, try using the last known connected joypad
+	# A player's pad that disconnected keeps a neutral look (the fallback)
+	# instead of borrowing another player's pad. Only the "last used" path
+	# (device -1) falls back to whatever is connected.
+	if device is int and device >= 0 and not device in available:
+		return fallback
 	if not device in available:
 		device = ControllerIcons._last_controller
-	# If that fails too, then use whatever joypad we have connected right now
 	if not device in available:
 		device = available.front()
-
-	var controller_name = Input.get_joy_name(device).to_lower()
-	if "ps3 controller" in controller_name or \
-		"ps4 controller" in controller_name or \
-		"dualshock" in controller_name:
-		return ControllerSettings.Devices.PS4
-	elif "ps5 controller" in controller_name or \
-		"dualsense" in controller_name:
-		return ControllerSettings.Devices.PS5
-	elif "switch controller" in controller_name or \
-		"switch pro controller" in controller_name or \
-		"joy-con" in controller_name:
-		return ControllerSettings.Devices.SWITCH
-	elif "xbox 360 controller" in controller_name:
-		return ControllerSettings.Devices.XBOX360
-	elif "xbox one" in controller_name or \
-		"x-box one" in controller_name or \
-		"xbox wireless controller" in controller_name or \
-		"xbox series" in controller_name:
-		return ControllerSettings.Devices.XBOXONE
-	else:
-		return fallback
+	return PadKind.style_for(device, fallback)
 
 func _convert_joypad_to_playstation(path: String):
 	match path.substr(path.find("/") + 1):

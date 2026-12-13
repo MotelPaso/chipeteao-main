@@ -125,6 +125,8 @@ var _root_timer: float = 0.0
 var _jumps_left: int = 1
 
 var _is_dead: bool = false
+## Co-op: eligiendo una carta sin pausar a los demás (CoopLivePick).
+var _choosing_card: bool = false
 
 ## Punto de inicio de la etapa: el rescate del vacío devuelve aquí al raider.
 var _spawn_position: Vector3 = Vector3.ZERO
@@ -224,6 +226,20 @@ func is_rooted() -> bool:
 	return _root_timer > 0.0
 
 
+## Co-op: mientras el selector de cartas corre sin pausa para este raider,
+## no camina, no salta ni interactúa (sus botones son del selector) y no
+## recibe daño. Las armas siguen disparando y la cámara queda libre.
+func set_choosing_card(on: bool) -> void:
+	_choosing_card = on
+	health.choosing_guard = on
+	if on and _is_sliding:
+		_end_slide()
+
+
+func is_choosing_card() -> bool:
+	return _choosing_card
+
+
 ## Caído en co-op (lo lleva el nodo Revive).
 func is_downed() -> bool:
 	return _revive.is_downed()
@@ -313,7 +329,7 @@ func _rescue_from_void() -> void:
 ## Dirección deseada de este tick, plana y normalizada, relativa a la base
 ## que da la cámara (el cuerpo, o la cámara en órbita libre).
 func _read_wish_dir() -> Vector3:
-	if is_rooted():
+	if is_rooted() or _choosing_card:
 		return Vector3.ZERO
 	var input_dir: Vector2 = Input.get_vector(slot_action(&"move_left"), slot_action(&"move_right"),
 			slot_action(&"move_forward"), slot_action(&"move_back"))
@@ -347,7 +363,8 @@ func _apply_horizontal_velocity(delta: float, wish_dir: Vector3,
 
 
 func _try_jump() -> void:
-	if not Input.is_action_just_pressed(slot_action(&"jump")) or is_rooted():
+	if not Input.is_action_just_pressed(slot_action(&"jump")) or is_rooted() \
+			or _choosing_card:
 		return
 	# Multisalto: el del suelo más PlayerStats.extra_jumps en el aire; se
 	# recargan al pisar suelo (ver _physics_process).

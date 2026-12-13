@@ -110,6 +110,8 @@ var channeling: bool = false
 var progress: float = 0.0
 var _time: float = 0.0
 var _leaving: bool = false
+## Hay una elección de este altar abierta o en cola en el selector de cartas.
+var _choice_pending: bool = false
 ## Suerte de quien recibe la elección en curso: inclina la rareza de las
 ## cantidades (_reward_options la lee).
 var _offer_luck: float = 0.0
@@ -195,7 +197,7 @@ func boon_amount(base: float, keys: int) -> float:
 ## "player" al caer, pero el don es para toda la partida).
 func grant_boon(stat: String, amount: float) -> void:
 	for group: String in ["player", "downed_players"]:
-		for node: Node in get_tree().get_nodes_in_group(group):
+		for node: Node in _run_tree().get_nodes_in_group(group):
 			var stats := PlayerStats.find_in(node)
 			if stats != null:
 				stats.add_altar_boon(stat, amount)
@@ -337,9 +339,20 @@ func _complete() -> void:
 	dim_visuals()
 	_offer_reward(keys, recipient)
 	_emit_completed()
+	if not _choice_pending:
+		_leave_later()
+
+
+## Cuenta spent_lifetime y se hunde. Con elección abierta empieza recién al
+## elegir: en co-op la elección no pausa el árbol, y un altar hundido antes
+## dejaría la carta sin nadie que la pague.
+func _leave_later() -> void:
+	if not is_inside_tree():
+		# Elegido con la etapa guardada (viaje a la arena de un jefe): cuenta al
+		# volver.
+		tree_entered.connect(_leave_later, CONNECT_ONE_SHOT)
+		return
 	if spent_lifetime > 0.0:
-		# Sin process_always: la elección pausa el árbol, y un temporizador
-		# que ignorara la pausa hundiría el altar con su menú abierto.
 		get_tree().create_timer(spent_lifetime, false).timeout.connect(
 				_leave.bind("se apaga: ya rindió su premio"))
 
@@ -354,6 +367,7 @@ func _offer_reward(keys: int, recipient: Node) -> void:
 	var options := _reward_options(keys)
 	if options.is_empty():
 		return
+	_choice_pending = true
 	get_tree().call_group("upgrade_ui", "open_choice", choice_title, options,
 			recipient, _on_choice_picked.bind(keys, recipient), choice_tag)
 
@@ -404,14 +418,18 @@ static func boon_values(boon: Dictionary) -> Array:
 	return [1]
 
 
-## El selector de cartas devuelve aquí la opción elegida.
+## El selector de cartas devuelve aquí la opción elegida. El altar puede estar
+## fuera del árbol (la etapa queda guardada durante el viaje a la arena de un
+## jefe; en co-op la elección no pausa nada): el premio se paga igual.
 func _on_choice_picked(option: Dictionary, keys: int, recipient: Node) -> void:
-	if not is_inside_tree():
+	if not _choice_pending:
 		return
+	_choice_pending = false
+	_leave_later()
 	var label := _grant_choice(option, keys, recipient)
 	if label.is_empty():
 		return
-	get_tree().call_group("hud", "announce", completed_text % label)
+	_run_tree().call_group("hud", "announce", completed_text % label)
 	# Línea de log para los soaks (verificar.sh cuenta "Altar charged:").
 	print("Altar charged: %s -> %s" % [name, label])
 
@@ -422,6 +440,19 @@ func _grant_choice(option: Dictionary, _keys: int, _recipient: Node) -> String:
 	grant_boon(String(option.stat), float(option.amount))
 	RunState.add_difficulty(difficulty_per_use / 100.0, "altars")
 	return String(option.label)
+
+
+## El árbol de la partida, también con el altar fuera de él.
+func _run_tree() -> SceneTree:
+	return get_tree() if is_inside_tree() else Engine.get_main_loop() as SceneTree
+
+
+## Si la etapa se libera con la elección de este altar abierta o en cola (se
+## pasa de etapa mientras alguien elige), el selector la paga en ese momento
+## con la carta marcada: liberado el altar, nadie la pagaría después.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _choice_pending and RunState.run_active:
+		_run_tree().call_group("upgrade_ui", "settle_choice", self)
 
 
 ## Escala del don al entregarlo. Virtual para que el altar demoníaco sume la

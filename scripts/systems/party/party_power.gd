@@ -15,7 +15,10 @@ extends Node
 ##   focus_dps()  lo que esas mismas armas le harían a UN cuerpo con mucha
 ##                vida: la tirada entera de cada golpe y, de un arma que
 ##                golpea a varios cuerpos en el mismo frame, solo el golpe
-##                más fuerte. Es la que sirve para presupuestar un jefe.
+##                más fuerte. Un arma que golpea a cada cuerpo con su propio
+##                reloj (Aura, Baba, Orbes: dicen cuánto dura su vuelta con
+##                focus_pulse_seconds()) cuenta un golpe por vuelta. Es la
+##                que sirve para presupuestar un jefe.
 
 ## Cada golpe de arma que quitó vida: el arma, el cuerpo golpeado y la vida
 ## que quitó. El harness de soak la escucha.
@@ -62,9 +65,16 @@ static var _live: PartyPower = null
 var _bucket_second: PackedInt32Array = PackedInt32Array()
 var _bucket_damage: PackedFloat32Array = PackedFloat32Array()
 var _bucket_focus: PackedFloat32Array = PackedFloat32Array()
-## Por arma (id de instancia): el frame de física de su último golpe y la
-## tirada más alta de ese frame, para contar un pulso de área una sola vez.
+## Por arma (id de instancia): el frame de física en que empezó su último
+## pulso y la tirada más alta de ese pulso, para contarlo una sola vez.
 var _focus_frame: Dictionary[int, int] = {}
+## Momento (en _clock) en que empezó la vuelta en curso de cada arma con
+## focus_pulse_seconds().
+var _focus_since: Dictionary[int, float] = {}
+## Reloj propio de los pulsos: avanza con el tiempo de juego (el hit-stop lo
+## frena igual que a las armas) y, a diferencia de RunState.run_time, no se
+## detiene mientras vive un jefe.
+var _clock: float = 0.0
 var _focus_peak: Dictionary[int, float] = {}
 var _next_log: float = 0.0
 
@@ -89,7 +99,8 @@ func _ready() -> void:
 	_next_log = log_interval
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_clock += delta
 	if log_interval <= 0.0 or not RunState.run_active or RunState.run_time < _next_log:
 		return
 	_next_log += log_interval
@@ -169,17 +180,36 @@ func _add(weapon: WeaponBase, applied: float, rolled: float) -> void:
 		_bucket_damage[index] = 0.0
 		_bucket_focus[index] = 0.0
 	_bucket_damage[index] += applied
-	# A un solo cuerpo: de los golpes de un arma en el mismo frame solo cuenta
+	# A un solo cuerpo: de los golpes de un arma en un mismo pulso solo cuenta
 	# el más fuerte, así un pulso que alcanza a veinte cuerpos vale por uno.
 	var id := weapon.get_instance_id()
-	var frame := Engine.get_physics_frames()
-	if _focus_frame.get(id, -1) != frame:
-		_focus_frame[id] = frame
+	if _new_pulse(weapon, id):
 		_focus_peak[id] = rolled
 		_bucket_focus[index] += rolled
 	elif rolled > _focus_peak[id]:
 		_bucket_focus[index] += rolled - _focus_peak[id]
 		_focus_peak[id] = rolled
+
+
+## true si este golpe de `weapon` empieza un pulso nuevo. Un pulso es un frame
+## de física, salvo en un arma que golpea a cada cuerpo con su propio reloj
+## (focus_pulse_seconds() > 0: el Aura, la Baba y los Orbes): ahí dura esa
+## vuelta, medida en _clock, y un poco más corta, para no tragarse el golpe
+## siguiente al mismo cuerpo.
+func _new_pulse(weapon: WeaponBase, id: int) -> bool:
+	var seconds := float(weapon.call(&"focus_pulse_seconds")) \
+			if weapon.has_method(&"focus_pulse_seconds") else 0.0
+	if seconds > 0.0:
+		var now := _clock
+		if now - _focus_since.get(id, -INF) < seconds * 0.9:
+			return false
+		_focus_since[id] = now
+		return true
+	var frame := Engine.get_physics_frames()
+	if frame == _focus_frame.get(id, -1):
+		return false
+	_focus_frame[id] = frame
+	return true
 
 
 ## Promedio por segundo de `buckets` sobre los últimos `window_seconds`.

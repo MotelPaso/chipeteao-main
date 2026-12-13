@@ -34,6 +34,11 @@ const ICON_FILES: Dictionary[String, String] = {
 }
 ## Icono de un stat que no está en ICON_FILES.
 const FALLBACK_FILE := "stat_generic.svg"
+## Iconos recientes que load_icon guarda aunque ya nadie los muestre (ver
+## load_icon). Más alto gasta ~1,4 MB por icono; más bajo vuelve a cargar del
+## disco los que se repiten. La memoria sube unos 22 MB mientras se llenan
+## (las primeras partidas) y después queda plana.
+const RECENT_ICON_LIMIT := 16
 ## Edita aquí: nombre que ve el jugador de cada stat (GLOSARIO), para las
 ## líneas «qué sube» de Objetos y Tomos.
 const LABELS: Dictionary[String, String] = {
@@ -57,15 +62,16 @@ const LABELS: Dictionary[String, String] = {
 	"gambling": "Azar",
 }
 
-## Texturas ya cargadas (de aquí y de ItemIcons), por ruta res://.
-static var _cache: Dictionary[String, Texture2D] = {}
-
+## Los últimos iconos cargados, por ruta (ver load_icon).
+static var _recent_icons: Dictionary[String, Texture2D] = {}
+## Las rutas de _recent_icons, de la más vieja a la más nueva.
+static var _recent_order: Array[String] = []
 
 ## El icono de ese stat. Nunca falla: sin fila propia devuelve el de respaldo,
 ## y null solo si tampoco existe el archivo de respaldo.
 static func texture(stat: String) -> Texture2D:
-	var icon := load_cached(ICON_DIR + String(ICON_FILES.get(stat, FALLBACK_FILE)))
-	return icon if icon != null else load_cached(ICON_DIR + FALLBACK_FILE)
+	var icon := load_icon(ICON_DIR + String(ICON_FILES.get(stat, FALLBACK_FILE)))
+	return icon if icon != null else load_icon(ICON_DIR + FALLBACK_FILE)
 
 
 ## Nombre que ve el jugador de ese stat, o el propio id si no tiene fila.
@@ -89,12 +95,26 @@ static func main_stats(effects: Array, limit: int = 2) -> Array[String]:
 	return stats
 
 
-## La textura en `path`, cargada una sola vez; null si no existe.
-static func load_cached(path: String) -> Texture2D:
-	if _cache.has(path):
-		return _cache[path]
-	var icon: Texture2D = null
-	if ResourceLoader.exists(path, "Texture2D"):
-		icon = load(path) as Texture2D
-	_cache[path] = icon
-	return icon
+## La textura de icono en `path` (de aquí, de ItemIcons o de GameIcons); null
+## si no existe. Cada icono pesa ~1,4 MB (512 px con mipmaps), así que solo se
+## guardan los RECENT_ICON_LIMIT últimos, porque cargar uno cuesta unos ms y en
+## co-op las cartas salen sin pausar el juego. Fuera de esa lista, la caché de
+## recursos de Godot devuelve la misma textura mientras alguien la muestra y la
+## suelta cuando nadie la usa.
+static func load_icon(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	var recent: Texture2D = _recent_icons.get(path)
+	if recent != null:
+		_recent_order.erase(path)
+		_recent_order.append(path)
+		return recent
+	if not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	var texture := load(path) as Texture2D
+	if texture != null:
+		_recent_icons[path] = texture
+		_recent_order.append(path)
+		if _recent_order.size() > RECENT_ICON_LIMIT:
+			_recent_icons.erase(_recent_order.pop_front())
+	return texture
