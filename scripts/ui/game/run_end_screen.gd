@@ -135,7 +135,7 @@ func _ready() -> void:
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_menu_button.pressed.connect(_on_menu_pressed)
 	if GameConfig.feria_mode:
-		_quit_button.text = feria_quit_text
+		_menu_button.text = feria_quit_text
 
 
 ## Contrato de BlockingUi (grupo BlockingUi.GROUP): la pantalla de fin es dueña
@@ -300,24 +300,13 @@ func _on_retry_pressed() -> void:
 		return
 
 
-## La limpieza de Otra vez, pero de vuelta al selector para elegir otro
-## raider (la elección en GameConfig sobrevive, así que el selector reabre
-## en lo último elegido).
+## En modo feria vuelve al menú principal; en una partida normal vuelve al
+## selector para elegir otro raider.
 func _on_menu_pressed() -> void:
-	if not ScreenFade.leave_run(ScenePaths.CHARACTER_SELECT):
+	var destination := ScenePaths.MAIN_MENU if GameConfig.feria_mode \
+			else ScenePaths.CHARACTER_SELECT
+	if not ScreenFade.leave_run(destination):
 		return
-
-
-## Roles de UiRoles: título de pantalla, Otra vez como principal y Menú como
-## secundario. La tabla y las esquirlas se pintan solas.
-func _on_quit_pressed() -> void:
-	# En modo feria nadie cierra el juego: vuelve al menú principal.
-	if GameConfig.feria_mode:
-		ScreenFade.leave_run(ScenePaths.MAIN_MENU)
-		return
-	Settings.flush_save()
-	Sfx.stop_all_loops()
-	get_tree().quit()
 
 
 ## Sistema de diseño UiTheme: panel de estadísticas con línea de acento y
