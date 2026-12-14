@@ -6,7 +6,8 @@ extends MythosMove
 ## rápida. No se salta y las coberturas no salvan: hay que estar parado en una
 ## casilla que no esté marcada y cruzar a la de al lado antes de la ronda que
 ## sigue. La primera ronda marca la casilla donde está el raider. Con
-## agresividad hay una ronda más.
+## agresividad hay una ronda más. Cada estallido cae en un paso del pulso de
+## la canción (round_step) y el último, si llega pronto, en un compás.
 
 enum Step { WARN, REST }
 
@@ -15,12 +16,16 @@ enum Step { WARN, REST }
 @export var rounds: int = 3
 ## Rondas extra con agresividad 1.
 @export var extra_rounds_at_full_aggression: int = 1
-## Segundos de aviso de la primera ronda.
+## Segundos de aviso de la primera ronda (cada aviso se estira hasta el paso siguiente del pulso, ver round_step).
 @export var warn_seconds: float = 1.7
 ## Multiplicador del aviso de cada ronda respecto de la anterior.
 @export_range(0.5, 1.0) var warn_shrink: float = 0.82
 ## Aviso mínimo de una ronda, en segundos.
 @export var warn_floor: float = 1.0
+## Cada estallido menos el último cae en un múltiplo de esta fracción de pulso de la canción (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var round_step: float = 0.5
+## Segundos de más que puede esperar el último estallido para caer en el primer pulso de un compás (si no, cae en el pulso siguiente).
+@export var downbeat_slack: float = 0.5
 ## Lado de cada casilla, en metros.
 @export var cell_size: float = 12.0
 ## Daño del estallido a cada raider en pie en una casilla marcada (valor base).
@@ -33,7 +38,7 @@ enum Step { WARN, REST }
 ## Metros que se eleva mientras dura.
 @export var lift_metres: float = 3.0
 ## Segundos quieto después del último estallido.
-@export var recover: float = 1.0
+@export var recover: float = 0.6
 ## Aviso en el HUD al empezar.
 @export var announce_text: String = "¡Juicio solar! Sal de las casillas encendidas"
 ## Sonido de cada aviso y de cada estallido (filas de Sfx.SOUND_LIBRARY).
@@ -42,6 +47,8 @@ enum Step { WARN, REST }
 
 var _step: Step = Step.WARN
 var _timer: float = 0.0
+## Aviso que pide la ronda en curso, antes de estirarlo hasta el pulso.
+var _warn_wanted: float = 0.0
 var _warn_total: float = 0.0
 var _rounds_left: int = 0
 var _set: int = 0
@@ -61,7 +68,7 @@ func begin(target: Node3D) -> void:
 	_grid.lay(boss.fight_center(target.global_position), boss.fight_radius(), cell_size,
 			randf() * TAU)
 	_set = _grid.set_of(target.global_position)
-	_warn_total = warn_seconds
+	_warn_wanted = warn_seconds
 	boss.rig.set_pose(MythosRig.Pose.NOVA)
 	boss.rig.gesture(&"screech")
 	boss.rig.set_nova(0.0)
@@ -91,8 +98,11 @@ func cancel() -> void:
 
 # --- privados ---------------------------------------------------------------------
 
+## Una ronda: estalla en un paso del pulso; la última, en un compás si llega pronto.
 func _start_round() -> void:
 	_step = Step.WARN
+	_warn_total = on_downbeat(_warn_wanted, downbeat_slack) if _rounds_left <= 1 \
+			else on_beat(_warn_wanted, round_step)
 	_timer = _warn_total
 	Sfx.play(warn_sfx)
 
@@ -110,6 +120,7 @@ func _erupt() -> void:
 			if not columns.has(spot):
 				columns.append(spot)
 	_grid.erupt(_set)
+	mark_strike(round_step)
 	for spot: Vector3 in columns:
 		FireBurst.spawn(Pools.FIRE_BURST_SCENE, boss.floor_point(spot), column_radius,
 				column_height)
@@ -128,7 +139,7 @@ func _erupt() -> void:
 		boss.rig.set_pose(boss.rest_pose())
 		return
 	_set = 1 - _set
-	_warn_total = maxf(_warn_total * warn_shrink, warn_floor)
+	_warn_wanted = maxf(_warn_wanted * warn_shrink, warn_floor)
 	_start_round()
 
 

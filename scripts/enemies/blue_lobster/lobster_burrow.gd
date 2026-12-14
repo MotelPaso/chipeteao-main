@@ -51,7 +51,7 @@ enum Step { DIG, TUNNEL, LOCKED, POP, REST }
 ## Metros antes del raider por donde sale: no le sale justo debajo, lo alcanza con las pinzas. El disco de aviso marca por dónde sale.
 @export var stand_off: float = 2.0
 ## Segundos quieta después de la última salida: una ventana para pegarle.
-@export var recover: float = 1.3
+@export var recover: float = 0.8
 ## Altura a la que le apuntan las armas mientras está bajo tierra, en metros (el montículo).
 @export var buried_aim_height: float = 0.4
 ## Sonido al enterrarse (fila de Sfx.SOUND_LIBRARY).
@@ -68,6 +68,8 @@ enum Step { DIG, TUNNEL, LOCKED, POP, REST }
 @export var final_damage: float = 10.0
 ## Segundos entre que su disco se clava y la salida: la ventana para salir.
 @export var final_lock_seconds: float = 0.58
+## Segundos de más que puede esperar la última salida para caer en el primer pulso de un compás (si no, sale en el pulso siguiente).
+@export var downbeat_slack: float = 0.45
 ## Metros que salta al salir la última vez.
 @export var final_pop_height: float = 5.2
 ## Segundos que dura ese salto.
@@ -198,8 +200,10 @@ func _creep(delta: float) -> void:
 ## El disco se clava: un segundo aviso marca por dónde sale, y el suelo tiembla.
 func _lock() -> void:
 	_step = Step.LOCKED
-	_timer = final_lock_seconds if _is_last() \
+	var wait := final_lock_seconds if _is_last() \
 			else lock_seconds * aggression_lerp(1.0, lock_at_full_aggression)
+	# Sale en un pulso; la última, la grande, en el primero de un compás si llega pronto.
+	_timer = on_downbeat(wait, downbeat_slack) if _is_last() else on_beat(wait)
 	release_disc(_disc)
 	_disc = null
 	Telegraph.spawn_disc(boss, _mark, _radius_now(), _timer, boss.impact_color)
@@ -209,6 +213,7 @@ func _lock() -> void:
 
 func _erupt() -> void:
 	var last := _is_last()
+	mark_strike()
 	_step = Step.POP
 	_pop_height = final_pop_height if last else pop_height
 	_pop_seconds = final_pop_seconds if last else pop_seconds

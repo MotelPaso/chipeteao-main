@@ -4,12 +4,12 @@ extends MythosMove
 ## de plumas de fuego (EnemyBolt del pool) en abanico. Apunta adonde el raider
 ## VA a estar, y cada tanda sale corrida medio paso, sobre los huecos de la
 ## anterior: quedarse quieto en un hueco no sirve. Con agresividad salen más
-## plumas y más tandas.
+## plumas y más tandas. Cada tanda cae a tiempo con la canción.
 
 @export_group("Plumas")
 ## Escena de la pluma (un EnemyBolt; sale de Pools). Su velocidad y alcance están en esa escena.
 @export var bolt_scene: PackedScene = preload("res://scenes/enemies/FireFeather.tscn")
-## Segundos de carga antes de la primera tanda.
+## Segundos de carga antes de la primera tanda (se estira hasta el paso siguiente del pulso, ver wave_step).
 @export var windup: float = 0.55
 ## Plumas por tanda con agresividad 0.
 @export var bolt_count: int = 7
@@ -23,8 +23,10 @@ extends MythosMove
 @export var waves: int = 2
 ## Tandas extra con agresividad 1.
 @export var extra_waves_at_full_aggression: int = 2
-## Segundos entre una tanda y la siguiente.
-@export var wave_delay: float = 0.38
+## Segundos entre una tanda y la siguiente, como mínimo (se estira hasta el paso siguiente del pulso, ver wave_step).
+@export var wave_delay: float = 0.25
+## Cada tanda cae en un múltiplo de esta fracción de pulso de la canción (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var wave_step: float = 0.5
 ## Cuánto se adelanta al raider (0 = le apunta donde está, 1 = donde va a estar cuando llegue la pluma).
 @export_range(0.0, 1.0) var lead: float = 0.85
 ## Tope de ese adelanto, en metros, para un raider a velocidad base (crece si corre más rápido).
@@ -49,7 +51,7 @@ func scale_damage(multiplier: float) -> void:
 
 func begin(target: Node3D) -> void:
 	_target = target
-	_timer = windup
+	_timer = on_beat(windup, wave_step)
 	_waves_left = maxi(aggression_count(waves, extra_waves_at_full_aggression), 1)
 	_wave_index = 0
 	_recovering = false
@@ -63,12 +65,13 @@ func tick(delta: float) -> bool:
 	if _recovering:
 		return true
 	_launch()
+	mark_strike(wave_step)
 	# Cada oleada sale de un ala distinta.
 	boss.rig.gesture(&"swipe_left" if _wave_index % 2 == 0 else &"swipe_right")
 	_waves_left -= 1
 	_wave_index += 1
 	if _waves_left > 0:
-		_timer = wave_delay
+		_timer = on_beat(wave_delay, wave_step)
 		return false
 	_recovering = true
 	_timer = recover

@@ -110,6 +110,40 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"lobster_scare": {
 		"stream": preload("res://assets/audio/sfx/lobster_scare.wav"), "volume_db": -1.0,
 	},
+	&"lobster_sonic": {
+		"stream": preload("res://assets/audio/sfx/lobster_sonic.wav"), "volume_db": -7.0,
+		"rate_limit": 8, "jitter": true,
+	},
+	&"lobster_sonic_big": {
+		"stream": preload("res://assets/audio/sfx/lobster_sonic_big.wav"), "volume_db": -3.0,
+		"rate_limit": 3,
+	},
+	&"lobster_vortex": {
+		"stream": preload("res://assets/audio/sfx/lobster_vortex.wav"), "volume_db": -4.0,
+		"rate_limit": 1,
+	},
+	&"lobster_geyser": {
+		"stream": preload("res://assets/audio/sfx/lobster_geyser.wav"), "volume_db": -9.0,
+		"rate_limit": 10, "jitter": true,
+	},
+	&"sea_mine_blast": {
+		"stream": preload("res://assets/audio/sfx/sea_mine_blast.wav"), "volume_db": -2.0,
+		"rate_limit": 3,
+	},
+	&"sea_mine_drop": {
+		"stream": preload("res://assets/audio/sfx/sea_mine_drop.wav"), "volume_db": -8.0,
+		"rate_limit": 3,
+	},
+	&"shell_crack": {
+		"stream": preload("res://assets/audio/sfx/shell_crack.wav"), "volume_db": -3.0,
+		"rate_limit": 3,
+	},
+	&"shell_break": {
+		"stream": preload("res://assets/audio/sfx/shell_break.wav"), "volume_db": -1.0,
+	},
+	&"shell_regrow": {
+		"stream": preload("res://assets/audio/sfx/shell_regrow.wav"), "volume_db": -5.0,
+	},
 	&"omen_swell": {
 		"stream": preload("res://assets/audio/sfx/omen_swell.wav"), "volume_db": -4.0,
 	},

@@ -230,6 +230,15 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Shock wave (la onda que deja el Salto aplastante; se esquiva saltando) | Onda de choque |
 | Tail sweep (ataque de la Langosta Azul; se esquiva saltando) | Coletazo |
 | Ambush (ataque de la Langosta Azul: se entierra y sale junto al raider) | Emboscada |
+| Sonic snap (ataque de la Langosta Azul: cierra las pinzas en cada pulso y suelta burbujas) | Chasquido sónico |
+| Whirlpool (ataque de la Langosta Azul: gira, el agua arrastra hacia ella y termina en un coletazo) | Remolino |
+| Geysers (ataque de la Langosta Azul: líneas de chorros que brotan uno tras otro) | Géiseres |
+| Bubble (los proyectiles de la Langosta Azul; no se saltan) | Burbuja |
+| Sea mine (las minas viejas del Cementerio de barcos; si la Langosta Azul las toca, le estallan encima) | Mina |
+| Shell crack (lo que le abre cada mina que le estalla a la Langosta Azul) | Grieta |
+| `Shell crack! %d/%d` (aviso de cada grieta) | ¡Grieta en el caparazón! %d/%d |
+| Broken shell (la Langosta Azul panza arriba: cada golpe vale doble) | Caparazón roto |
+| `Shell broken! Hit it now` (aviso de la ruptura) | ¡Caparazón roto! Pégale ahora |
 | %s runs out of strength (aviso de desgaste de la Langosta Azul) | %s se queda sin fuerzas |
 | Boss arena (el campo de batalla propio de un jefe, fuera del mapa de la etapa) | Arena de jefe |
 | Ship graveyard (la arena de la Langosta Azul, en el fondo del mar) | Cementerio de barcos |

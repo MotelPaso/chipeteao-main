@@ -5,7 +5,9 @@ extends MythosMove
 ## Cada cortina trae unos pocos huecos (uno siempre al alcance del raider):
 ## hay que encontrar el hueco y cruzarla. Tiende varias seguidas, cada una
 ## desde otro lado, y se cruzan en el medio. Los orbes no se saltan; una
-## cobertura los frena. Con agresividad tiende una cortina más.
+## cobertura los frena. Con agresividad tiende una cortina más. Cada
+## cortina arranca en un paso del pulso de la canción (go_step): la tiende
+## lo justo más despacio para llegar.
 
 enum Step { APPROACH, LAY, REST }
 
@@ -16,7 +18,7 @@ enum Step { APPROACH, LAY, REST }
 @export var extra_walls_at_full_aggression: int = 1
 ## Segundos que tarda en volar hasta donde empieza cada cortina.
 @export var approach_seconds: float = 0.55
-## Segundos que tarda en tenderla, volando de punta a punta.
+## Segundos que tarda en tenderla, volando de punta a punta, como mínimo (se estira para que la cortina arranque en el paso siguiente del pulso, ver go_step).
 @export var lay_seconds: float = 0.85
 ## Segundos que la cortina espera, ya tendida, antes de avanzar.
 @export var hold_seconds: float = 0.5
@@ -44,6 +46,8 @@ enum Step { APPROACH, LAY, REST }
 @export var lay_sfx: StringName = &"curtain_lay"
 ## Sonido cuando la cortina arranca (fila de Sfx.SOUND_LIBRARY).
 @export var go_sfx: StringName = &"curtain_go"
+## Cada cortina arranca en un múltiplo de esta fracción de pulso de la canción (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var go_step: float = 0.5
 
 var _step: Step = Step.APPROACH
 var _target: Node3D = null
@@ -63,6 +67,11 @@ var _holes := PackedFloat32Array()
 var _laid: int = 0
 var _turn: float = 1.0
 var _go_sounded: bool = false
+## Segundos que tarda en tenderse la cortina en curso.
+var _lay_total: float = 0.0
+## Cuánto falta para que arranque la última cortina tendida (si falta).
+var _go_left: float = 0.0
+var _go_pending: bool = false
 
 
 func scale_damage(multiplier: float) -> void:
@@ -75,6 +84,7 @@ func begin(target: Node3D) -> void:
 	_center = boss.fight_center(target.global_position)
 	_radius = boss.fight_radius()
 	_turn = 1.0 if randf() < 0.5 else -1.0
+	_go_pending = false
 	# La primera viene desde el lado donde está él.
 	var across := _center - boss.global_position
 	across.y = 0.0
@@ -86,19 +96,23 @@ func begin(target: Node3D) -> void:
 
 func tick(delta: float) -> bool:
 	_timer -= delta
+	_tick_go(delta)
 	match _step:
 		Step.APPROACH:
 			var t := 1.0 - clampf(_timer / maxf(approach_seconds, 0.01), 0.0, 1.0)
 			boss.glide_to(_from.lerp(_line_start, t * t * (3.0 - 2.0 * t)))
 			if _timer <= 0.0:
 				_step = Step.LAY
-				_timer = lay_seconds
+				# La tiende lo justo más despacio para que arranque en un paso del pulso.
+				_lay_total = maxf(on_beat(lay_seconds + hold_seconds, go_step) - hold_seconds,
+						0.05)
+				_timer = _lay_total
 				_laid = 0
 				boss.face_along(_along)
 				boss.rig.set_trail(true)
 				Sfx.play(lay_sfx)
 		Step.LAY:
-			var t := 1.0 - clampf(_timer / maxf(lay_seconds, 0.01), 0.0, 1.0)
+			var t := 1.0 - clampf(_timer / maxf(_lay_total, 0.01), 0.0, 1.0)
 			# Arranca y frena con suavidad: la recorre más rápido por el medio.
 			var done := t * t * (3.0 - 2.0 * t)
 			boss.glide_to(_line_start + _along * (_half * 2.0 * done))
@@ -169,6 +183,16 @@ func _lay_up_to(done: float) -> void:
 				BulletField.Style.ORB, false, maxf(_timer, 0.0) + hold_seconds, 0.0, 0.0, true)
 
 
+## Anota el golpe cuando arranca la cortina tendida.
+func _tick_go(delta: float) -> void:
+	if not _go_pending:
+		return
+	_go_left -= delta
+	if _go_left <= 0.0:
+		_go_pending = false
+		mark_strike(go_step)
+
+
 func _in_hole(offset: float) -> bool:
 	for hole: float in _holes:
 		if absf(offset - hole) <= gap_width * 0.5:
@@ -176,7 +200,11 @@ func _in_hole(offset: float) -> bool:
 	return false
 
 
+## La cortina que acaba de tender arranca hold_seconds después de que se
+## terminó de tender (lo que se pasó este frame ya corre).
 func _after_wall() -> void:
+	_go_left = hold_seconds + _timer
+	_go_pending = true
 	boss.rig.set_trail(false)
 	boss.feel.shock(MythosFeel.Shock.LIGHT, boss.global_position)
 	if _walls_left > 0:

@@ -6,10 +6,11 @@ extends MythosMove
 ## y frenan su giro, así los huecos entre ellos se abren y se cierran: se
 ## esquiva caminando con un hueco y saltando los dardos (los orbes no se
 ## saltan; una cobertura frena las dos cosas). Con agresividad salen más
-## brazos y dura más.
+## brazos y dura más. A tiempo con la canción: el primer orbe y cada abanico
+## salen en un pulso, y cada tanda de orbes en un paso del pulso (orb_step).
 
 @export_group("Espiral")
-## Segundos de carga antes del primer orbe.
+## Segundos de carga antes del primer orbe (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 0.9
 ## Segundos que dura, con agresividad 0.
 @export var seconds: float = 6.5
@@ -19,12 +20,14 @@ extends MythosMove
 @export var arms: int = 5
 ## Brazos extra con agresividad 1.
 @export var extra_arms_at_full_aggression: int = 2
-## Segundos entre un orbe y el siguiente de cada brazo.
-@export var step_seconds: float = 0.15
+## Segundos entre un orbe y el siguiente de cada brazo, como mínimo (se estira hasta el paso siguiente del pulso, ver orb_step).
+@export var step_seconds: float = 0.1
+## Cada tanda de orbes sale en un múltiplo de esta fracción de pulso de la canción (0.25 = en cada cuarto de pulso).
+@export var orb_step: float = 0.25
 ## Grados que giran los brazos entre un orbe y el siguiente.
-@export var turn_degrees: float = 6.5
+@export var turn_degrees: float = 5.2
 ## Cuánto oscila ese giro, en grados (los brazos se abren y se cierran).
-@export var sway_degrees: float = 5.0
+@export var sway_degrees: float = 4.0
 ## Segundos de cada vaivén del giro.
 @export var sway_seconds: float = 3.2
 ## Metros por segundo de cada orbe.
@@ -38,15 +41,15 @@ extends MythosMove
 ## Metros que se eleva mientras dura.
 @export var lift_metres: float = 2.6
 ## Segundos quieto después del último orbe.
-@export var recover: float = 0.8
+@export var recover: float = 0.6
 ## Sonido de la espiral, cada tanto (fila de Sfx.SOUND_LIBRARY).
 @export var launch_sfx: StringName = &"spiral_pulse"
-## Cada cuántos pasos suena.
-@export var sfx_every: int = 6
+## Cada cuántas tandas suena (con orb_step 0.25, 4 = una vez por pulso).
+@export var sfx_every: int = 8
 
 @export_group("Dardos apuntados")
-## Segundos entre un abanico de dardos y el siguiente (0 = ninguno).
-@export var dart_interval: float = 1.6
+## Segundos entre un abanico de dardos y el siguiente, como mínimo (se estira hasta el pulso siguiente de la canción; 0 = ninguno).
+@export var dart_interval: float = 1.4
 ## Dardos de cada abanico.
 @export var darts: int = 5
 ## Ancho de cada abanico, en grados.
@@ -63,6 +66,7 @@ extends MythosMove
 @export var dart_max_lead: float = 5.0
 
 var _timer: float = 0.0
+var _windup_total: float = 0.0
 var _left: float = 0.0
 var _total: float = 0.0
 var _step_left: float = 0.0
@@ -79,11 +83,13 @@ func scale_damage(multiplier: float) -> void:
 
 
 func begin(_target: Node3D) -> void:
-	_timer = windup
+	_windup_total = on_beat(windup)
+	_timer = _windup_total
 	_total = seconds * aggression_lerp(1.0, seconds_at_full_aggression)
 	_left = _total
 	_step_left = 0.0
-	_dart_left = dart_interval * 0.6
+	# El primer abanico sale en un pulso, pasado un poco más de medio intervalo.
+	_dart_left = on_beat(_windup_total + dart_interval * 0.6) - _windup_total
 	_angle = randf() * TAU
 	_turn = -_turn
 	_shots = 0
@@ -97,7 +103,7 @@ func tick(delta: float) -> bool:
 	_timer -= delta
 	if _recovering:
 		return _timer <= 0.0
-	var charge := 1.0 - clampf(_timer / maxf(windup, 0.01), 0.0, 1.0)
+	var charge := 1.0 - clampf(_timer / maxf(_windup_total, 0.01), 0.0, 1.0)
 	boss.rig.lift = lift_metres * charge
 	if _timer > 0.0:
 		boss.feel.dread(charge * 0.5)
@@ -105,9 +111,9 @@ func tick(delta: float) -> bool:
 	_left -= delta
 	_step_left -= delta
 	boss.feel.dread(0.4)
-	while _step_left <= 0.0:
-		_step_left += maxf(step_seconds, 0.03)
+	if _step_left <= 0.0:
 		_volley()
+		_step_left = on_beat(step_seconds, orb_step)
 	_tick_darts(delta)
 	if _left <= 0.0:
 		_recovering = true
@@ -131,6 +137,7 @@ func _volley() -> void:
 		var angle := _angle + TAU * float(index) / float(count)
 		field.shoot(origin, Vector3(cos(angle), 0.0, sin(angle)), orb_speed, orb_damage,
 				orb_radius, reach)
+	mark_strike(orb_step)
 	var sway := sin(TAU * (_total - _left) / maxf(sway_seconds, 0.1))
 	_angle += deg_to_rad(turn_degrees + sway_degrees * sway) * _turn
 	_shots += 1
@@ -147,7 +154,8 @@ func _tick_darts(delta: float) -> void:
 	_dart_left -= delta
 	if _dart_left > 0.0:
 		return
-	_dart_left = dart_interval
+	_dart_left = on_beat(dart_interval)
+	mark_strike()
 	var origin := boss.floor_point(boss.global_position)
 	for raider: Node3D in Coop.alive_players(get_tree()):
 		var aim := MythosBolts.predicted(raider, dart_lead_seconds, dart_max_lead) - origin
