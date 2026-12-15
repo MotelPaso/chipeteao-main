@@ -1,7 +1,7 @@
 class_name PlayerFlow
 extends RefCounted
 ## Fuerzas externas sobre un raider, por id de quien las pone (los climas:
-## "quake", "tsunami", "tornado", "acid"). Player las suma a su movimiento:
+## "tsunami", "tornado", "acid"). Player las suma a su movimiento:
 ## empuje horizontal (m/s que se suman a la velocidad deseada), toma de
 ## control (sin input mientras dure), velocidad vertical fija (el tornado lo
 ## sube) y factores de velocidad con reloj (el ácido frena). Todo caduca

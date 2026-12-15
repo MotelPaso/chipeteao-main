@@ -223,58 +223,54 @@ const ENEMY_WEATHERS: Array[String] = ["enemy_rain", "enemy_tsunami"]
 @export var tsunami_splash_count: int = 18
 
 @export_group("Terremoto")
-## Segundos entre sacudidas de cámara.
-@export var earthquake_shake_interval: float = 0.5
-## Fuerza de cada sacudida de cámara (trauma, 0-1).
-@export var earthquake_shake_strength: float = 0.25
-## Cuánto se desplaza el HUD (píxeles).
-@export var earthquake_hud_amplitude: float = 14.0
-## Vibraciones por segundo del HUD.
-@export var earthquake_hud_hz: float = 20.0
-## Segundos entre nubes de polvo sobre cada jugador.
+## Segundos que tarda el temblor en llegar a toda su fuerza (y en apagarse al final).
+@export var earthquake_ramp_seconds: float = 2.0
+## Segundos mínimos entre una tanda de grietas y la siguiente (una grieta por raider en pie).
+@export var earthquake_crack_min_interval: float = 3.0
+## Segundos máximos entre una tanda de grietas y la siguiente.
+@export var earthquake_crack_max_interval: float = 4.5
+## Segundos que se ve marcada en el suelo una grieta antes de abrirse.
+@export var earthquake_crack_warn_seconds: float = 1.1
+## Segundos que queda abierta cada grieta (sigue dañando a quien la pise).
+@export var earthquake_crack_open_seconds: float = 3.5
+## Largo mínimo de una grieta, en metros.
+@export var earthquake_crack_length_min: float = 9.0
+## Largo máximo de una grieta, en metros.
+@export var earthquake_crack_length_max: float = 15.0
+## Ancho de una grieta, en metros (daña a quien tenga los pies dentro).
+@export var earthquake_crack_width: float = 1.8
+## Cuánto puede pasar una grieta al costado del raider, en metros (0 = siempre justo debajo).
+@export var earthquake_crack_offset: float = 1.2
+## Daño al raider que está encima cuando se abre una grieta (la vida de un raider es 100).
+@export var earthquake_crack_damage: float = 25.0
+## Daño por segundo al raider que pisa una grieta abierta.
+@export var earthquake_crack_dps: float = 20.0
+## Cada cuántos segundos daña una grieta abierta a quien la pisa.
+@export var earthquake_crack_tick: float = 0.5
+## Multiplicador de ese daño para los enemigos (la horda que cae en una grieta).
+@export var earthquake_crack_enemy_scale: float = 4.0
+## Cuánto crece el daño de las grietas por minuto de partida (0.05 = +5 % por minuto).
+@export var earthquake_crack_damage_per_minute: float = 0.05
+## Color del aviso en el suelo antes de que se abra una grieta.
+@export var earthquake_crack_warn_color: Color = Color(1.0, 0.62, 0.2, 1.0)
+## Color del brillo de los bordes de una grieta abierta.
+@export var earthquake_crack_glow_color: Color = Color(1.0, 0.42, 0.12, 1.0)
+## Sacudida de la cámara 3D cuando se abren las grietas (trauma, 0-1; 0 = nada). El HUD no se mueve.
+@export var earthquake_crack_shake: float = 0.3
+## Sonido del retumbo cuando se marcan las grietas (fila de Sfx.SOUND_LIBRARY; vacío = sin sonido).
+@export var earthquake_crack_warn_sfx: StringName = &"lobster_rumble"
+## Sonido cuando se abren las grietas (fila de Sfx.SOUND_LIBRARY; vacío = sin sonido).
+@export var earthquake_crack_open_sfx: StringName = &"lobster_slam"
+## Nubes de polvo a lo largo de cada grieta al abrirse.
+@export var earthquake_crack_dust_puffs: int = 4
+## Cuánto se bambolea el cuerpo del raider, en grados.
+@export var earthquake_wobble_deg: float = 6.0
+## Cuánto se apaga el bamboleo extra de cuando se abre una grieta, por segundo (2.5 = dura unos 0,4 s).
+@export var earthquake_jolt_decay: float = 2.5
+## Segundos entre nubes de polvo sobre cada raider.
 @export var earthquake_dust_interval: float = 3.0
 ## Partículas de cada nube de polvo.
 @export var earthquake_dust_count: int = 8
-## Segundos que tarda el temblor en llegar a toda su fuerza (y en apagarse al final).
-@export var earthquake_ramp_seconds: float = 2.0
-## Cuánto se corre TODA la imagen del mundo, en fracción de la pantalla (0.012 = 1,2 %).
-@export var earthquake_screen_shift: float = 0.012
-## Cuánto se inclina toda la imagen, en grados.
-@export var earthquake_screen_tilt_deg: float = 1.2
-## Vaivenes por segundo de la imagen.
-@export var earthquake_screen_hz: float = 6.0
-## Cuánto más se mueve la imagen en un sacudón (2.5 = 3,5 veces lo normal).
-@export var earthquake_jolt_screen: float = 2.5
-## Velocidad (m/s) con que el suelo arrastra al jugador hacia un lado que va cambiando (corre a unos 8,6).
-@export var earthquake_sway_speed: float = 3.5
-## Rapidez con que gira el rumbo de ese arrastre (radianes por segundo).
-@export var earthquake_sway_turn: float = 1.3
-## Cuánto se bambolea el cuerpo del jugador, en grados.
-@export var earthquake_wobble_deg: float = 9.0
-## Segundos mínimos entre sacudones.
-@export var earthquake_jolt_min_interval: float = 2.5
-## Segundos máximos entre sacudones.
-@export var earthquake_jolt_max_interval: float = 4.5
-## Fuerza de la sacudida de cámara de cada sacudón (trauma, 0-1).
-@export var earthquake_jolt_shake: float = 0.6
-## Cuánto se apaga el sacudón por segundo (2.5 = dura unos 0,4 s).
-@export var earthquake_jolt_decay: float = 2.5
-## Empujón (m/s) que da el sacudón al jugador, hacia un lado al azar.
-@export var earthquake_jolt_push: float = 9.0
-## Saltito (m/s hacia arriba) del sacudón (el salto normal es 8.7).
-@export var earthquake_jolt_hop: float = 4.5
-## Velocidad del jugador (y de los enemigos) mientras tambalea tras un sacudón (0.55 = 55 %).
-@export var earthquake_jolt_slow: float = 0.55
-## Segundos que dura ese tambaleo.
-@export var earthquake_jolt_slow_seconds: float = 1.2
-## Empujón (m/s) del sacudón a los enemigos cercanos.
-@export var earthquake_enemy_push: float = 7.0
-## Distancia (metros) a un jugador dentro de la que los enemigos tropiezan.
-@export var earthquake_enemy_radius: float = 25.0
-## Radio (metros) de la grieta que se abre bajo el jugador en cada sacudón.
-@export var earthquake_crack_radius: float = 3.5
-## Segundos que se ve esa grieta.
-@export var earthquake_crack_time: float = 0.7
 
 @export_group("Tornado")
 ## Distancia mínima (metros) de un jugador a la que nace el tornado.
@@ -495,8 +491,8 @@ func _tick_channel(delta: float) -> void:
 	var tick_method: StringName = row.get("tick", &"")
 	if not tick_method.is_empty():
 		call(tick_method, delta)
-	# El tick puede terminar el clima él mismo (el tsunami, cuando vierte
-	# su ola); entonces no queda nada que descontar.
+	# Si el tick llegara a terminar el clima él mismo, no queda nada que
+	# descontar.
 	if active_weather.is_empty():
 		return
 	active_weather.time_left = float(active_weather.time_left) - delta
@@ -807,6 +803,12 @@ func _weather_stop_blood_moon() -> void:
 func on_enemy_died(at: Vector3, _radius: float) -> void:
 	if not is_weather_active("blood_moon"):
 		return
+	# Con la etapa suspendida (el equipo en la arena de un jefe) la luna espera
+	# en el mapa: las bajas de la arena no curan.
+	var world := get_parent()
+	if world != null and world.has_method(&"is_stage_suspended") \
+			and bool(world.call(&"is_stage_suspended")):
+		return
 	var nearest: Node3D = null
 	var best := blood_moon_heal_radius * blood_moon_heal_radius
 	for body: Node3D in get_tree().get_nodes_in_group(&"player"):
@@ -903,8 +905,8 @@ func _weather_start_enemy_rain() -> void:
 
 ## Los enemigos caen del cielo sobre un aviso en el suelo: el cuerpo nace
 ## en el suelo y solo su dibujo cae (EnemyBase.drop_from_sky), así ningún
-## cuerpo queda en el aire para el detector del harness. Más difícil que
-## antes, pero siempre avisado: las tandas crecen hasta el final
+## cuerpo queda en el aire para el detector del harness. Siempre con aviso:
+## las tandas crecen hasta el final
 ## (enemy_rain_ramp), caen más cerca, al aterrizar golpean y empujan a quien
 ## esté debajo del aviso, cada tanto un grupito cae CERCA del jugador (con
 ## aviso más largo) y cada enemy_rain_elite_interval uno cae como élite.
@@ -1140,8 +1142,8 @@ func _weather_stop_tsunami() -> void:
 		wave.dispose()
 
 
-## El terremoto lo lleva Earthquake (weather/earthquake.gd): mueve toda la
-## pantalla y hace tambalear a los jugadores.
+## El terremoto lo lleva Earthquake (weather/earthquake.gd): abre grietas
+## que dañan a raiders y enemigos.
 func _weather_start_earthquake() -> void:
 	var quake := Earthquake.new(self)
 	quake.start(_active_row()["fx_color"])
@@ -1158,8 +1160,6 @@ func _weather_stop_earthquake() -> void:
 	var quake := _weather_state.get("quake") as Earthquake
 	if quake != null:
 		quake.stop()
-	else:
-		get_tree().call_group("hud", "set_quake_offset", Vector2.ZERO)
 
 
 ## El tornado lo lleva TornadoStorm (weather/tornado_storm.gd); su dibujo,

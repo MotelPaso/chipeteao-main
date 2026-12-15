@@ -1281,10 +1281,9 @@ func _report_points_sources() -> void:
 	print(line)
 
 
-## El terremoto desplaza el CanvasLayer del HUD y tiene que devolverlo. Se lee
-## en cada "Weather ended:" para que un soak lo pruebe, y se imprime aunque el
-## clima no sea el terremoto: un desplazamiento distinto de cero tras CUALQUIER
-## clima es una fuga.
+## Ningún clima mueve el CanvasLayer del HUD (el terremoto tampoco: abre
+## grietas en el suelo). Se lee en cada "Weather ended:" para que un soak lo
+## pruebe: un desplazamiento distinto de cero tras CUALQUIER clima es una fuga.
 func _report_hud_offset() -> void:
 	for node: Node in get_tree().get_nodes_in_group("hud"):
 		var hud := node as CanvasLayer

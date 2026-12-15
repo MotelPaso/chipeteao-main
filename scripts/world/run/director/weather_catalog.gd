@@ -114,7 +114,7 @@ const WEATHER_CATALOG: Array[Dictionary] = [
 	{
 		"id": "earthquake", "bad": true, "group": "disaster", "display_name": "Terremoto",
 		"weight": 1.0, "duration": 25.0,
-		"announce": "¡TERREMOTO! El suelo no se queda quieto",
+		"announce": "¡TERREMOTO! Se abre el suelo: esquiva las grietas",
 		"fx_color": Color(0.6, 0.55, 0.45),
 		"start": &"_weather_start_earthquake", "tick": &"_weather_tick_earthquake",
 		"stop": &"_weather_stop_earthquake",

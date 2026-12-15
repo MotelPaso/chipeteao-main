@@ -26,7 +26,6 @@ extends CanvasLayer
 ##   track_objective(node)             WorldDirector (portal de salida)
 ##   show_stage_tag(stage_index, lap)  RunRoot y RunSystems
 ##   on_stage_started(arena)           WorldDirector, al empezar cada etapa
-##   set_quake_offset(shift)           WeatherDirector (terremoto)
 ##   set_cinematic(active)             la cinemática de un jefe (mythos_cinematic.gd)
 ##   set_maps_away(away)               BossArenaHost, mientras el equipo está en la arena de un jefe
 ##   show_seam_notice(title, subtitle) / hide_seam_notice()
@@ -207,14 +206,6 @@ func show_stage_tag(stage_index: int, lap: int) -> void:
 ## especial): refresca el minimapa y el mapa de Tab de cada vista.
 func on_stage_started(arena: Node3D = null) -> void:
 	_view_widgets.on_stage_started(arena)
-
-
-## Terremoto: mueve ESTA CanvasLayer, lo que desplaza todo lo que contiene
-## (barras, reloj, franjas y minimapas) en una sola escritura. El mapa de Tab
-## vive en su propia capa y se queda quieto a propósito: un mapa que tiembla no
-## se puede leer.
-func set_quake_offset(shift: Vector2) -> void:
-	offset = shift
 
 
 ## Cinemática de un jefe: mientras dura, todo el HUD se oculta y los mapas

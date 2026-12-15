@@ -4,9 +4,8 @@ extends CanvasModulate
 ## sin que nadie toque nada, para que barras, textos y minimapas quietos no
 ## marquen una pantalla OLED; cualquier toque lo devuelve en el acto. Es un
 ## CanvasModulate dentro de la capa del HUD (nodo IdleDim de HUD.tscn), así que
-## solo tiñe el HUD: el mundo 3D sigue igual. No mueve la capa, porque su
-## `offset` es del terremoto. El velo de toda la pantalla, más tarde, es
-## ScreenIdleDim.
+## solo tiñe el HUD: el mundo 3D sigue igual. El velo de toda la pantalla, más
+## tarde, es ScreenIdleDim.
 
 @export_group("Atenuado")
 ## Segundos sin tocar nada antes de bajar el brillo del HUD.

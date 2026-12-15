@@ -271,8 +271,6 @@ func on_stage_ended() -> void:
 func suspend_stage() -> void:
 	_suspended = true
 	set_physics_process(false)
-	# Un terremoto a medias dejaría el HUD corrido todo el viaje.
-	get_tree().call_group("hud", "set_quake_offset", Vector2.ZERO)
 
 
 ## El equipo volvió de la arena de un jefe: la etapa sigue donde quedó.
