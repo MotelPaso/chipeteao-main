@@ -16,11 +16,10 @@ signal party_changed
 signal slots_rebuilt
 
 @export_group("Botones de cantidad")
-## Escala de un botón de cantidad al pasar el mouse.
+## Escala de un botón de cantidad al pasar el mouse. Las cantidades que piden
+## más controles de los conectados se ven igual que las demás (no están
+## apagadas: al elegirlas, el aviso dice cuántos controles faltan).
 @export var count_hover_grow: float = 1.06
-## Texto de una cantidad que pide más controles de los conectados (el cuerpo
-## es el botón secundario de UiRoles; la cantidad elegida es el principal).
-@export var count_unusable_color: Color = Color("15131a", 0.62)
 
 @export_group("Botones de slot")
 ## Tamaño mínimo (píxeles) de cada botón de slot.
@@ -53,8 +52,10 @@ signal slots_rebuilt
 @export var identify_flash_scale: float = 1.15
 
 @export_group("Textos")
-## Aviso cuando faltan controles (%d = controles que faltan, %d = jugadores).
-@export var missing_pads_format: String = "Conecta %d control(es) para %d jugadores"
+## Aviso cuando falta un control (%d = jugadores).
+@export var missing_pad_format: String = "Conecta 1 control más para jugar de a %d"
+## Aviso cuando faltan varios controles (%d = controles que faltan, %d = jugadores).
+@export var missing_pads_format: String = "Conecta %d controles más para jugar de a %d"
 ## Aviso con 3-4 jugadores (%d = último jugador, %d = controles conectados).
 @export var party_hint_format: String = "J1 teclado+mouse · J2-J%d control · %d control(es)"
 ## Aviso cuando hay un control por jugador (%d = jugadores, %d = controles).
@@ -318,7 +319,8 @@ func _on_count_pressed(count: int) -> void:
 		# El número es lo que FALTA, no el total del grupo: con un control ya
 		# conectado, un grupo de 4 necesita dos más, no tres.
 		var missing := maxi(count - 1 - Input.get_connected_joypads().size(), 1)
-		_hint.text = missing_pads_format % [missing, count]
+		_hint.text = missing_pad_format % count if missing == 1 \
+				else missing_pads_format % [missing, count]
 		return
 	_wanted_count = count
 	_set_count(count)
@@ -361,17 +363,11 @@ func _refresh_rows() -> void:
 		_set_count(_wanted_count, true)
 		return
 	for i in _count_buttons.size():
-		var count := i + 1
-		var selected := count == _count
-		var usable := count <= supported
 		var button := _count_buttons[i]
-		if selected:
+		if i + 1 == _count:
 			UiRoles.primary(button)
 		else:
 			UiRoles.secondary(button)
-		if not usable and not selected:
-			for color_name: String in ["font_color", "font_hover_color", "font_focus_color"]:
-				button.add_theme_color_override(color_name, count_unusable_color)
 	var pads := Input.get_connected_joypads().size()
 	_pads_seen_max = maxi(_pads_seen_max, pads)
 	if _pads_dropped(pads):
