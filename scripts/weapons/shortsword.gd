@@ -56,8 +56,19 @@ func fire(target: Node3D) -> void:
 
 ## Un tajo completo: la pasada de daño más su medialuna.
 func _swing(center_dir: Vector3) -> void:
+	_trigger_carrier_attack(center_dir)
 	_hit_enemies_in_arc(center_dir)
 	_play_swing(center_dir)
+
+
+func _trigger_carrier_attack(center_dir: Vector3) -> void:
+	var carrier := carrier_player()
+	if carrier == null:
+		return
+	for child: Node in carrier.find_children("*", "Node3D", true, false):
+		if child.has_method("trigger_attack"):
+			child.call("trigger_attack", center_dir)
+			return
 
 
 func _hit_enemies_in_arc(center_dir: Vector3) -> void:

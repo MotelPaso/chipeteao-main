@@ -60,10 +60,26 @@ func _stab(target: Node3D) -> void:
 	if not victims.has(target):
 		victims.append(target)
 	damage_all(victims)
+	_trigger_carrier_punch(target)
 	_play_slash(target)
 	# Izquierda y derecha alternan por golpe, así los extras de una ráfaga
 	# se reflejan entre sí en vez de apilar la misma medialuna en el mismo cuerpo.
 	_stab_left = not _stab_left
+
+
+func _trigger_carrier_punch(target: Node3D) -> void:
+	var carrier := carrier_player()
+	if carrier == null:
+		return
+	var aim := flat_dir_or(target.global_position - global_position,
+			-global_transform.basis.z)
+	for child: Node in carrier.find_children("*", "Node3D", true, false):
+		if child.has_method("trigger_punch"):
+			child.call("trigger_punch", aim, _stab_left)
+			return
+		if child.has_method("trigger_attack"):
+			child.call("trigger_attack", aim)
+			return
 
 
 ## Medialuna sobre el enemigo golpeado, barriendo en sentido opuesto en golpes
