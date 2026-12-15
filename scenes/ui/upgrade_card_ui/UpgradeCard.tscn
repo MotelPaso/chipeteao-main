@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://0vip16s4242y" path="res://scripts/ui/game/upgrade_card_ui/upgrade_card.gd" id="1_card"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="2_display"]
+[ext_resource type="Script" path="res://scripts/ui/game/upgrade_card_ui/rarity_pips.gd" id="3_pips"]
+[ext_resource type="Script" path="res://scripts/ui/game/upgrade_card_ui/rarity_edge.gd" id="4_edge"]
 
 [node name="UpgradeCard" type="Button" unique_id=1780925708]
 custom_minimum_size = Vector2(264, 352)
@@ -19,6 +21,18 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="Edge" type="Panel" parent="Frame"]
+unique_name_in_owner = true
+editor_description = "Franja del color de la rareza por dentro del contorno de tinta. Grosor: edge_width (rarity_edge.gd); upgrade_card.gd la mete justo dentro del contorno."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_edge")
 
 [node name="Ring" type="Panel" parent="Frame" unique_id=1903395121]
 unique_name_in_owner = true
@@ -51,11 +65,29 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="RarityLabel" type="Label" parent="Frame/Content/CardBox" unique_id=1105747527]
+[node name="Ribbon" type="PanelContainer" parent="Frame/Content/CardBox"]
 unique_name_in_owner = true
-editor_description = "Cinta de arriba: la rareza, o «Arma nueva» / «Tomo nuevo»."
+editor_description = "Cinta de arriba (píldora de tinta): los rombos de rango y la rareza, o «Arma nueva» / «Tomo nuevo» sin rombos."
 layout_mode = 2
 size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="Frame/Content/CardBox/Ribbon"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="RarityPips" type="Control" parent="Frame/Content/CardBox/Ribbon/Row"]
+unique_name_in_owner = true
+editor_description = "Rombos de rango: uno lleno por escalón de rareza (1 a 4)."
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("3_pips")
+
+[node name="RarityLabel" type="Label" parent="Frame/Content/CardBox/Ribbon/Row" unique_id=1105747527]
+unique_name_in_owner = true
+layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "ÉPICO"
 horizontal_alignment = 1
