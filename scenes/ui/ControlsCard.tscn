@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/controls_card.gd" id="1_card"]
+
+[node name="ControlsCard" type="PanelContainer"]
+mouse_filter = 2
+script = ExtResource("1_card")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Controles"
+
+[node name="Grid" type="GridContainer" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Footnote" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tu arma ataca sola"

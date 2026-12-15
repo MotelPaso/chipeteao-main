@@ -163,6 +163,11 @@ func owner_slots(character_id: String) -> Array[int]:
 	return slots
 
 
+## Jugador (0-3) que está eligiendo ahora; 0 en solo.
+func editing_slot() -> int:
+	return _editing_slot if _count > 1 else 0
+
+
 ## Raider del slot que se está editando (el que cambia el próximo clic en una
 ## carta); en solo, el raider elegido.
 func editing_character_id() -> String:
