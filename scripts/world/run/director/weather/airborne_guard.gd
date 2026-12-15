@@ -74,4 +74,3 @@ static func safe_direction(layout: StageLayout, from: Vector2, preferred: Vector
 			best_score = score
 			best = direction
 	return best
-

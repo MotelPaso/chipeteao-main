@@ -122,7 +122,7 @@ func release(node: Node3D) -> void:
 		node.set_meta(META_MONITORABLE, area.monitorable)
 		area.set_deferred(&"monitoring", false)
 		area.set_deferred(&"monitorable", false)
-	_finish_release.call_deferred(node, id)
+	_finish_release.call_deferred(id)
 
 
 ## Recupera ya (sin salto diferido) cada instancia que sigue en el mundo: un
@@ -146,7 +146,7 @@ func release_live_under(root: Node) -> void:
 		if _pending_release.has(id):
 			# Su liberación diferida todavía no corrió y `root` se libera en este
 			# mismo frame: se termina ahora (la diferida lo va a encontrar guardado).
-			_finish_release(node, id)
+			_finish_release(id)
 		else:
 			_reclaim(id)
 
@@ -197,7 +197,7 @@ func parked_count() -> int:
 	return _parked.size()
 
 
-func _finish_release(node: Node3D, id: int) -> void:
+func _finish_release(id: int) -> void:
 	# Ya la terminó release_live_under (la arena de un jefe se liberaba en ese
 	# mismo frame): esta llamada diferida llega tarde y no toca un nodo que el
 	# pool quizá ya volvió a entregar.
@@ -205,9 +205,11 @@ func _finish_release(node: Node3D, id: int) -> void:
 		return
 	_pending_release.erase(id)
 	_live.erase(id)
-	# La escena del nodo puede haberse desarmado entre release() y esta
-	# llamada diferida (salir al menú con tiros en vuelo); murió con ella.
-	if not is_instance_valid(node):
+	# Se busca por id y no se recibe el nodo: la escena puede haberse desarmado
+	# entre release() y esta llamada (salir al menú con tiros en vuelo), y un
+	# nodo ya liberado no entra en un argumento tipado.
+	var node := instance_from_id(id) as Node3D
+	if node == null:
 		return
 	# Ya guardado (un cambio de etapa lo recuperó entre el release y esta
 	# llamada): guardarlo dos veces pondría la misma instancia dos veces en

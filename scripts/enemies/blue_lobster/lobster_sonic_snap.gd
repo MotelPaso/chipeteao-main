@@ -170,4 +170,3 @@ func _aim_point() -> Vector3:
 	if not has_target(_target):
 		return boss.global_position - boss.global_transform.basis.z * 8.0
 	return LobsterAim.predicted(_target, lead_seconds, max_lead)
-
