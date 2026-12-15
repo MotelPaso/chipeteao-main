@@ -13,9 +13,14 @@ extends Node
 ## Contrato de salida (tools/verificar.sh busca cada nombre de paso en su
 ## propia lista fija, así que un paso que deja de correr en silencio es falla):
 ##   UiProbe: step <name> ok      ... uno por paso, en orden
+##   UiProbe: unlock flow not exercised: ...  ... si ningún raider tiene precio
 ##   UiProbe: done steps=%d       ... solo cuando pasaron todos los pasos
 ## Un control que falta, una precondición rechazada o una pausa que no se
 ## levanta es un push_error, que PATRON_ERROR atrapa por sí solo.
+##
+## Las partidas que arranca (start_run, retry) llevan un raider inmortal, como
+## los soaks con BONK_GODMODE: quieto, la horda inicial lo mata antes de que
+## el reloj llegue a RUN_TIME_TARGET, y lo que se prueba es la interfaz.
 ##
 ## ARQUITECTURA. %StartButton y los botones del fin de partida REEMPLAZAN
 ## current_scene, así que un driver dentro de la escena probada se liberaría
@@ -38,8 +43,8 @@ extends Node
 ## lee la variable; esto es solo el respaldo, para que un probe corrido a mano
 ## nunca toque el progreso del jugador.
 const FALLBACK_SAVE_PATH := "user://ui_probe_save.json"
-## Fragmentos que se cargan tras el arranque para que alcance exactamente un
-## desbloqueo de raider (las filas bloqueadas del catálogo cuestan 50-180).
+## Fragmentos que se cargan tras el arranque para que alcance un desbloqueo de
+## raider cuando alguna fila del catálogo tiene precio.
 const SEEDED_SHARDS: int = 200
 
 
@@ -84,6 +89,10 @@ class Driver extends Node:
 	## Tiempo de partida (segundos) que debe alcanzar la partida antes de que start_run / retry cuenten.
 	const RUN_TIME_TARGET: float = 10.0
 	const RETRY_TIME_TARGET: float = 5.0
+	## Vida del raider de cada partida del arnés, la reserva del godmode de
+	## ArenaProbe. Un raider quieto muere antes de RUN_TIME_TARGET con la horda
+	## inicial, y estos pasos prueban la interfaz, no la supervivencia.
+	const IMMORTAL_HP: float = 10000000.0
 
 	## Todos los pasos, en orden. Cada uno es un método _step_<name> que
 	## devuelve true cuando terminó.
@@ -107,6 +116,8 @@ class Driver extends Node:
 	var _unlock_id: String = ""
 	## Acciones esperando su frame de liberación (ver _send_action).
 	var _release: Array[StringName] = []
+	## instance_id de la partida cuyo raider ya recibió IMMORTAL_HP.
+	var _immortal_run_id: int = 0
 
 	## --- capturas -------------------------------------------------------
 	## BONK_SHOT_DIR, la misma variable del arnés de soak y por la misma razón:
@@ -150,6 +161,7 @@ class Driver extends Node:
 		# todo y trabaría el probe igual que al arnés de soak; elige la opción 0
 		# como lo hace ArenaProbe.
 		_serve_card_ui()
+		_keep_raider_alive()
 		if _settle > 0:
 			_settle -= 1
 			return
@@ -250,11 +262,15 @@ class Driver extends Node:
 
 	## Un raider bloqueado comprado con el flujo real de dos clics: la tarjeta
 	## arma la confirmación en línea y el %UnlockYes («Sí») de la tarjeta la confirma.
+	## Si ninguna fila del catálogo tiene precio no hay nada que comprar: el paso
+	## revisa que todas las tarjetas se vean desbloqueadas (_check_all_free).
 	func _step_unlock_confirm() -> bool:
 		match _phase:
 			0:
 				_unlock_id = _affordable_locked_id()
 				if _unlock_id.is_empty():
+					if _all_rows_free():
+						return _check_all_free()
 					_fail("no locked raider is affordable with %d shards" % SaveData.shards)
 					return false
 				var card := _card_for(_unlock_id)
@@ -605,6 +621,31 @@ class Driver extends Node:
 				best_cost = cost
 		return best
 
+	## True si ninguna fila del catálogo tiene precio: con la misma regla de
+	## SaveData (starter_ids), todos son jugables desde el inicio.
+	func _all_rows_free() -> bool:
+		return CharacterCatalog.starter_ids().size() == CharacterCatalog.CHARACTER_LIBRARY.size()
+
+	## Sin raiders con precio: ninguna tarjeta muestra la cara bloqueada ni la
+	## de confirmación. Lo imprime, porque la compra no se probó.
+	func _check_all_free() -> bool:
+		for row: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
+			var id := String(row.get("id", ""))
+			var card := _card_for(id)
+			if card == null:
+				_fail("no card in %%CardsGrid for raider '%s'" % id)
+				return false
+			var locked_face := card.get_node_or_null("Locked") as Control
+			if locked_face == null:
+				_fail("card '%s' has no Locked face" % id)
+				return false
+			if locked_face.visible or _visible_unlock_yes(card) != null:
+				_fail("free raider '%s' shows a locked or confirm face" % id)
+				return false
+		print("UiProbe: unlock flow not exercised: no raider has unlock_cost > 0 (%d free)"
+				% CharacterCatalog.CHARACTER_LIBRARY.size())
+		return true
+
 	## La grilla tiene un Button por fila de CHARACTER_LIBRARY, en orden.
 	func _card_for(character_id: String) -> Button:
 		var grid := _unique("%CardsGrid")
@@ -630,6 +671,27 @@ class Driver extends Node:
 		if scene == null:
 			return null
 		return scene.find_child("RunEndScreen", true, false) as CanvasLayer
+
+	## Le da IMMORTAL_HP al raider de cada partida nueva (start_run y retry
+	## arrancan una cada uno), una vez por partida y en cuanto aparece.
+	func _keep_raider_alive() -> void:
+		var scene := get_tree().current_scene
+		if scene == null or scene.scene_file_path != RUN_PATH:
+			return
+		if scene.get_instance_id() == _immortal_run_id:
+			return
+		var healths: Array[Health] = []
+		for body: Node in get_tree().get_nodes_in_group("player"):
+			var health := Health.find_in(body)
+			if health != null:
+				healths.append(health)
+		if healths.is_empty():
+			return
+		for health: Health in healths:
+			health.max_hp = IMMORTAL_HP
+			health.heal_full()
+		_immortal_run_id = scene.get_instance_id()
+		print("UiProbe: raider immortal for this run bodies=%d" % healths.size())
 
 	## Una UI de cartas de level-up pausaría el árbol sobre todo lo demás; el
 	## arnés de soak la responde igual.

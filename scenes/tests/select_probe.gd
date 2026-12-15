@@ -11,7 +11,9 @@ extends Node
 ##     pantallas meta por abajo y al lobby co-op por arriba;
 ##   - detail: al enfocar cada carta el panel de detalle muestra ese raider,
 ##     con su cuerpo 3D si su modelo existe y con la inicial si no;
-##   - unlock: la carta que pide confirmar baja a su «Sí» y de ahí se sale.
+##   - unlock: la carta que pide confirmar baja a su «Sí» y de ahí se sale; si
+##     ningún raider tiene precio, ninguna carta se ve bloqueada ni pide
+##     confirmar (la línea del tamaño lo dice: unlock=none_priced).
 ##
 ## Se corre solo con:
 ##   godot --headless --fixed-fps 60 --quit-after 3600 \
@@ -89,12 +91,12 @@ func _probe_window(window: Vector2i) -> void:
 	# Una captura por raider solo en la primera ventana: alcanza para revisar
 	# el encuadre de cada cuerpo 3D.
 	var models := await _check_details(where, cards, window == WINDOWS[0])
-	await _check_unlock(where, cards)
+	var unlock: String = await _check_unlock(where, cards)
 	await _shoot(where)
 	if not _failed:
-		print("SelectProbe: size %s ok cards=%d columns=%d focusables=%d models=%d" % [
+		print("SelectProbe: size %s ok cards=%d columns=%d focusables=%d models=%d unlock=%s" % [
 				where, cards.size(), (_node("%CardsGrid") as GridContainer).columns,
-				focusables, models])
+				focusables, models, unlock])
 	_select.queue_free()
 	_select = null
 	await _frames(RESIZE_FRAMES)
@@ -226,8 +228,10 @@ func _check_details(where: String, cards: Array[CharacterCard],
 
 ## La confirmación de desbloqueo dentro de la carta: aparece el «Sí», se baja
 ## a él desde la carta, de ahí se llega a Iniciar y su texto cabe. Un segundo
-## clic la cancela (la compra real la cubre UiProbe).
-func _check_unlock(where: String, cards: Array[CharacterCard]) -> void:
+## clic la cancela (la compra real la cubre UiProbe). Si ninguna fila del
+## catálogo tiene precio no hay confirmación que abrir y se revisa que ninguna
+## carta se vea bloqueada. Devuelve lo que probó: "confirm" o "none_priced".
+func _check_unlock(where: String, cards: Array[CharacterCard]) -> String:
 	var locked: CharacterCard = null
 	for card: CharacterCard in cards:
 		var cost := int(CharacterCatalog.by_id(card.character_id).get("unlock_cost", 0))
@@ -235,15 +239,18 @@ func _check_unlock(where: String, cards: Array[CharacterCard]) -> void:
 			locked = card
 			break
 	if locked == null:
+		if CharacterCatalog.starter_ids().size() == CharacterCatalog.CHARACTER_LIBRARY.size():
+			_check_all_free(where, cards)
+			return "none_priced"
 		_fail(where, "no locked raider is affordable with %d shards" % SaveData.shards)
-		return
+		return "confirm"
 	locked.grab_focus()
 	locked.pressed.emit()
 	await _frames(FOCUS_FRAMES)
 	var yes := locked.unlock_button()
 	if yes == null or not yes.is_visible_in_tree():
 		_fail(where, "card '%s' shows no confirm button" % locked.character_id)
-		return
+		return "confirm"
 	if locked.find_valid_focus_neighbor(SIDE_BOTTOM) != yes:
 		_fail(where, "card '%s' does not go down to its confirm button" % locked.character_id)
 	if not _reachable(yes).has(_node("%StartButton")):
@@ -254,6 +261,18 @@ func _check_unlock(where: String, cards: Array[CharacterCard]) -> void:
 	await _frames(FOCUS_FRAMES)
 	if locked.unlock_button() != null:
 		_fail(where, "second press did not cancel the confirm face")
+	return "confirm"
+
+
+## Sin raiders con precio: ninguna carta muestra la cara bloqueada ni la de
+## confirmación.
+func _check_all_free(where: String, cards: Array[CharacterCard]) -> void:
+	for card: CharacterCard in cards:
+		var locked_face := card.get_node_or_null("Locked") as Control
+		if locked_face == null:
+			_fail(where, "card '%s' has no Locked face" % card.character_id)
+		elif locked_face.visible or card.unlock_button() != null:
+			_fail(where, "free raider '%s' shows a locked or confirm face" % card.character_id)
 
 
 # --- ayudantes -----------------------------------------------------------------

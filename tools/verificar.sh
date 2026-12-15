@@ -176,6 +176,11 @@ else
 	else
 		echo "  ok (${#UI_STEPS[@]} pasos)"
 	fi
+	# Con todos los raiders gratis no hay compra que probar: unlock_confirm
+	# revisa las caras de las cartas y lo dice en el log.
+	if grep -q '^UiProbe: unlock flow not exercised' "$UI_LOG"; then
+		echo "  aviso: ningún raider tiene precio; la compra de un raider no se probó"
+	fi
 fi
 fase_fin
 
@@ -208,6 +213,9 @@ else
 		FALLOS=$((FALLOS + 1))
 	else
 		echo "  ok (${#SELECT_SIZES[@]} tamaños)"
+	fi
+	if grep -q '^SelectProbe: size .* unlock=none_priced$' "$SELECT_LOG"; then
+		echo "  aviso: ningún raider tiene precio; la confirmación de desbloqueo no se probó"
 	fi
 fi
 fase_fin

@@ -1024,7 +1024,7 @@ apertura, nombrando lo que de verdad se pagó.
 - **Menús y su fondo.** La escena de entrada es `scenes/ui/MainMenu.tscn` (`scripts/ui/menu/main_menu.gd`): cuatro `MenuTile.tscn` (Cacería → selector de personaje, Misiones, Colección, Armería) más Ajustes y Salir. Cada tarjeta lleva un dibujo (`art_texture`): Misiones, Colección y Armería usan un SVG propio de `assets/ui/icons/`, y Cacería la foto del raider de `GameConfig.selected_character_id` que saca `PortraitStudio` (el inicial si su modelo no existe); `assets/ui/sticker_art.gdshader` les dibuja el contorno de tinta y la sombra dura. Las pantallas meta y el selector vuelven a ella con su botón Volver o con `ui_cancel`. Toda pantalla de menú está en el grupo `menu_screen` y entra y sale con `MenuNav` (`scripts/ui/menu/menu_nav.gd`: `go(contenido, ruta, dirección)` / `arrive(contenido)`), que desliza el contenido en vez de fundir a negro porque el fondo sigue vivo: el autoload **`MenuBackdrop`** (`scripts/ui/menu/menu_backdrop.gd`) instancia la arena del Bosque Hueco sin spawner, interactuables, viento ni muros, la mira con una cámara que solo gira, y la mantiene mientras la escena actual sea un menú. Cada pantalla le pone encima su nodo `Background` con `assets/ui/menu_backdrop.tres` (oscurecido con viñeta; opaco en color petróleo cuando no hay mapa). **El selector llama a `MenuBackdrop.release()` dentro del corte de `ScreenFade` antes de cargar `Run.tscn`**: la partida busca su arena y su terreno por grupo y no debe encontrar los del menú. En headless el mapa nunca se arma. Mover un `Control` anclado antes de su primer layout se hace con `MenuNav.shift` (desplaza sus offsets); asignarle `position` ahí rompe sus anclas.
 - **Caras de las cartas.** `PortraitStudio.tscn` (`portrait_studio.gd`, hijo de `CharacterSelect.tscn`) arma cada cuerpo en un SubViewport que solo dibuja cuando se le pide (`UPDATE_ONCE`), le saca una foto encuadrada en el busto, la recorta a lo dibujado y la guarda en un diccionario estático por id; la carta la muestra con `CharacterCard.set_face`. Sin modelo cargable la carta conserva la inicial. `BodyBounds` (`body_bounds.gd`) mide el cuerpo para el estudio y para `CharacterPortrait`.
 - **`CardFactory`** arma las cartas de oferta del vendedor; **`MetaScreen`** es el chasis de Registro / Colección / Armería. Los encabezados de sección de Ajustes son nodos de `SettingsPanel.tscn`.
-- **Selector de personaje** (`scenes/ui/CharacterSelect.tscn`): barra de arriba (Volver, Ajustes, título, esquirlas), plantel a la izquierda (lobby co-op y cuadrícula de cartas compactas), detalle a la derecha con el botón Iniciar, y pie con las indicaciones del control, la Cacería diaria y la versión. Piezas: `scripts/ui/meta/character_select.gd` (el cableado, la selección, el flujo de desbloqueo y qué raider muestra el detalle: la carta con foco o mouse, si no la que pide confirmar, si no el elegido), `CharacterCard.tscn` (`scripts/ui/meta/character_select/character_card.gd`, las caras de cada carta, su anillo de foco y su entrada; señales `unlock_confirmed`, `highlighted`, `unhighlighted`), `CharacterDetail.tscn` (`character_detail.gd`: nombre, arma, pasiva, descripción y precio del raider mirado), `CharacterPortrait.tscn` (`character_portrait.gd`: el único SubViewport, con el cuerpo 3D girando; lo arma un `SealRig` y carga los modelos en un hilo; sin modelo cargable muestra la inicial), `CoopLobby.tscn` (`coop_lobby.gd`: tamaño de la party y slots J1-J4; señales `party_changed` y `slots_rebuilt`), `SelectFocus` (`select_focus.gd`, `RefCounted` estático: los vecinos de foco para el control) y `DailyHunt` (`daily_hunt.gd`, `RefCounted`: semilla del día y arranque de la Cacería diaria). El botón Cacería diaria es un nodo de `CharacterSelect.tscn`; Misiones, Colección y Armería se abren desde el menú principal.
+- **Selector de personaje** (`scenes/ui/CharacterSelect.tscn`): barra de arriba (Volver, Ajustes, título, esquirlas), plantel a la izquierda (lobby co-op y cuadrícula de cartas compactas), detalle a la derecha con el botón Iniciar, y pie con las indicaciones del control, la Cacería diaria y la versión. Piezas: `scripts/ui/meta/character_select.gd` (el cableado, la selección, el flujo de desbloqueo y qué raider muestra el detalle: la carta con foco o mouse, si no la que pide confirmar, si no el elegido), `CharacterCard.tscn` (`scripts/ui/meta/character_select/character_card.gd`, las caras de cada carta, su anillo de foco y su entrada; señales `unlock_confirmed`, `highlighted`, `unhighlighted`), `CharacterDetail.tscn` (`character_detail.gd`: nombre, arma, pasiva, descripción y precio del raider mirado), `CharacterPortrait.tscn` (`character_portrait.gd`: el único SubViewport, con el cuerpo 3D girando; lo arma un `SealRig` y carga los modelos en un hilo, salvo en headless, donde los carga en el hilo principal porque el renderer dummy no protege sus mallas entre hilos; sin modelo cargable muestra la inicial), `CoopLobby.tscn` (`coop_lobby.gd`: tamaño de la party y slots J1-J4; señales `party_changed` y `slots_rebuilt`), `SelectFocus` (`select_focus.gd`, `RefCounted` estático: los vecinos de foco para el control) y `DailyHunt` (`daily_hunt.gd`, `RefCounted`: semilla del día y arranque de la Cacería diaria). El botón Cacería diaria es un nodo de `CharacterSelect.tscn`; Misiones, Colección y Armería se abren desde el menú principal.
 - **`ScreenFade`** (autoload): `transition(callable)` funde a negro, ejecuta el callable (el `change_scene`/`reload` y su limpieza) y funde de vuelta; mientras está ocupado **descarta** peticiones repetidas y devuelve `false`, así que la limpieza irreversible va **dentro** del callable, nunca antes. `leave_run(ruta)` es el **único dueño del ritual de fin de partida**: guarda ajustes, para los loops de audio, deja el árbol **pausado durante el swap** (dos frames), llama `RunState.reset()` y cambia de escena. Cualquier botón que saque de una partida debe usarlo.
 
 ### Iconos
@@ -1226,7 +1226,7 @@ Hace `godot --headless --import`, el **lint de catálogos** y el **harness de UI
 - **etapa**: el soak de etapa no abrió su portal, no cruzó de `hollow_woods` a `ash_dunes`, dejó algo vivo en un `Stage sweep:`, perdió progreso entre el par de `Stage carry:` de un cruce, o no produjo ningún `Sky event:` después del cruce (lo que probaría que el director no volvió a cachear las luces del mapa nuevo).
 - **co-op** (iteración 57): el quinto soak no arrancó con dos raiders (`ArenaProbe: players=2`), no cruzó de etapa, ensució un `Stage sweep:` o no produjo ningún `Player revived:`. Desde la iteración 64 corre en calidad Media y además falla sin la línea `Graphics: quality=1 scale=0.75 suns=1 views=2` (el preset llegó al sol y a las dos `SubViewport`).
 - **tope de cofres** (iteración 64): a cualquiera de los cinco soaks le falta `Probe bounty chests: max=N cap=M`, o `N` pasa de `M`. El conteo cuenta los cofres que hay, no pasa por el tope, así que quitar el tope se ve en cuanto un soak deja caer más de 30 — cosa que no pasa siempre: de las dos corridas que cerraron la iteración 64, el soak de etapa llegó a 30 en una y a 6 en la otra.
-- **lint / UI**: falta cualquiera de las dieciséis líneas `Catalog lint: check <nombre> ok rows=N` (con `rows` > 0) o de los trece `UiProbe: step <nombre> ok`. Las listas de nombres viven en `tools/verificar.sh` y se greppean **una por una**: una comprobación que deja de ejecutarse desaparece del log sin ruido, y un conteo la daría por buena mientras otra se repite.
+- **lint / UI**: falta cualquiera de las dieciséis líneas `Catalog lint: check <nombre> ok rows=N` (con `rows` > 0) o de los quince `UiProbe: step <nombre> ok`. Las listas de nombres viven en `tools/verificar.sh` y se greppean **una por una**: una comprobación que deja de ejecutarse desaparece del log sin ruido, y un conteo la daría por buena mientras otra se repite.
 - **partida godmode terminada**: cualquier soak inmortal que imprima `Probe fog: skipped` (ver la regla de fin de partida abajo). Un raider con 10M de HP no tiene por qué morirse.
 
 La corrida completa (import + lint + harness de UI + 3×360 s + 1×720 s + 1×360 s de co-op) tarda **entre ~16 y ~75 minutos**, más que el timeout de una llamada de shell: lánzala en segundo plano. El reloj de una corrida lo manda el TAMAÑO DE LA HORDA, no el número de frames: medido en dos corridas de la misma cabeza y las mismas semillas, **16 min** y **75 min**. El soak de co-op es el que más se mueve (la horda escala +50% de HP y +30% de ritmo de spawn por raider extra, y un cuerpo vivo cuesta física cada frame): 78 s en una corrida y 32 min en la otra. Por eso `verificar.sh` imprime los segundos de cada fase y el total — una estimación fija envejece mal. **Desde Jolt (iteración 64)** la corrida completa tardó 3-5 min en las tres medidas de esa iteración: el costo por cuerpo que estiraba el reloj es lo que Jolt se llevó.
@@ -1319,10 +1319,27 @@ cada `pressed.emit()` comprueba `not disabled and is_visible_in_tree()`:
 prueba que el handler corre, no que un jugador pudiera llegar a él. Nunca llama
 a un handler con guion bajo.
 
-Trece pasos, cada uno con su `UiProbe: step <nombre> ok`: `collection`,
-`quests`, `relics`, `coop_count_reject`, `unlock_confirm`, `cards_all`,
-`start_run`, `pause_open`, `settings_toggle`, `pause_close`, `extract`,
-`retry`, `done`; cierra con `UiProbe: done steps=%d`.
+Quince pasos, cada uno con su `UiProbe: step <nombre> ok`: `collection`,
+`quests`, `relics`, `hunt_back`, `hunt`, `coop_count_reject`,
+`unlock_confirm`, `cards_all`, `start_run`, `pause_open`, `settings_toggle`,
+`pause_close`, `extract`, `retry`, `done`; cierra con `UiProbe: done steps=%d`.
+
+`unlock_confirm` compra el raider bloqueado más barato con el flujo real
+(carta, «Sí», esquirlas descontadas). Si **ninguna** fila de
+`CharacterCatalog` tiene precio (todas en `starter_ids()`), no hay compra
+posible en el juego: el paso revisa entonces que ninguna carta se vea
+bloqueada ni pida confirmar e imprime `UiProbe: unlock flow not exercised: …`,
+y `tools/verificar.sh` lo repite como `aviso` (no es un fallo). Con alguna
+fila con precio vuelve a exigir la compra, y falla si 200 esquirlas no
+alcanzan para ninguna.
+
+Las dos partidas que arranca (`start_run` y `retry`) llevan un raider
+**inmortal**: `IMMORTAL_HP`, la misma reserva de diez millones del godmode de
+`ArenaProbe`, aplicada en cuanto aparece el raider de cada partida y
+anunciada con `UiProbe: raider immortal for this run`. El raider del arnés no
+se mueve, y uno quieto puede morir con la horda inicial antes de los 10 s que
+espera `start_run`: los pasos prueban la interfaz, la supervivencia la miden
+los soaks. La extracción sigue siendo la de `RunManager.extract_run`.
 
 Cada paso tiene un **plazo en frames** que hace `push_error` con su nombre y
 sale. El plazo por defecto son 600 frames y es un detector de **cuelgue**, no
@@ -1348,9 +1365,12 @@ cada una comprueba:
   Iniciar desde todos; cada carta llega a Iniciar por la derecha, a las
   pantallas meta por abajo y al lobby co-op por arriba;
 - **detalle**: al enfocar cada carta el panel muestra ese raider, con cuerpo
-  3D exactamente cuando su modelo existe (hoy Yandere-chan apunta a una escena
-  que no está y muestra la inicial);
+  3D exactamente cuando su modelo existe (hoy la fila `ninja` apunta a una
+  escena que no está y muestra la inicial);
 - **desbloqueo**: la carta que pide confirmar baja a su «Sí» y de ahí se sale.
+  Si ninguna fila tiene precio, revisa que ninguna carta se vea bloqueada ni
+  pida confirmar; la línea del tamaño termina en `unlock=none_priced` (si no,
+  `unlock=confirm`) y `tools/verificar.sh` lo avisa.
 
 ```sh
 godot --headless --fixed-fps 60 --quit-after 3600 res://scenes/tests/SelectProbe.tscn

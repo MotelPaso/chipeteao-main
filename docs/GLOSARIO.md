@@ -271,7 +271,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Shrine Circuit | Ruta de altares |
 | Lid Lifter | Levantatapas |
 | Treasure Route | Ruta del tesoro |
-| Rook's Proof | La prueba de Rook |
+| Pequeña caballerita's Proof | La prueba de la Pequeña caballerita |
 | Dune Strider | Andadunas |
 | Sandblasted | Curtido por la arena |
 | Into the Murk | Hacia el fango |
@@ -939,7 +939,7 @@ evolución.
 | `Use 10 shrines.` | Usa 10 altares. |
 | `Open 3 chests.` | Abre 3 cofres. |
 | `Open 10 chests.` | Abre 10 cofres. |
-| `Win a run as Rook.` | Gana una incursión con Rook. |
+| `Win a run as Pequeña caballerita.` | Gana una incursión con la Pequeña caballerita. |
 | `Finish a run in Ash Dunes.` | Termina una incursión en las Dunas de Ceniza. |
 | `Finish 3 runs in Ash Dunes.` | Termina 3 incursiones en las Dunas de Ceniza. |
 | `Finish a run in the Gloomfen.` | Termina una incursión en la Ciénaga Lóbrega. |
