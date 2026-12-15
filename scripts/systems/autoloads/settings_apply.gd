@@ -11,6 +11,10 @@ extends Node
 ## (que se fuerza al cerrar el panel). Sin ventana, los buses mezclan en el
 ## driver falso y las llamadas de ventana están resguardadas.
 
+## Avisa cuando el juego empieza o deja de verse en HDR (el panel de Ajustes
+## actualiza su ayuda y sus filas de brillo HDR con esto).
+signal hdr_changed(active: bool)
+
 ## Los deslizadores van de 0 a 100 en línea recta sobre este rango de dB; el
 ## 0 además silencia el bus (-40 dB solo todavía se oye un poco).
 const MIN_VOLUME_DB := -40.0
@@ -70,10 +74,6 @@ const SUN_AUTHORED_META := &"authored_sun_shadow"
 ## Cuidado OLED viven en el nodo Display; sus valores, en el Inspector de esa
 ## escena.
 const DISPLAY_SCENE: PackedScene = preload("res://scenes/systems/DisplayOptions.tscn")
-
-## Avisa cuando el juego empieza o deja de verse en HDR (el panel de Ajustes
-## actualiza su ayuda y sus filas de brillo HDR con esto).
-signal hdr_changed(active: bool)
 
 ## El nodo Display: lo de la pantalla (ver DisplayOptions).
 var display: DisplayOptions
@@ -142,14 +142,6 @@ func set_mouse_sensitivity(value: float) -> void:
 			SaveData.MIN_MOUSE_SENSITIVITY, SaveData.MAX_MOUSE_SENSITIVITY)
 	# El jugador lee SaveData.mouse_sensitivity en cada evento del mouse, así
 	# que el valor nuevo rige sin aviso.
-	_request_save()
-
-
-## Pantalla completa del tipo guardado (exclusiva o sin bordes). En modo
-## feria nadie puede volver a ventana desde Ajustes.
-func set_fullscreen(on: bool) -> void:
-	SaveData.fullscreen = on
-	display.apply_window_mode()
 	_request_save()
 
 

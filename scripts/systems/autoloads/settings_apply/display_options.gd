@@ -11,7 +11,8 @@ extends Node
 ## Lo que fija la línea de comandos gana al arrancar: con --disable-vsync o
 ## --max-fps no se aplica la sincronización guardada, y con --fullscreen o
 ## --maximized no se toca el modo de ventana; así una medición no depende de
-## los ajustes del jugador. Cambiar el ajuste en el panel sí lo aplica.
+## los ajustes del jugador. Un benchmark que apaga el VSync por su cuenta lo
+## protege igual con hold_sync(). Cambiar el ajuste en el panel sí lo aplica.
 ##
 ## HDR: con SaveData.hdr encendido (por defecto) el juego pide salida HDR solo
 ## si la pantalla de la ventana la admite AHORA: en Windows, con el HDR de
@@ -52,6 +53,8 @@ enum WindowKind {
 ## volver exacto al apagar el HDR. Duplicar el Environment (como hacen
 ## SkyTint y HellSky) copia también esta marca.
 const HDR_SDR_LOOK_META := &"sdr_tonemap"
+## Segundos sin cambios en el brillo HDR antes de escribir su línea en la consola (una por ajuste, no por muesca).
+const HDR_CALIBRATION_LOG_DELAY: float = 0.5
 
 @export_group("Sincronización")
 ## Margen del tope VRR por imagen, en milisegundos: cada imagen tarda esto más
@@ -93,9 +96,12 @@ static var _last_input_msec: int = 0
 ## La línea de comandos fijó la sincronización o el modo de ventana al arrancar.
 var _sync_from_cli := false
 var _window_from_cli := false
+## Un benchmark retiene la sincronización que puso (hold_sync).
+var _sync_held := false
 ## Tasa de refresco con que se calculó el tope de la sincronización actual.
 var _applied_refresh_hz := 0.0
 var _poll_timer: Timer
+var _calibration_log_timer: Timer
 
 
 func _ready() -> void:
@@ -118,6 +124,10 @@ func _ready() -> void:
 	_poll_timer.timeout.connect(_on_poll)
 	add_child(_poll_timer)
 	_poll_timer.start()
+	_calibration_log_timer = Timer.new()
+	_calibration_log_timer.one_shot = true
+	_calibration_log_timer.timeout.connect(_print_hdr_calibration)
+	add_child(_calibration_log_timer)
 
 
 func _input(event: InputEvent) -> void:
@@ -135,7 +145,7 @@ func apply_all() -> void:
 	if _sync_from_cli:
 		print("Graphics: sync from the command line (vsync=%d max_fps=%d)" % [
 				DisplayServer.window_get_vsync_mode(), Engine.max_fps])
-	else:
+	elif not _sync_held:
 		apply_sync()
 	apply_hdr_calibration()
 	refresh_hdr()
@@ -192,6 +202,7 @@ func vrr_fps_cap(rate_hz: float) -> int:
 ## sincronizar y el tope queda el del proyecto (las pruebas headless).
 func apply_sync() -> void:
 	_sync_from_cli = false
+	_sync_held = false
 	if is_headless():
 		return
 	var rate := refresh_hz()
@@ -213,12 +224,23 @@ func apply_sync() -> void:
 
 
 ## Recalcula el tope si la ventana cambió a una pantalla con otra tasa de
-## refresco. No toca nada si la sincronización viene de la línea de comandos.
+## refresco. No toca nada si la sincronización viene de la línea de comandos
+## o está retenida (hold_sync).
 func apply_sync_if_refresh_changed() -> void:
-	if _sync_from_cli or is_headless():
+	if _sync_from_cli or _sync_held or is_headless():
 		return
 	if absf(refresh_hz() - _applied_refresh_hz) > 0.5:
 		apply_sync()
+
+
+## Retiene el VSync y el tope de FPS que la ventana tiene ahora, hasta que el
+## panel elija otra sincronización: ni apply_all() ni la revisión de la pantalla
+## vuelven a poner los guardados. Para los benchmarks que apagan el VSync y
+## pasan la ventana a otro monitor.
+func hold_sync() -> void:
+	_sync_held = true
+	print("Graphics: sync held (vsync=%d max_fps=%d)" % [
+			DisplayServer.window_get_vsync_mode(), Engine.max_fps])
 
 
 ## --- Reposo -------------------------------------------------------------------
@@ -258,6 +280,13 @@ static func hdr_available() -> bool:
 	return DisplayServer.window_is_hdr_output_supported()
 
 
+## True en Windows mientras el juego no corre con Direct3D 12, el único driver
+## con que Godot 4.7 saca HDR ahí (el panel lo explica en su ayuda). Sin ventana, nunca.
+static func hdr_needs_d3d12() -> bool:
+	return not is_headless() and OS.get_name() == "Windows" \
+			and RenderingServer.get_current_rendering_driver_name() != "d3d12"
+
+
 ## True mientras el juego se ve en HDR (para el panel y las pruebas).
 static func hdr_active() -> bool:
 	return _hdr_look
@@ -273,12 +302,8 @@ func apply_hdr_calibration() -> void:
 			SaveData.hdr_paper_white if SaveData.hdr_paper_white > 0.0 else -1.0)
 	DisplayServer.window_set_hdr_output_max_luminance(
 			SaveData.hdr_peak if SaveData.hdr_peak > 0.0 else -1.0)
-	if not hdr_available():
-		return
-	print("Graphics: hdr_luminance white=%.0f peak=%.0f max_linear=%.2f" % [
-			DisplayServer.window_get_hdr_output_current_reference_luminance(),
-			DisplayServer.window_get_hdr_output_current_max_luminance(),
-			DisplayServer.window_get_output_max_linear_value()])
+	# Una línea por ajuste y no por muesca: sale cuando el brillo deja de cambiar.
+	_calibration_log_timer.start(HDR_CALIBRATION_LOG_DELAY)
 
 
 ## Pide o deja de pedir HDR según el ajuste y la pantalla actual. Corre al
@@ -317,8 +342,17 @@ static func _print_hdr_support() -> void:
 		return
 	var driver := RenderingServer.get_current_rendering_driver_name()
 	print("Graphics: hdr_supported=%s driver=%s" % [hdr_available(), driver])
-	if OS.get_name() == "Windows" and driver == "vulkan":
+	if hdr_needs_d3d12():
 		print("Graphics: HDR on Windows needs D3D12 (--rendering-driver d3d12)")
+
+
+## La línea del brillo HDR en efecto, si la ventana puede sacar HDR.
+func _print_hdr_calibration() -> void:
+	if hdr_available():
+		print("Graphics: hdr_luminance white=%.0f peak=%.0f max_linear=%.2f" % [
+				DisplayServer.window_get_hdr_output_current_reference_luminance(),
+				DisplayServer.window_get_hdr_output_current_max_luminance(),
+				DisplayServer.window_get_output_max_linear_value()])
 
 
 func _on_poll() -> void:

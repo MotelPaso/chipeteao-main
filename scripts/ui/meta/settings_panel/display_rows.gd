@@ -41,6 +41,8 @@ signal rows_changed
 @export_multiline var hdr_on_tooltip: String = "La pantalla tiene HDR activo y el juego lo está usando: las luces fuertes brillan más que el blanco normal."
 ## Ayuda de «HDR automático» cuando esta pantalla no saca HDR ahora.
 @export_multiline var hdr_off_tooltip: String = "El juego usa HDR solo si la pantalla lo admite y está activado (en Windows: Configuración > Pantalla > Usar HDR). Ahora se ve como siempre."
+## Ayuda de «HDR automático» en Windows cuando el juego no corre con Direct3D 12, el único driver con HDR ahí.
+@export_multiline var hdr_driver_tooltip: String = "En Windows, el juego usa HDR solo si se inicia con Direct3D 12 (opción --rendering-driver d3d12) y el HDR de Windows está activado. Ahora se ve como siempre."
 ## Ayuda de «HDR automático» cuando el jugador lo apagó.
 @export_multiline var hdr_disabled_tooltip: String = "Apagado: el juego se ve en SDR aunque la pantalla tenga HDR."
 ## Ayuda de «Brillo HDR».
@@ -194,21 +196,32 @@ func _refresh_sync_tooltips() -> void:
 
 ## Ayuda del interruptor HDR y filas de calibración: se ven solo con HDR en uso.
 func _refresh_hdr_rows() -> void:
-	if not SaveData.hdr:
-		_hdr_check.tooltip_text = hdr_disabled_tooltip
-	elif Settings.hdr_active():
-		_hdr_check.tooltip_text = hdr_on_tooltip
-	else:
-		_hdr_check.tooltip_text = hdr_off_tooltip
+	_hdr_check.tooltip_text = _hdr_tooltip()
 	var calibrating := Settings.hdr_active()
 	if _white_row.visible == calibrating:
 		return
+	# Una fila que se oculta con el foco lo suelta y el control queda sin nada
+	# enfocado: el foco pasa antes al interruptor HDR, justo encima.
+	if not calibrating and (_white_slider.has_focus() or _peak_slider.has_focus()):
+		_hdr_check.grab_focus()
 	for row: Control in [_white_row, _peak_row]:
 		row.visible = calibrating
 	# Una fila oculta tampoco recibe el foco.
 	for slider: HSlider in sliders():
 		slider.focus_mode = Control.FOCUS_ALL if calibrating else Control.FOCUS_NONE
 	rows_changed.emit()
+
+
+## La ayuda del interruptor HDR según el ajuste, la pantalla y el driver: en
+## Windows, sin Direct3D 12 activar el HDR de Windows no basta.
+func _hdr_tooltip() -> String:
+	if not SaveData.hdr:
+		return hdr_disabled_tooltip
+	if Settings.hdr_active():
+		return hdr_on_tooltip
+	if DisplayOptions.hdr_needs_d3d12():
+		return hdr_driver_tooltip
+	return hdr_off_tooltip
 
 
 func _on_window_toggled(on: bool, kind: int) -> void:

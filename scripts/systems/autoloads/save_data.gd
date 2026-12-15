@@ -74,7 +74,8 @@ const MAX_UPSCALER := 3
 ## (ver DisplayOptions); en una pantalla SDR no cambia nada.
 const DEFAULT_HDR := true
 ## Con pantalla completa, exclusiva al empezar (Ajustes → «Modo de pantalla»:
-## Completa); false = compartida (Sin bordes).
+## Completa); false = compartida (Sin bordes). Rige para un guardado nuevo: uno
+## que no trae la llave se lee como Sin bordes (ver _load_settings).
 const DEFAULT_FULLSCREEN_EXCLUSIVE := true
 ## Sincronización al empezar: 0 = VSync (DisplayOptions.SyncMode: 1 VRR,
 ## 2 sin tope). VRR no es el valor de partida porque en una pantalla sin
@@ -612,8 +613,9 @@ func _load_settings(value: Variant) -> void:
 			0, MAX_GRAPHICS_QUALITY)
 	upscaler = clampi(_as_int(settings.get("upscaler"), DEFAULT_UPSCALER), 0, MAX_UPSCALER)
 	hdr = _as_bool(settings.get("hdr"), DEFAULT_HDR)
-	fullscreen_exclusive = _as_bool(settings.get("fullscreen_exclusive"),
-			DEFAULT_FULLSCREEN_EXCLUSIVE)
+	# Un guardado sin la llave solo conoce la pantalla completa compartida: se
+	# lee como Sin bordes, así cargarlo no le cambia el modo al jugador.
+	fullscreen_exclusive = _as_bool(settings.get("fullscreen_exclusive"), false)
 	sync_mode = clampi(_as_int(settings.get("sync_mode"), DEFAULT_SYNC_MODE), 0, MAX_SYNC_MODE)
 	hdr_paper_white = hdr_nits(_as_float(settings.get("hdr_paper_white"), 0.0),
 			MIN_HDR_PAPER_WHITE, MAX_HDR_PAPER_WHITE)

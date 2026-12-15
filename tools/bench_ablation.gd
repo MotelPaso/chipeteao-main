@@ -81,8 +81,13 @@ func _apply(node: Node) -> void:
 				var material := mesh.get_surface_override_material(surface)
 				if material != null and material.next_pass == Outline.OUTLINE_MATERIAL:
 					material.next_pass = null
-	if node is AnimationMixer and _what.has("enemy_anim"):
-		(node as AnimationMixer).callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if _what.has("enemy_anim"):
+		# Los cuerpos con reloj de poses (ZombieRig, DuendeLanzadardosRig) salen
+		# de él con stop_animating(): si no, el reloj los sigue avanzando.
+		if node.has_method(&"stop_animating"):
+			node.call(&"stop_animating")
+		if node is AnimationMixer:
+			(node as AnimationMixer).callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
 
 func _under_enemy(node: Node) -> bool:

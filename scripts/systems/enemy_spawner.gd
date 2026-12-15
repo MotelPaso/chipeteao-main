@@ -154,7 +154,7 @@ const HORDE_SHADOWS_SCENE: PackedScene = preload("res://scenes/systems/HordeShad
 @export var horde_waves: int = 7
 ## Segundos entre oleadas de una horda.
 @export var horde_wave_gap: float = 2.2
-## Enemigos de una oleada que aparecen por tick de física (la oleada entera tarda unos pocos ticks): crearlos todos en el mismo frame se notaba como un tirón. 0 = toda la oleada de una vez.
+## Enemigos de una oleada que aparecen por tick de física (la oleada entera tarda unos pocos ticks): crearlos todos en el mismo frame se nota como un tirón. 0 = toda la oleada de una vez.
 @export var horde_spawns_per_tick: int = 6
 ## Aviso del HUD cuando se acerca una horda.
 @export var horde_warning_text: String = "¡Se acerca una horda!"

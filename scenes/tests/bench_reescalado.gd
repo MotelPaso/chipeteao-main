@@ -318,6 +318,10 @@ func _prepare_window() -> void:
 	DisplayServer.window_set_current_screen(best)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# La revisión de la pantalla de Settings ve la tasa de refresco de este
+	# monitor y volvería a poner la sincronización guardada (la de ArenaProbe
+	# trae VSync).
+	Settings.display.hold_sync()
 
 
 ## Lo que lee ArenaProbe: guardado propio y limpio, raider inmortal, misma

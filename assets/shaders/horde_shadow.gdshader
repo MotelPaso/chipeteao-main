@@ -3,8 +3,8 @@ render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
 
 // Disco de sombra bajo los pies de cada enemigo de la horda (HordeShadows):
 // un plano de lado 1 mirando hacia arriba, oscuro en el centro y difuso en el
-// borde. HordeShadows le escribe `shadow_color` y `edge_softness` desde sus
-// exports; edita los valores en el Inspector de HordeShadows.tscn.
+// borde. HordeShadows le escribe `shadow_color`, `edge_softness` y `view_bias`
+// desde sus exports; edita los valores en el Inspector de HordeShadows.tscn.
 
 // Color del disco; el alfa es su opacidad en el centro.
 uniform vec4 shadow_color : source_color = vec4(0.0, 0.0, 0.0, 0.45);

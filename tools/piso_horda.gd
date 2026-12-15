@@ -63,6 +63,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		# Que la revisión de la pantalla de Settings no vuelva a poner el VSync guardado.
+		Settings.display.hold_sync()
 	var world := Node3D.new()
 	add_child(world)
 	_build_world(world)
@@ -247,7 +249,7 @@ func _build_horde(world: Node3D) -> void:
 			continue
 		var visual := ZOMBIE.instantiate()
 		# BONK_FLOOR_POSE_HZ: pose_updates_per_second de cada zombi (0 = el
-		# reproductor anima solo en cada frame, como antes del reparto de poses).
+		# reproductor anima solo en cada frame, sin el reparto de poses).
 		var pose_hz := OS.get_environment("BONK_FLOOR_POSE_HZ")
 		if pose_hz.is_valid_float():
 			visual.set("pose_updates_per_second", pose_hz.to_float())
@@ -255,10 +257,9 @@ func _build_horde(world: Node3D) -> void:
 		world.add_child(body)
 		body.global_position = spot
 		if not animate:
-			for player in visual.find_children("*", "AnimationPlayer", true, false):
-				(player as AnimationPlayer).callback_mode_process = \
-						AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-			visual.set_process(false)
+			# Fuera del reloj de poses y sin avanzar solo: el esqueleto queda en
+			# su pose inicial.
+			(visual as ZombieRig).stop_animating()
 		_tune_skeletons.call_deferred(visual)
 
 

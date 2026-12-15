@@ -9,6 +9,12 @@ extends SceneTree
 ## .glb, con la misma transformación y el mismo material. El .glb original
 ## queda en la carpeta: es el arte fuente, por si hay que repetirlo.
 ##
+## Solo sirve para un cuerpo estático de una malla: la escena reescrita es la
+## raíz más esa malla. Si la raíz tiene un script o la escena trae un
+## esqueleto (Skeleton3D) o animaciones (AnimationPlayer o AnimationTree), se
+## perderían, así que la herramienta se niega con un error y no toca nada. Un
+## cuerpo animado se aligera en el programa 3D antes de exportarlo.
+##
 ## Córrelo desde la raíz del proyecto y luego reimporta:
 ##   godot --headless --path . -s res://scripts/tools/aligerar_modelo.gd -- <escena> [triángulos]
 ##   godot --headless --import
@@ -27,34 +33,73 @@ const OUTPUT_SUFFIX: String = "_ligero.res"
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		push_error("aligerar_modelo: falta la escena del personaje")
-		quit(1)
+		_finish("missing the character scene (usage: -- <scene> [triangles])")
 		return
 	var scene_path := args[0]
 	var target := int(args[1]) if args.size() > 1 and args[1].is_valid_int() else DEFAULT_TARGET
 	var packed := load(scene_path) as PackedScene
-	var root := packed.instantiate() as Node3D if packed != null else null
-	if root == null:
-		push_error("aligerar_modelo: '%s' no carga como escena 3D" % scene_path)
-		quit(1)
-		return
-	var found := root.find_children("*", "MeshInstance3D", true, false)
-	if found.size() != 1:
-		push_error("aligerar_modelo: se espera una sola malla y hay %d" % found.size())
+	var root: Node = packed.instantiate() if packed != null else null
+	var error := "'%s' does not load as a 3D scene" % scene_path
+	if root is Node3D:
+		error = _lighten_scene(scene_path, root as Node3D, target)
+	if root != null:
 		root.free()
-		quit(1)
+	_finish(error)
+
+
+## Cierra la herramienta: sin error, con éxito; con uno, lo avisa y sale con código 1.
+func _finish(error: String) -> void:
+	if error.is_empty():
+		quit()
 		return
-	var source := found[0] as MeshInstance3D
-	var light := _lighten(source.mesh, target)
+	push_error("aligerar_modelo: " + error)
+	quit(1)
+
+
+## Aligera la malla de la escena y la reescribe. Devuelve "" si salió bien, o
+## qué falló; la escena solo se reescribe con la malla nueva ya guardada.
+func _lighten_scene(scene_path: String, root: Node3D, target: int) -> String:
+	var problem := _unsupported(root)
+	if not problem.is_empty():
+		return "%s %s. Nothing was changed." % [scene_path, problem]
+	var source := root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var out_path := scene_path.get_base_dir().path_join(
 			scene_path.get_file().get_basename().trim_suffix("_character") + OUTPUT_SUFFIX)
-	ResourceSaver.save(light, out_path)
-	var saved := load(out_path) as ArrayMesh
-	_rewrite_scene(scene_path, root, source, saved)
-	print("aligerar_modelo: %s %d -> %d triángulos en %s" % [scene_path.get_file(),
+	var status := ResourceSaver.save(_lighten(source.mesh, target), out_path)
+	# Solo con el guardado bien se lee el archivo: si falló, ahí puede haber
+	# una malla vieja de otra corrida.
+	var saved := load(out_path) as ArrayMesh if status == OK else null
+	if saved == null:
+		return "cannot save the lighter mesh to %s (error %d). Nothing was changed." % [
+				out_path, status]
+	status = _rewrite_scene(scene_path, root, source, saved)
+	if status != OK:
+		return "saved %s but cannot rewrite %s (error %d); the scene is unchanged." % [
+				out_path, scene_path, status]
+	print("aligerar_modelo: %s %d -> %d triangles in %s" % [scene_path.get_file(),
 			_triangles(source.mesh), _triangles(saved), out_path])
-	root.free()
-	quit()
+	return ""
+
+
+## Por qué la escena no se puede aligerar (en inglés, para el error), o "" si
+## es un cuerpo estático de una sola malla: un script en la raíz, un esqueleto
+## o animaciones se perderían, y la herramienta aligera exactamente una malla.
+func _unsupported(root: Node3D) -> String:
+	const DROPPED := "which the rewritten scene (a bare root plus one mesh) would drop"
+	var root_script := root.get_script() as Script
+	if root_script != null:
+		return "has a script on its root (%s), %s" % [root_script.resource_path, DROPPED]
+	# AnimationMixer cubre AnimationPlayer y AnimationTree.
+	for kind: String in ["Skeleton3D", "AnimationMixer"]:
+		var found := root.find_children("*", kind, true, false)
+		if not found.is_empty():
+			return "has a %s ('%s'), %s" % [found[0].get_class(), found[0].name, DROPPED]
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if meshes.size() != 1:
+		return "has %d meshes and the tool lightens a scene with exactly one" % meshes.size()
+	if (meshes[0] as MeshInstance3D).mesh == null:
+		return "has a MeshInstance3D ('%s') without a mesh" % meshes[0].name
+	return ""
 
 
 ## La malla de `mesh` en el primer nivel de detalle con a lo más `target`
@@ -123,9 +168,10 @@ func _gather(data: Variant, count: int, order: PackedInt32Array) -> Variant:
 
 ## Reescribe la escena del personaje: la raíz de siempre y un MeshInstance3D
 ## «Model» con la malla aligerada, en la transformación que la malla tenía
-## dentro del .glb respecto de la raíz.
+## dentro del .glb respecto de la raíz. Devuelve el error de empaquetarla o
+## guardarla (OK si salió bien).
 func _rewrite_scene(scene_path: String, root: Node3D, source: MeshInstance3D,
-		mesh: ArrayMesh) -> void:
+		mesh: ArrayMesh) -> Error:
 	var offset := source.transform
 	var node := source.get_parent()
 	while node != root and node != null:
@@ -142,9 +188,11 @@ func _rewrite_scene(scene_path: String, root: Node3D, source: MeshInstance3D,
 	new_root.add_child(model)
 	model.owner = new_root
 	var scene := PackedScene.new()
-	scene.pack(new_root)
-	ResourceSaver.save(scene, scene_path)
+	var status := scene.pack(new_root)
+	if status == OK:
+		status = ResourceSaver.save(scene, scene_path)
 	new_root.free()
+	return status
 
 
 func _triangles(mesh: Mesh) -> int:

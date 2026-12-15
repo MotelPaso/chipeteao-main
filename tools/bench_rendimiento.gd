@@ -407,6 +407,10 @@ func _prepare_engine() -> void:
 			if OS.get_environment("BONK_BENCH_BORDERLESS") != "1"
 			else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# La revisión de la pantalla de Settings ve la tasa de refresco de este
+	# monitor y volvería a poner la sincronización guardada (la de ArenaProbe
+	# trae VSync).
+	Settings.display.hold_sync()
 	print("BenchRend: display mode=%d vsync=%d max_fps=%d refresh=%.0f" % [
 			DisplayServer.window_get_mode(), DisplayServer.window_get_vsync_mode(),
 			Engine.max_fps, DisplayServer.screen_get_refresh_rate(best)])
