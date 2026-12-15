@@ -2,7 +2,8 @@ extends Control
 ## Menú principal, la escena de entrada del juego: cuatro tarjetas grandes
 ## (Cacería, Misiones, Colección, Armería) más Ajustes y Salir. Solo Cacería
 ## lleva al selector de personaje; las otras abren su pantalla, que vuelve
-## aquí con su botón Volver o con ui_cancel (B / Escape).
+## aquí con su botón Volver o con ui_cancel (B / Escape). Tras un rato sin
+## tocar nada aparece la pantalla de espera (AttractScreen).
 ##
 ## Cada tarjeta (MenuTile.tscn) es dueña de su aspecto y su movimiento; este
 ## script las conecta, escribe su dato vivo (misiones por reclamar, saldo de
@@ -42,6 +43,8 @@ static var _last_tile: StringName = &"HuntButton"
 @onready var _version_label: Label = %VersionLabel
 @onready var _hints_slot: HBoxContainer = %HintsSlot
 @onready var _studio: PortraitStudio = %PortraitStudio
+@onready var _attract: AttractScreen = %AttractScreen
+@onready var _background: CanvasItem = $Background
 
 
 func _ready() -> void:
@@ -62,6 +65,7 @@ func _ready() -> void:
 	_refresh_stats()
 	_show_hunt_raider()
 	_link_focus()
+	_attract.watch([_layout, _settings_panel], _background, _studio)
 	var remembered := get_node_or_null("%" + String(_last_tile)) as Control
 	(remembered if remembered != null else _hunt).grab_focus()
 	# Una sola entrada: al volver de una sección entra la pantalla entera; solo

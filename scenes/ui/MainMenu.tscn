@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/menu/main_menu.gd" id="1_menu"]
 [ext_resource type="Material" path="res://assets/ui/menu_backdrop.tres" id="2_backdrop"]
@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/menu_collection.svg" id="7_collection"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/menu_armory.svg" id="8_armory"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="9_studio"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu/AttractScreen.tscn" id="10_attract"]
 
 [node name="MainMenu" type="Control" groups=["menu_screen"]]
 layout_mode = 3
@@ -171,3 +172,8 @@ layout_mode = 1
 [node name="PortraitStudio" parent="." instance=ExtResource("9_studio")]
 unique_name_in_owner = true
 editor_description = "Saca la foto del raider que muestra la tarjeta Cacería (la misma que usan las cartas del selector)."
+
+[node name="AttractScreen" parent="." instance=ExtResource("10_attract")]
+unique_name_in_owner = true
+editor_description = "Pantalla de espera de la feria: aparece sola tras un rato sin tocar nada. Va al final para dibujarse encima de todo."
+layout_mode = 1
