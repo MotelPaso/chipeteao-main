@@ -18,15 +18,19 @@ extends HBoxContainer
 ## Se crea con build() y nunca va en una escena: edita los valores aquí.
 
 ## Lado del ícono (píxeles) y tamaño de fuente de su texto.
-const ICON_SIZE := 32.0
-const TEXT_SIZE := 16
+const ICON_SIZE := 36.0
+const TEXT_SIZE := 20
 ## Espacio (píxeles) entre un ícono y su palabra, y entre dos indicaciones.
 const ICON_GAP := 6
-const HINT_GAP := 22
+const HINT_GAP := 14
 ## Color del texto y grosor (píxeles) de su contorno de tinta: las indicaciones
 ## caen sobre el fondo 3D de la partida y de los menús.
 const TEXT_COLOR := UiTheme.TEXT_NORMAL
 const TEXT_OUTLINE := 4
+## Ficha oscura detrás de cada indicación, para que se lea sobre cualquier
+## fondo: color y aire interior (píxeles, horizontal y vertical).
+const BACK_COLOR := UiTheme.PANEL_BG
+const BACK_MARGIN := Vector2(10.0, 3.0)
 ## `device` de build(): seguir al último dispositivo usado (menús).
 const FOLLOW_LAST := -2
 
@@ -57,10 +61,20 @@ static func build(hints: Array, device: int = FOLLOW_LAST) -> InputHints:
 	return row
 
 
-static func _prompt(actions: Array, text: String, device: int = FOLLOW_LAST) -> HBoxContainer:
+## Una indicación: íconos y palabra sobre su ficha oscura.
+static func _prompt(actions: Array, text: String, device: int = FOLLOW_LAST) -> PanelContainer:
+	var back := PanelContainer.new()
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := UiTheme.badge_box(BACK_COLOR)
+	box.content_margin_left = BACK_MARGIN.x
+	box.content_margin_right = BACK_MARGIN.x
+	box.content_margin_top = BACK_MARGIN.y
+	box.content_margin_bottom = BACK_MARGIN.y
+	back.add_theme_stylebox_override("panel", box)
 	var prompt := HBoxContainer.new()
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt.add_theme_constant_override("separation", ICON_GAP)
+	back.add_child(prompt)
 	for action: Variant in actions:
 		prompt.add_child(_icon(String(action), device))
 	var label := Label.new()
@@ -72,7 +86,7 @@ static func _prompt(actions: Array, text: String, device: int = FOLLOW_LAST) -> 
 	label.add_theme_constant_override("outline_size", TEXT_OUTLINE)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt.add_child(label)
-	return prompt
+	return back
 
 
 static func _icon(action: String, device: int = FOLLOW_LAST) -> TextureRect:
@@ -93,6 +107,9 @@ static func _icon(action: String, device: int = FOLLOW_LAST) -> TextureRect:
 					as ControllerIconTexture.ForceDevice
 		icon.texture = texture
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
+	# El lienzo del proyecto filtra Nearest: el glifo se achica o se agranda
+	# según la ventana y así se ve dentado.
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -124,7 +141,7 @@ func pin_bottom_left(margin: Vector2 = Vector2(24.0, 8.0)) -> void:
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	offset_left = margin.x
 	offset_right = margin.x
-	offset_top = -margin.y - ICON_SIZE
+	offset_top = -margin.y - ICON_SIZE - BACK_MARGIN.y * 2.0
 	offset_bottom = -margin.y
 	grow_horizontal = Control.GROW_DIRECTION_END
 	grow_vertical = Control.GROW_DIRECTION_BEGIN

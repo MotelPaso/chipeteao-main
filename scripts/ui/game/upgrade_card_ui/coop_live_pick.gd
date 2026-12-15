@@ -31,6 +31,11 @@ signal run_ended
 ## Margen (fracción de la vista del jugador, 0-0.2) que queda libre alrededor
 ## del selector achicado.
 @export_range(0.0, 0.2) var cell_margin: float = 0.02
+## Tamaño mínimo del selector, como fracción de la pantalla (0-1). Si la vista
+## del dueño es más chica (un cuarto con 4 jugadores, media pantalla con 2),
+## el selector crece hasta aquí aunque tape un poco las vistas vecinas: a
+## 2-3 m las cartas de un cuarto de pantalla no se leen.
+@export_range(0.3, 1.0) var min_screen_share: float = 0.6
 
 ## true mientras una elección corre sin pausa.
 var active: bool = false
@@ -229,14 +234,18 @@ func _refit() -> void:
 		_fit_layer(_layer, int(_owner.get("player_index")))
 
 
-## Escala y mueve toda la capa para que su pantalla completa quepa centrada en
-## la vista del jugador `slot` (la misma celda que dibuja SplitScreen).
+## Escala y mueve toda la capa para que su pantalla completa quede centrada
+## en la vista del jugador `slot` (la misma celda que dibuja SplitScreen), al
+## menos del tamaño min_screen_share y siempre dentro de la pantalla.
 func _fit_layer(layer: CanvasLayer, slot: int) -> void:
 	var screen := layer.get_viewport().get_visible_rect().size
 	var cell := SplitScreen.cell_rect(slot, Coop.player_count)
 	var cell_pos := cell.position * screen
 	var cell_size := cell.size * screen
 	var inner := cell_size * (1.0 - 2.0 * cell_margin)
-	var scale := minf(inner.x / screen.x, inner.y / screen.y)
-	var offset := cell_pos + (cell_size - screen * scale) * 0.5
+	var scale := minf(maxf(minf(inner.x / screen.x, inner.y / screen.y),
+			min_screen_share), 1.0)
+	var drawn := screen * scale
+	var offset := cell_pos + (cell_size - drawn) * 0.5
+	offset = offset.clamp(Vector2.ZERO, screen - drawn)
 	layer.transform = Transform2D(0.0, Vector2(scale, scale), 0.0, offset)

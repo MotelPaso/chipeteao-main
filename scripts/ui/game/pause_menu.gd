@@ -43,6 +43,7 @@ extends CanvasLayer
 @onready var _quit_button: Button = %QuitButton
 @onready var _settings_panel: SettingsPanel = %SettingsPanel
 @onready var _confirm: ConfirmLeave = %ConfirmLeave
+@onready var _controls: ControlsCard = %ControlsCard
 
 var _open_tween: Tween = null
 var _close_tween: Tween = null
@@ -108,6 +109,7 @@ func _open() -> void:
 	_kill_close_tween()
 	_confirm.close_now()
 	_menu_panel.visible = true
+	_controls.show_party()
 	_root.visible = true
 	visible = true
 	_resume_button.grab_focus()

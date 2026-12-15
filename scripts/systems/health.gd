@@ -72,6 +72,9 @@ var is_dead: bool = false
 ## True cuando _ready ya fijó current_hp; antes, el setter de max_hp no tiene
 ## invariante que cuidar.
 var _initialized: bool = false
+## Último número flotante de este cuerpo: un golpe seguido se le suma (ver
+## DamagePopup.add_hit).
+var _popup: DamagePopup = null
 
 func _ready() -> void:
 	current_hp = max_hp
@@ -210,7 +213,10 @@ func _show_popup(kind: DamagePopup.Kind, amount: float = 0.0) -> void:
 		return
 	# Label3D del pool; Pools lo cuelga de la arena, así sobrevive a la muerte
 	# del cuerpo.
+	if is_instance_valid(_popup) and _popup.add_hit(self, kind, body.global_position, amount):
+		return
 	var popup := Pools.acquire_scene(Pools.DAMAGE_POPUP_SCENE) as DamagePopup
 	if popup == null:
 		return
-	popup.show_hit(kind, body.global_position, amount)
+	popup.show_hit(kind, body.global_position, amount, self)
+	_popup = popup

@@ -18,6 +18,8 @@ extends Control
 ## celda se ve cada cámara (la viñeta de daño de un raider va solo ahí).
 ## Entra al grupo "split_screen": la cinemática de un jefe la oculta para
 ## mostrar una sola vista a pantalla completa (mythos_cinematic.gd).
+## Mientras existe, la UI vuelve a escala 1.0 aunque haya texto grande para TV
+## (GameConfig.UI_SCALE_IN_COOP); al salir de la partida se restaura.
 
 ## La vista de un jugador: la cámara que dibuja en su SubViewport y la
 ## cámara del jugador que copia cada frame.
@@ -124,6 +126,7 @@ static func build(players: Array) -> SplitScreen:
 
 
 func _ready() -> void:
+	Settings.apply_ui_scale(true)
 	visibility_changed.connect(_sync_root_3d)
 	_sync_root_3d()
 	_fit_views()
@@ -131,6 +134,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	get_viewport().disable_3d = false
+	Settings.apply_ui_scale()
 
 
 func _process(_delta: float) -> void:
@@ -164,7 +168,10 @@ func _fit_views() -> void:
 	if key == _fit_key or size == Vector2.ZERO:
 		return
 	_fit_key = key
-	var pixel_scale := minf(minf(ratio.x, ratio.y), MAX_PIXELS_PER_UNIT)
+	# Con texto grande (content_scale_factor) cada unidad del lienzo ocupa más
+	# píxeles: el tope sube con ella para seguir llegando a 1080p.
+	var pixel_scale := minf(minf(ratio.x, ratio.y),
+			MAX_PIXELS_PER_UNIT * get_tree().root.content_scale_factor)
 	for pair: CameraPair in _pairs:
 		if not is_instance_valid(pair.view):
 			continue

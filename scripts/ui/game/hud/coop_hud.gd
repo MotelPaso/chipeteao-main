@@ -8,7 +8,7 @@ extends Control
 ## seguro de TV (`safe_margin`) en los bordes que tocan la ventana; las
 ## costuras no llevan margen. Con 3 o 4 jugadores dibuja también una línea de
 ## tinta en las costuras verticales, para que dos vistas vecinas no se lean
-## como una sola. En solitario no se llama y el HUD queda como en HUD.tscn.
+## como una sola; la línea no cruza la franja. En solitario no se llama y el HUD queda como en HUD.tscn.
 
 ## Precargado y no por class_name: así lo resuelven también las corridas
 ## headless que no construyeron la caché de clases del editor.
@@ -117,18 +117,30 @@ func hide_notice() -> void:
 
 
 ## Una línea por cada borde vertical entre dos vistas: la mitad de abajo con 3
-## jugadores y toda la altura con 4.
+## jugadores y las dos mitades con 4. Se corta en la franja de la partida,
+## para no cruzar el cartel que va en su centro.
 func _add_dividers(count: int) -> void:
 	if count < 3:
 		return
+	if count >= 4:
+		_add_divider(0.0, 0.5, 0.0, -seam_strip.half_height())
+	_add_divider(0.5, 1.0, seam_strip.half_height(), 0.0)
+
+
+## Una línea vertical al centro, de `top` a `bottom` (anclas 0-1), con esos
+## píxeles de más arriba y abajo.
+func _add_divider(top: float, bottom: float, offset_top_px: float,
+		offset_bottom_px: float) -> void:
 	var line := ColorRect.new()
 	line.color = divider_color
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.anchor_left = 0.5
 	line.anchor_right = 0.5
-	line.anchor_top = 0.0 if count >= 4 else 0.5
-	line.anchor_bottom = 1.0
+	line.anchor_top = top
+	line.anchor_bottom = bottom
 	line.offset_left = -divider_width * 0.5
 	line.offset_right = divider_width * 0.5
+	line.offset_top = offset_top_px
+	line.offset_bottom = offset_bottom_px
 	add_child(line)
 	move_child(line, 0)

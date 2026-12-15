@@ -78,7 +78,7 @@ const DEFAULT_HDR := true
 ## que no trae la llave se lee como Sin bordes (ver _load_settings).
 const DEFAULT_FULLSCREEN_EXCLUSIVE := true
 ## Sincronización al empezar: 0 = VSync (DisplayOptions.SyncMode: 1 VRR,
-## 2 sin tope). VRR no es el valor de partida porque en una pantalla sin
+## 2 sin VSync). VRR no es el valor de partida porque en una pantalla sin
 ## G-Sync ni FreeSync su tope bajo la tasa de refresco se ve a tirones.
 const DEFAULT_SYNC_MODE := 0
 const MAX_SYNC_MODE := 2
@@ -91,6 +91,12 @@ const MIN_HDR_PEAK := 400.0
 const MAX_HDR_PEAK := 2000.0
 ## Cuidado OLED al empezar: apagado (se enciende en Ajustes).
 const DEFAULT_OLED_CARE := false
+## Límite de FPS al empezar (0 = sin límite). 240 es el tope que el proyecto
+## traía en application/run/max_fps; con VSync el monitor ya limita antes.
+## Las opciones que ofrece Ajustes están en SettingsPanel (fps_limit_options).
+const DEFAULT_MAX_FPS := 240
+## Tope del valor guardado: un archivo editado a mano no pasa de aquí.
+const MAX_FPS_CAP := 1000
 
 ## Ids viejos de personaje -> id actual. load_from_disk traduce con esta tabla
 ## los personajes desbloqueados y comprados y los contadores runs_as_/wins_as_
@@ -165,6 +171,8 @@ var hdr_paper_white: float = 0.0
 var hdr_peak: float = 0.0
 ## Cuidado OLED: atenuar el HUD y la pantalla tras un rato sin tocar nada.
 var oled_care: bool = DEFAULT_OLED_CARE
+## Límite de FPS (Engine.max_fps); 0 = sin límite.
+var max_fps: int = DEFAULT_MAX_FPS
 
 ## Búfer de la incursión: bump() suma aquí (como delta) y raise_to() en
 ## _run_highs (como máximo absoluto); los dos llegan a `counters` solo cuando
@@ -589,6 +597,7 @@ func _apply_defaults() -> void:
 	hdr_paper_white = 0.0
 	hdr_peak = 0.0
 	oled_care = DEFAULT_OLED_CARE
+	max_fps = DEFAULT_MAX_FPS
 
 
 ## Si "settings" falta o viene mal formado se quedan los valores que
@@ -621,6 +630,7 @@ func _load_settings(value: Variant) -> void:
 			MIN_HDR_PAPER_WHITE, MAX_HDR_PAPER_WHITE)
 	hdr_peak = hdr_nits(_as_float(settings.get("hdr_peak"), 0.0), MIN_HDR_PEAK, MAX_HDR_PEAK)
 	oled_care = _as_bool(settings.get("oled_care"), DEFAULT_OLED_CARE)
+	max_fps = clampi(_as_int(settings.get("max_fps"), DEFAULT_MAX_FPS), 0, MAX_FPS_CAP)
 
 
 ## El libro que se guarda. Solo escribe `counters`: lo pendiente en el búfer
@@ -651,6 +661,7 @@ func _to_save_dict() -> Dictionary[String, Variant]:
 			"hdr_paper_white": hdr_paper_white,
 			"hdr_peak": hdr_peak,
 			"oled_care": oled_care,
+			"max_fps": max_fps,
 		},
 	}
 

@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/CharacterDetail.tscn" id="5_detail"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="6_studio"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ControlsCard.tscn" id="9_controls"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="20_fit"]
 
 [node name="CharacterSelect" type="Control" unique_id=183065464 groups=["menu_screen"]]
 layout_mode = 3
@@ -81,7 +83,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.765, 0.839, 0.816, 1)
 theme_override_font_sizes/font_size = 16
-text = "Elige tu personaje!1!11!"
+text = "¡Elige tu personaje!1!11!"
 horizontal_alignment = 1
 
 [node name="Right" type="HBoxContainer" parent="Layout/VBox/TopBar"]
@@ -153,6 +155,19 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
+[node name="ControlsCard" parent="Layout/VBox/Main/DetailColumn" instance=ExtResource("9_controls")]
+unique_name_in_owner = true
+editor_description = "Controles del jugador que está eligiendo (en solitario, los del control o teclado de los menús)."
+layout_mode = 2
+solo_columns = 3
+icon_size = 26.0
+font_size = 16
+title_font_size = 17
+cell_gap = Vector2(10, 4)
+padding = Vector2(12, 6)
+title_text = ""
+footnote_text = ""
+
 [node name="StartPad" type="MarginContainer" parent="Layout/VBox/Main/DetailColumn"]
 editor_description = "Aire a los lados del botón de inicio: 12 como GridPad da a las cartas, más 6 que el anillo de foco sale del botón (UiTheme.FOCUS_RING_EXPAND). Así el anillo queda 12 px adentro del borde del panel."
 layout_mode = 2
@@ -213,3 +228,7 @@ unique_name_in_owner = true
 [node name="SettingsPanel" parent="." unique_id=1176860960 instance=ExtResource("2_settingspanel")]
 unique_name_in_owner = true
 anchors_preset = 0
+
+[node name="FitToView" type="Node" parent="Layout"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("20_fit")

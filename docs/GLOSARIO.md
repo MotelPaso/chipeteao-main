@@ -435,7 +435,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | graphics quality | calidad gráfica (iteración 64; los tres niveles son adjetivos femeninos que concuerdan con «calidad»: Alta, Media, Baja — nunca «High/Medium/Low» ni «Ultra») |
 | upscaling (FSR 2 / MetalFX) | reescalado (opciones: Auto, Calidad, Equilibrado, Rendimiento; los nombres de AMD en español. «FSR 2» y «MetalFX» no se traducen) |
 | display mode | modo de pantalla (opciones: Ventana, Sin bordes, Completa; «Completa» es la pantalla completa exclusiva, nunca «Exclusiva» ni «Fullscreen») |
-| sync / V-Sync | sincronización (opciones: VSync, VRR, Sin tope. «VSync», «VRR», «G-Sync», «FreeSync» y «HDR» no se traducen) |
+| sync / V-Sync | sincronización (opciones: VSync, VRR, Sin VSync. «VSync», «VRR», «G-Sync», «FreeSync» y «HDR» no se traducen) |
 | frame cap / FPS limit | tope de FPS (nunca «límite de cuadros» ni «cap») |
 | refresh rate | tasa de refresco, en Hz («240 Hz») |
 | paper white / HDR brightness | Brillo HDR (el blanco normal; en nits, «280 nits»; «nits» no se traduce) |
@@ -677,7 +677,19 @@ evolución.
 | `v0.0.0` | v0.0.0 |
 | `v%s` | v%s |
 | `Jugadores` | Jugadores |
-| `Conecta %d mando(s) para %d jugadores` | Conecta %d control(es) para %d jugadores |
+| `Connect 1 more gamepad to play as %d` | Conecta 1 control más para jugar de a %d |
+| `Connect %d more gamepads to play as %d` | Conecta %d controles más para jugar de a %d |
+| `Press any button` (pantalla de espera del menú) | Presiona cualquier botón |
+| `1 to 4 players · local co-op` (pantalla de espera del menú) | De 1 a 4 jugadores · co-op local |
+| `Controls` (tarjeta de controles del selector y de la pausa) | Controles |
+| `Player %d controls` (tarjeta de controles en el selector co-op) | Controles de J%d |
+| `Move` (tarjeta de controles; en el tutorial es «Muévete») | Moverse |
+| `Jump` (tarjeta de controles) | Saltar |
+| `Sprint` (tarjeta de controles) | Correr |
+| `Interact` (tarjeta de controles) | Interactuar |
+| `Map` (tarjeta de controles) | Mapa |
+| `Pause` (tarjeta de controles) | Pausa |
+| `Your weapon attacks on its own` (pie de la tarjeta de controles) | Tu arma ataca sola |
 | `P1 teclado+ratón · P2-P%d mando · %d mando(s)` | J1 teclado+mouse · J2-J%d control · %d control(es) |
 | `%d mando(s) conectado(s)` | %d control(es) conectado(s) |
 | `Conecta mandos para co-op local` | Conecta controles para co-op local |
@@ -771,7 +783,7 @@ evolución.
 | `Display mode` | Modo de pantalla |
 | `Windowed` / `Borderless` / `Fullscreen` (exclusive) | Ventana / Sin bordes / Completa |
 | `Sync` | Sincronización |
-| `VSync` / `VRR` / `Uncapped` | VSync / VRR / Sin tope |
+| `VSync` / `VRR` / `Uncapped` | VSync / VRR / Sin VSync |
 | `Auto HDR` | HDR automático |
 | `HDR brightness` | Brillo HDR |
 | `HDR peak` | Pico HDR |
@@ -786,6 +798,12 @@ evolución.
 | `High` (quality) | Alta |
 | `Medium` (quality) | Media |
 | `Low` (quality) | Baja |
+| `Frame rate limit` | Límite de FPS |
+| `Unlimited` (límite de FPS) | Sin límite |
+| `GRAPHICS` / `FPS` (encabezados de Ajustes) | GRÁFICOS / FPS |
+| `VSync` | VSync (no se traduce; en una nota se puede decir «la sincronía con el monitor») |
+| Nota del límite con VSync | Con VSync, tu monitor ya limita a %d Hz. Este límite solo cuenta si es menor: siempre manda el más bajo. |
+| Nota del límite sin VSync | Sin VSync: este límite es el único tope de FPS. |
 | `YOU DIED` | MORISTE |
 | `RUN COMPLETE` | INCURSIÓN COMPLETA |
 | `EXTRACTED` | EXTRACCIÓN LOGRADA |

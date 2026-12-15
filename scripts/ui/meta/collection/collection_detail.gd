@@ -28,8 +28,10 @@ const ENEMY_PORTRAIT_SCENE: PackedScene = preload(
 		"res://scenes/ui/meta/collection/EnemyPortrait.tscn")
 
 @export_group("Chapa")
-## Cuánto se oscurece el color de la entrada para el fondo de la chapa.
-@export_range(0.0, 1.0) var caption_darken: float = 0.1
+## Cuánto del color de la entrada tiñe el papel de la chapa (0 = papel,
+## 1 = color pleno). Bajo, como el cuerpo de las cartas de nivel, para que el
+## texto de tinta se lea con cualquier rareza; el borde lleva el color pleno.
+@export_range(0.0, 1.0) var caption_tint: float = 0.35
 ## Color del texto de la chapa.
 @export var caption_text_color: Color = UiTheme.INK
 
@@ -170,7 +172,8 @@ func _fill_text(entry: Dictionary) -> void:
 	_caption.text = caption
 	_caption.visible = not caption.is_empty()
 	var tint: Color = entry.get("tint", UiTheme.BORDER_DIM)
-	UiTheme.style_badge(_caption, caption_text_color, tint.lightened(0.25).darkened(caption_darken))
+	UiTheme.style_badge(_caption, caption_text_color,
+			UiTheme.PAPER.lerp(Color(tint, 1.0), caption_tint), tint)
 	var body := String(entry.get("body", ""))
 	_text.text = body
 	_text.visible = not body.is_empty()

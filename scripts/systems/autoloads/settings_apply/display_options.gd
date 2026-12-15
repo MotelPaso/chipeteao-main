@@ -1,7 +1,8 @@
 class_name DisplayOptions
 extends Node
 ## La pantalla del juego: modo de ventana (ventana, sin bordes o completa),
-## sincronización (VSync, VRR con su tope de FPS, o sin tope), salida HDR con
+## sincronización (VSync, VRR con su tope de FPS, o sin VSync) con el límite
+## de FPS de Ajustes (FrameLimit: manda el tope más bajo), salida HDR con
 ## su calibración de brillo y el tonemap de las arenas, y el atenuado en reposo
 ## de «Cuidado OLED» (el hijo ScreenIdleDim). Es el nodo Display del autoload
 ## Settings, que lo crea desde scenes/systems/DisplayOptions.tscn: Settings
@@ -33,7 +34,8 @@ enum SyncMode {
 	VSYNC,
 	## VSync con tope de FPS bajo la tasa de refresco, para G-Sync y FreeSync.
 	VRR,
-	## Sin VSync ni tope: la menor latencia, con cortes en la imagen.
+	## Sin VSync: la menor latencia, con cortes en la imagen. El único tope es
+	## el «Límite de FPS» de Ajustes.
 	UNCAPPED,
 }
 ## Modo de ventana, el orden de los botones (SaveData guarda fullscreen y
@@ -98,6 +100,8 @@ var _sync_from_cli := false
 var _window_from_cli := false
 ## Un benchmark retiene la sincronización que puso (hold_sync).
 var _sync_held := false
+## Tope de FPS que pone la sincronización elegida (el de VRR); 0 = ninguno.
+var _sync_cap := 0
 ## Tasa de refresco con que se calculó el tope de la sincronización actual.
 var _applied_refresh_hz := 0.0
 var _poll_timer: Timer
@@ -198,7 +202,8 @@ func vrr_fps_cap(rate_hz: float) -> int:
 	return maxi(floori(1000.0 / (frame_ms + vrr_frame_margin_ms)), 1)
 
 
-## VSync y tope de FPS de SaveData.sync_mode. Sin ventana no hay nada que
+## VSync y tope de FPS de SaveData.sync_mode, con el límite de FPS de Ajustes
+## (SaveData.max_fps): manda el tope más bajo. Sin ventana no hay nada que
 ## sincronizar y el tope queda el del proyecto (las pruebas headless).
 func apply_sync() -> void:
 	_sync_from_cli = false
@@ -208,19 +213,31 @@ func apply_sync() -> void:
 	var rate := refresh_hz()
 	_applied_refresh_hz = rate
 	var vsync := DisplayServer.VSYNC_ENABLED
-	var cap := 0
+	_sync_cap = 0
 	match SaveData.sync_mode:
 		SyncMode.VRR:
-			cap = vrr_fps_cap(rate)
+			_sync_cap = vrr_fps_cap(rate)
 		SyncMode.UNCAPPED:
 			vsync = DisplayServer.VSYNC_DISABLED
 	DisplayServer.window_set_vsync_mode(vsync)
-	Engine.max_fps = cap
+	Engine.max_fps = FrameLimit.combine(_sync_cap, SaveData.max_fps)
 	# Una línea por aplicación (convención de RunManager): lo que se busca en
 	# la consola para saber con qué sincronización corre el juego.
-	print("Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f" % [
+	print("Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f limit=%d" % [
 			SyncMode.keys()[clampi(SaveData.sync_mode, 0, SyncMode.size() - 1)].to_lower(),
-			DisplayServer.window_get_vsync_mode(), Engine.max_fps, rate])
+			DisplayServer.window_get_vsync_mode(), Engine.max_fps, rate, SaveData.max_fps])
+
+
+## Solo el límite de FPS de Ajustes, junto al tope de la sincronización: no
+## toca el VSync, así que con la sincronización de la línea de comandos
+## (--disable-vsync) el límite se suma a ella. Lo llama el panel al elegir
+## otro límite. Sin ventana no hay nada que limitar.
+func apply_fps_limit() -> void:
+	if is_headless():
+		return
+	Engine.max_fps = FrameLimit.combine(_sync_cap, SaveData.max_fps)
+	print("Graphics: max_fps=%d limit=%d sync_cap=%d vsync=%d" % [Engine.max_fps,
+			SaveData.max_fps, _sync_cap, DisplayServer.window_get_vsync_mode()])
 
 
 ## Recalcula el tope si la ventana cambió a una pantalla con otra tasa de

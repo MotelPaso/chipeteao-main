@@ -2,7 +2,7 @@ class_name QuestTabs
 extends HBoxContainer
 ## Pestañas del Registro de misiones (%Tabs en QuestLog.tscn): una ficha
 ## sticker por categoría (Para reclamar, Bajas, Jefes…). Todas muestran su
-## icono; la elegida además su nombre, en amarillo. Una medalla dorada en la
+## icono y, debajo, su nombre; la elegida va en amarillo. Una medalla en la
 ## esquina cuenta las misiones listas para reclamar de esa categoría.
 ## Con el control: izquierda/derecha recorren las fichas y elegir es mover el
 ## foco; L1/R1 los maneja el registro con step(). Quien la usa le pasa las
@@ -32,10 +32,14 @@ signal tab_chosen(tab_id: String)
 @export var icon_size: int = 36
 ## Alto mínimo de una ficha, en píxeles.
 @export var chip_height: float = 54.0
-## Tamaño del nombre de la ficha elegida, en píxeles.
-@export var title_font_size: int = 22
-## Color del nombre de la ficha elegida.
+## Ancho mínimo de una ficha, en píxeles (las de nombre corto).
+@export var chip_min_width: float = 64.0
+## Tamaño del nombre bajo el icono, en píxeles (14 = 21 px a 1080p).
+@export var title_font_size: int = 14
+## Color del nombre de la ficha elegida (va sobre el amarillo).
 @export var title_color: Color = UiTheme.INK
+## Color del nombre de las demás fichas (van sobre el fondo oscuro).
+@export var idle_title_color: Color = UiTheme.TEXT_NORMAL
 
 @export_group("Medalla")
 ## Fondo de la medalla con las misiones por reclamar (verde: completadas).
@@ -130,14 +134,15 @@ func _make_chip(row: Dictionary) -> Button:
 	chip.name = "Tab_%s" % String(row.id)
 	chip.icon = row.get("icon", null) as Texture2D
 	chip.expand_icon = false
-	chip.custom_minimum_size = Vector2(chip_height + 10.0, chip_height)
+	# El icono arriba y el nombre debajo: así entran todos los nombres en la fila.
+	chip.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chip.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	chip.text = String(row.title)
+	chip.custom_minimum_size = Vector2(chip_min_width, chip_height)
 	chip.add_theme_constant_override("icon_max_width", icon_size)
-	chip.add_theme_constant_override("h_separation", 8)
+	chip.add_theme_constant_override("h_separation", 2)
 	chip.add_theme_font_override("font", UiTheme.display_font())
 	chip.add_theme_font_size_override("font_size", title_font_size)
-	for color_name: String in ["font_color", "font_hover_color", "font_focus_color",
-			"font_pressed_color", "font_hover_pressed_color"]:
-		chip.add_theme_color_override(color_name, title_color)
 	chip.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	chip.focus_entered.connect(_choose.bind(String(row.id)))
 	chip.pressed.connect(_choose.bind(String(row.id)))
@@ -183,7 +188,10 @@ func _restyle() -> void:
 	for id: String in _chips:
 		var chip := _chips[id]
 		var chosen := id == _selected
-		chip.text = _titles.get(id, "") if chosen else ""
+		chip.text = _titles.get(id, "")
+		for color_name: String in ["font_color", "font_hover_color", "font_focus_color",
+				"font_pressed_color", "font_hover_pressed_color"]:
+			chip.add_theme_color_override(color_name, title_color if chosen else idle_title_color)
 		var base := _chip_box(selected_color if chosen else chip_color)
 		chip.add_theme_stylebox_override("normal", base)
 		chip.add_theme_stylebox_override("hover",

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/collection.gd" id="1_collection"]
 [ext_resource type="Material" path="res://assets/ui/menu_backdrop.tres" id="2_backdrop"]
@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/collection/collection_items.svg" id="art_items"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/collection/collection_tomes.svg" id="art_tomes"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/collection/collection_weapons.svg" id="art_weapons"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="40_fit"]
 
 [node name="Collection" type="Control" groups=["menu_screen"]]
 layout_mode = 3
@@ -165,3 +166,7 @@ editor_description = "Pesa lo mismo que HintsSlot, así Volver queda al centro."
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
+
+[node name="FitToView" type="Node" parent="Layout"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("40_fit")

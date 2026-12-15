@@ -2,8 +2,9 @@ class_name SeamStrip
 extends Panel
 ## Franja de la partida en co-op (HUD.tscn > SeamStrip): una banda de tinta
 ## sobre la costura horizontal entre las vistas, con lo que es de todo el
-## grupo, una sola vez. A la izquierda nivel, reloj, etapa, dificultad y clima;
-## al centro los avisos (cartel, lista de eventos y tarjeta de aviso); a la
+## grupo, una sola vez. A la izquierda nivel, reloj, etapa y dificultad (el
+## clima no: se anuncia en el cartel); al centro los avisos (cartel, lista de
+## eventos y tarjeta de aviso); a la
 ## derecha la barra del jefe con sus plumas de carga, la racha, las bajas y,
 ## si está activado, los FPS; abajo, de borde a borde, la XP compartida. En
 ## solitario queda oculta y esos nodos se quedan donde están en HUD.tscn.
@@ -15,7 +16,7 @@ extends Panel
 @export_group("Aspecto")
 ## Color de la banda.
 @export var band_color: Color = Color(UiTheme.INK, 0.92)
-## Tamaño de letra de nivel, reloj, etapa, clima y bajas dentro de la franja, en
+## Tamaño de letra de nivel, reloj, etapa y bajas dentro de la franja, en
 ## píxeles del lienzo (16 = 18,9 px a 1512x982; la franja solo sale en co-op).
 @export var label_font_size: int = 16
 ## Alto de la barra de XP al pie de la franja, en píxeles del lienzo de
@@ -116,10 +117,7 @@ func _adopt_row() -> void:
 			label.add_theme_font_size_override("font_size", label_font_size)
 	level_label.reparent(_left, false)
 	run_info.reparent(_left, false)
-	# El clima cuelga del reloj en solitario; en la franja va en la misma fila.
-	weather_badge.reparent(run_info, false)
-	weather_badge.add_theme_font_size_override("font_size", label_font_size)
-	weather_badge.set_compact()
+	weather_badge.hide_in_strip()
 	boss_bar.reparent(_right, false)
 	boss_bar.set_compact()
 	_right.move_child(boss_bar, 0)
@@ -141,6 +139,10 @@ func _adopt_center() -> void:
 		message.reparent(_center, false)
 		_fill(message)
 		message.visibility_changed.connect(_on_message_visibility.bind(message))
+	# El cartel lleva su propia ficha: centrado y del ancho de su texto.
+	announce.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	announce.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	announce.grow_vertical = Control.GROW_DIRECTION_BOTH
 	announce.set_compact()
 	event_burst.set_compact()
 

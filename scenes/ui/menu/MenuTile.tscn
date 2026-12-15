@@ -22,6 +22,18 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="RingGap" type="Panel" parent="Frame"]
+unique_name_in_owner = true
+editor_description = "Hueco de tinta entre la carta y el anillo de foco (focus_gap de menu_tile.gd). Hijo del marco para girar y crecer con él."
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="Ring" type="Panel" parent="Frame"]
 unique_name_in_owner = true
 editor_description = "Anillo de foco amarillo (UiTheme.focus_ring). Hijo del marco para girar y crecer con él."

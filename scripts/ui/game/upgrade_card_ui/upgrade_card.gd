@@ -1,8 +1,13 @@
 class_name UpgradeCard
 extends Button
 ## Una carta del selector de mejoras (UpgradeCardUI.tscn la instancia tres
-## veces), con el lenguaje sticker del menú: marco de color con contorno de
-## tinta y sombra dura, apenas girado; con foco se endereza y se levanta.
+## veces), con el lenguaje sticker del menú: marco de papel con contorno de
+## tinta y sombra dura, apenas girado; con foco se endereza y se levanta, y
+## las otras cartas de la fila se apagan un poco.
+## La rareza se lee sin depender del fondo: franja de su color por dentro del
+## contorno, cinta con su nombre y rombos de rango. El cuerpo es papel apenas
+## teñido de ese color (body_tint), para que el texto de tinta se lea de un
+## vistazo.
 ## El selector solo le pasa datos: show_rolled() con una mejora sorteada por
 ## UpgradePool, o show_choice() con una opción que armó quien abrió la
 ## elección. La carta decide el color (rareza, o tipo si es algo nuevo), el
@@ -18,6 +23,9 @@ const ARROW_IN := " -> "
 const ARROW_OUT := " → "
 ## Primera línea de las vistas previas de algo nuevo: la cinta ya lo dice.
 const NEW_LINE_PREFIX := "Nuevo\n"
+## Espacio que no corta línea: pega la última palabra corta del título a la
+## anterior («Vitalidad 1» baja junta, el «1» nunca queda solo).
+const NO_BREAK_SPACE := "\u00a0"
 
 @export_group("Marco")
 ## Giro de la carta en reposo, en grados (cada carta de UpgradeCardUI.tscn
@@ -33,12 +41,24 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 ## Segundos del cambio de pose (reposo, foco).
 @export var pose_time: float = 0.12
 
+@export_group("Rareza")
+## Cuánto del color de la rareza (o del tipo) tiñe el papel del cuerpo:
+## 0 = papel, 1 = color pleno. Bajo, para que el texto se lea de un vistazo.
+@export_range(0.0, 1.0) var body_tint: float = 0.22
+## Brillo de las otras cartas de la fila mientras una tiene el foco o el
+## mouse (multiplica su color; blanco = no se apagan).
+@export var unlit_modulate: Color = Color(0.86, 0.86, 0.88)
+
 @export_group("Colores por tipo")
-## Cuerpo de una carta de arma nueva (el crema de «Armas» en la Colección).
+## Color de una carta de arma nueva (el crema de «Armas» en la Colección):
+## tiñe el cuerpo y pinta la franja.
 @export var new_weapon_color: Color = UiTheme.PAPER
-## Cuerpo de una carta de tomo nuevo (el azul de «Tomos» en la Colección).
+## Franja de una carta de arma nueva: su color es papel, así que la franja
+## va de tinta y se suma al contorno.
+@export var new_weapon_edge_color: Color = UiTheme.INK
+## Color de una carta de tomo nuevo (el azul de «Tomos» en la Colección).
 @export var new_tome_color: Color = UiTheme.SHARD_BLUE
-## Cuerpo de una opción que no trae color propio.
+## Color de una opción que no trae color propio.
 @export var default_choice_color: Color = UiTheme.ACCENT_AMBER
 ## Color del texto sobre el cuerpo de la carta.
 @export var ink_color: Color = UiTheme.INK
@@ -48,7 +68,8 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 @export var new_weapon_ribbon: String = "Arma nueva"
 ## Texto de la cinta de una carta de tomo nuevo.
 @export var new_tome_ribbon: String = "Tomo nuevo"
-## Color del texto de la cinta (va sobre una píldora de tinta).
+## Color del texto de la cinta (va sobre una píldora de tinta, igual que los
+## rombos de rango).
 @export var ribbon_text_color: Color = UiTheme.PAPER
 ## Espaciado extra entre letras de la cinta, en píxeles.
 @export var ribbon_letter_spacing: int = 2
@@ -73,6 +94,9 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 }
 
 @export_group("Texto")
+## Letras máximas de la última palabra del título que se pega a la anterior,
+## para que un rango («1», «III») no quede solo en una línea. 0 = no se pega.
+@export var title_glue_max_letters: int = 3
 ## Tamaño de letra de las líneas de efecto con números («Daño 7 → 9»), en píxeles.
 @export var effect_font_size: int = 23
 ## Tamaño de letra de la descripción de un arma nueva, en píxeles.
@@ -101,10 +125,14 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 ## Brillo en bucle de una carta legendaria; null si no hay uno corriendo.
 var _shine: Tween = null
 var _pose_tween: Tween = null
+var _dim_tween: Tween = null
 var _style: StyleBoxFlat
 
 @onready var _frame: Panel = %Frame
 @onready var _ring: Panel = %Ring
+@onready var _edge: RarityEdge = %Edge
+@onready var _ribbon: PanelContainer = %Ribbon
+@onready var _pips: RarityPips = %RarityPips
 @onready var _rarity_label: Label = %RarityLabel
 @onready var _icon_slot: Control = %IconSlot
 @onready var _icon_chip: PanelContainer = %IconChip
@@ -125,12 +153,14 @@ func _ready() -> void:
 	_style.border_color = UiTheme.INK
 	UiTheme.add_hard_shadow(_style, shadow_offset)
 	_frame.add_theme_stylebox_override("panel", _style)
+	_edge.fit_inside(border_width, corner_radius)
 	_ring.add_theme_stylebox_override("panel", UiTheme.focus_ring(corner_radius))
 	_ring.visible = false
 	_frame.rotation_degrees = tilt_degrees
 	_frame.resized.connect(_center_pivot)
 	_style_icon_chip()
-	UiTheme.style_badge(_rarity_label, ribbon_text_color, UiTheme.INK, UiTheme.INK)
+	_ribbon.add_theme_stylebox_override("panel", UiTheme.badge_box(UiTheme.INK, UiTheme.INK))
+	_rarity_label.add_theme_color_override("font_color", ribbon_text_color)
 	_rarity_label.add_theme_font_override("font", UiTheme.spaced_font(ribbon_letter_spacing))
 	UiTheme.style_badge(_weapon_label, weapon_text_color, UiTheme.INK, UiTheme.INK)
 	UiTheme.attach_motion(self, hover_grow, press_squash)
@@ -148,6 +178,8 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 	var kind := String(entry.get("kind", "stat"))
 	var is_new := bool(entry.get("is_new", false))
 	var body_color := rarity.color as Color
+	var edge_color := body_color
+	var rank := Rarity.index_of(String(rarity.name)) + 1
 	# rarity.name es un id (precios de cofre, filas de objetos y pisos de
 	# min_rarity dependen de él): solo se traduce aquí, camino a la pantalla.
 	var ribbon := UpgradePool.rarity_display(String(rarity.name))
@@ -156,6 +188,8 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 	if kind == "new_weapon":
 		var weapon := UpgradePool.weapon_by_id(String(entry.get("weapon_id", "")))
 		body_color = new_weapon_color
+		edge_color = new_weapon_edge_color
+		rank = 0
 		ribbon = new_weapon_ribbon
 		description = _sentence(String(weapon.get("flavor", "")))
 		font_size = flavor_font_size
@@ -163,14 +197,18 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 	elif kind == "tome":
 		if is_new:
 			body_color = new_tome_color
+			edge_color = new_tome_color
+			rank = 0
 			ribbon = new_tome_ribbon
 		var tome_effects: Array = Tome.by_id(String(entry.tome_id)).get("effects", [])
 		_show_stat_icon(String((tome_effects[0] as Dictionary).stat) \
 				if not tome_effects.is_empty() else "")
 	else:
 		_show_entry_icon(entry)
-	_paint(body_color, ribbon)
-	_title_label.text = String(item.title)
+	if String(rarity.name) == String(Rarity.BASE.name):
+		rank = 0
+	_paint(body_color, edge_color, ribbon, rank)
+	_title_label.text = _glued_title(String(item.title))
 	_set_description(description, font_size)
 	_show_weapon(String(entry.get("target", "")), weapon_level)
 	if String(rarity.name) == SHINE_RARITY:
@@ -184,12 +222,12 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 ## de carga) o si no `tag`, y se oculta si queda vacía; `stat` pone su icono.
 func show_choice(option: Dictionary, tag: String) -> void:
 	var color: Color = option.get("color", default_choice_color)
-	_paint(color, String(option.get("ribbon", tag)))
+	_paint(color, color, String(option.get("ribbon", tag)), 0)
 	var stat := String(option.get("stat", ""))
 	_icon_slot.visible = not stat.is_empty()
 	if not stat.is_empty():
 		_show_stat_icon(stat)
-	_title_label.text = String(option.get("title", ""))
+	_title_label.text = _glued_title(String(option.get("title", "")))
 	_set_description(String(option.get("description", "")), effect_font_size)
 	# Las opciones no apuntan a un arma: así el nombre de arma de una carta
 	# sorteada nunca queda en una de elección.
@@ -208,11 +246,14 @@ func stop_shine() -> void:
 		_frame.self_modulate = Color.WHITE
 
 
-## Cuerpo del color dado y cinta con ese texto (vacía la oculta).
-func _paint(body_color: Color, ribbon: String) -> void:
-	_style.bg_color = body_color
+## Cuerpo de papel teñido de `body_color`, franja `edge_color` y cinta con ese
+## texto (vacía la oculta) y `rank` rombos llenos (0 = sin rombos).
+func _paint(body_color: Color, edge_color: Color, ribbon: String, rank: int) -> void:
+	_style.bg_color = UiTheme.PAPER.lerp(Color(body_color, 1.0), body_tint)
+	_edge.paint(edge_color)
 	_rarity_label.text = ribbon.to_upper()
-	_rarity_label.visible = not ribbon.is_empty()
+	_ribbon.visible = not ribbon.is_empty()
+	_pips.show_rank(rank, Rarity.TIERS.size() if rank > 0 else 0, edge_color)
 
 
 ## Sin descripción (altar de carga) el título queda solo, en el centro.
@@ -298,7 +339,7 @@ func _center_pivot() -> void:
 ## Con foco o mouse el marco se endereza, su sombra cae más lejos y aparece el
 ## anillo; en reposo vuelve a su giro. Interrumpible: parte de donde está.
 func _refresh_pose() -> void:
-	var lit := has_focus() or is_hovered()
+	var lit := _is_lit()
 	_ring.visible = has_focus()
 	z_index = 1 if lit else 0
 	if _pose_tween != null and _pose_tween.is_valid():
@@ -310,6 +351,35 @@ func _refresh_pose() -> void:
 			0.0 if lit else tilt_degrees, pose_time)
 	_pose_tween.tween_property(_style, "shadow_offset",
 			shadow_offset_lifted if lit else shadow_offset, pose_time)
+	_refresh_row()
+
+
+## Con una carta encendida (foco o mouse), las demás de la fila se apagan un
+## poco para que la elegible destaque también de lejos; si ninguna lo está,
+## todas a pleno. Usa el modulate del marco: el de la raíz es del reparto.
+func _refresh_row() -> void:
+	var row: Array[UpgradeCard] = []
+	var any_lit := false
+	for sibling: Node in get_parent().get_children():
+		var card := sibling as UpgradeCard
+		if card != null and card.visible:
+			row.append(card)
+			any_lit = any_lit or card._is_lit()
+	for card: UpgradeCard in row:
+		card._dim_to(unlit_modulate if any_lit and not card._is_lit() else Color.WHITE)
+
+
+func _is_lit() -> bool:
+	return has_focus() or is_hovered()
+
+
+func _dim_to(target: Color) -> void:
+	if _dim_tween != null and _dim_tween.is_valid():
+		_dim_tween.kill()
+	_dim_tween = create_tween()
+	_dim_tween.set_ignore_time_scale(true)
+	_dim_tween.tween_property(_frame, "modulate", target, pose_time) \
+			.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
 
 ## Brillo lento: el marco respira más claro (el texto no cambia).
@@ -321,3 +391,12 @@ func _start_shine() -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_shine.tween_property(_frame, "self_modulate", Color.WHITE, shine_half_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## El título con su última palabra pegada a la anterior si es corta
+## (title_glue_max_letters).
+func _glued_title(title: String) -> String:
+	var at := title.rfind(" ")
+	if at <= 0 or title.length() - at - 1 > title_glue_max_letters:
+		return title
+	return title.substr(0, at) + NO_BREAK_SPACE + title.substr(at + 1)

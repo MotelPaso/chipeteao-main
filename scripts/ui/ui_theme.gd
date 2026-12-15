@@ -496,6 +496,14 @@ static func style_title(label: Label, font_size: int, color: Color,
 ## texto en la fuente de display.
 static func style_badge(label: Label, text_color: Color,
 		bg: Color = PANEL_BG, border: Color = BADGE_BORDER) -> void:
+	label.add_theme_stylebox_override("normal", badge_box(bg, border))
+	label.add_theme_color_override("font_color", text_color)
+	label.add_theme_font_override("font", display_font())
+
+
+## La píldora de style_badge sola, para un contenedor que lleva algo más que
+## texto (la cinta de rareza de las cartas de nivel, con sus rombos).
+static func badge_box(bg: Color = PANEL_BG, border: Color = BADGE_BORDER) -> StyleBoxFlat:
 	var box := flat(bg, RADIUS_SMALL)
 	box.set_border_width_all(BADGE_BORDER_WIDTH)
 	box.border_color = border
@@ -503,9 +511,7 @@ static func style_badge(label: Label, text_color: Color,
 	box.content_margin_right = BADGE_MARGIN.x
 	box.content_margin_top = BADGE_MARGIN.y
 	box.content_margin_bottom = BADGE_MARGIN.y
-	label.add_theme_stylebox_override("normal", box)
-	label.add_theme_color_override("font_color", text_color)
-	label.add_theme_font_override("font", display_font())
+	return box
 
 
 # --- widgets ------------------------------------------------------------------

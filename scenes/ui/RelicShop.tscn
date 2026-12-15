@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/relic_shop.gd" id="1_relicshop"]
 [ext_resource type="Material" path="res://assets/ui/menu_backdrop.tres" id="2_backdrop"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/Shopkeeper.tscn" id="3_keeper"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="40_fit"]
 
 [node name="RelicShop" type="Control" groups=["menu_screen"]]
 anchor_right = 1.0
@@ -65,3 +66,7 @@ custom_minimum_size = Vector2(200, 46)
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
 text = "Volver"
+
+[node name="FitToView" type="Node" parent="Center"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("40_fit")

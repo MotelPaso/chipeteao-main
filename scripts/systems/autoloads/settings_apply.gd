@@ -1,9 +1,10 @@
 extends Node
 ## Autoload "Settings": el único que APLICA los ajustes guardados en
 ## SaveData (volumen de efectos, ambiente y música, sensibilidad del mouse,
-## contador de FPS, vegetación del suelo, calidad gráfica y reescalado; y, por
-## su nodo hijo Display (DisplayOptions, scenes/systems/DisplayOptions.tscn),
-## modo de pantalla, sincronización, HDR y Cuidado OLED).
+## contador de FPS, vegetación del suelo, calidad gráfica, reescalado y texto
+## grande para TV; y, por su nodo hijo Display (DisplayOptions,
+## scenes/systems/DisplayOptions.tscn), modo de pantalla, sincronización,
+## límite de FPS, HDR y Cuidado OLED).
 ## Va después de Sfx para que existan los buses de código, y antes de
 ## cargar cualquier escena para que buses y modo de ventana estén bien desde
 ## el primer frame. El panel de ajustes escribe por la API set_* de aquí, que
@@ -112,8 +113,10 @@ func apply_all() -> void:
 	_apply_bus_volume(Sfx.BUS_NAME, SaveData.sfx_volume)
 	_apply_bus_volume(Sfx.AMBIENT_BUS_NAME, SaveData.ambient_volume)
 	_apply_bus_volume(Sfx.MUSIC_BUS_NAME, SaveData.music_volume)
-	# Ventana, sincronización y HDR (en modo feria, siempre pantalla completa).
+	# Ventana, sincronización con el límite de FPS y HDR (en modo feria,
+	# siempre pantalla completa).
 	display.apply_all()
+	apply_ui_scale()
 	apply_graphics()
 
 
@@ -155,7 +158,7 @@ func set_window_kind(kind: int) -> void:
 	_request_save()
 
 
-## «Sincronización»: un DisplayOptions.SyncMode (VSync, VRR o sin tope).
+## «Sincronización»: un DisplayOptions.SyncMode (VSync, VRR o sin VSync).
 func set_sync_mode(mode: int) -> void:
 	SaveData.sync_mode = clampi(mode, 0, SaveData.MAX_SYNC_MODE)
 	display.apply_sync()
@@ -223,6 +226,14 @@ func set_show_ground_cover(on: bool) -> void:
 func set_graphics_quality(quality: int) -> void:
 	SaveData.graphics_quality = clampi(quality, 0, SaveData.MAX_GRAPHICS_QUALITY)
 	apply_graphics()
+	_request_save()
+
+
+## Límite de FPS en vivo (0 = sin límite). Convive con la sincronización: los
+## dos topes valen a la vez y manda el más bajo (DisplayOptions.apply_fps_limit).
+func set_max_fps(fps: int) -> void:
+	SaveData.max_fps = clampi(fps, 0, SaveData.MAX_FPS_CAP)
+	display.apply_fps_limit()
 	_request_save()
 
 
@@ -335,20 +346,25 @@ static func _apply_bus_volume(bus_name: StringName, value: float) -> void:
 ## Pública para el harness de soak, que apunta SaveData a su propio guardado
 ## después de que este autoload ya aplicó el del jugador.
 func apply_graphics() -> void:
-	var root := get_tree().root
-	# El orden importa en Mac: cada setter reconfigura los búferes, y MetalFX
-	# temporal con MSAA encendido avisa por consola. Al entrar al modo
-	# temporal se apaga el MSAA antes de cambiar el modo; al salir, el modo
-	# cambia antes de volver a prender el MSAA.
-	if uses_temporal_upscaler():
-		root.msaa_3d = msaa_3d() as Viewport.MSAA
-		apply_render_scale(root)
-	else:
-		apply_render_scale(root)
-		root.msaa_3d = msaa_3d() as Viewport.MSAA
+	_apply_view_quality(get_tree().root)
+	# Las vistas de pantalla dividida llevan su propio MSAA: sin esto
+	# seguirían con el de la calidad anterior (o con MSAA bajo FSR 2/MetalFX).
 	for node: Node in get_tree().get_nodes_in_group(WORLD_VIEW_GROUP):
-		apply_render_scale(node as Viewport)
+		_apply_view_quality(node as Viewport)
 	_apply_sun_shadows()
+
+
+## Escala 3D, reescalador y MSAA de un viewport. El orden importa en Mac:
+## cada setter reconfigura los búferes, y MetalFX temporal con MSAA encendido
+## avisa por consola. Al entrar al modo temporal se apaga el MSAA antes de
+## cambiar el modo; al salir, el modo cambia antes de volver a prender el MSAA.
+static func _apply_view_quality(viewport: Viewport) -> void:
+	if uses_temporal_upscaler():
+		viewport.msaa_3d = msaa_3d() as Viewport.MSAA
+		apply_render_scale(viewport)
+	else:
+		apply_render_scale(viewport)
+		viewport.msaa_3d = msaa_3d() as Viewport.MSAA
 
 
 ## Cada DirectionalLight3D bajo la escena actual: el sol de la arena en una
@@ -404,6 +420,19 @@ static func hdr_active() -> bool:
 ## (ver DisplayOptions.viewport_image).
 static func viewport_image(viewport: Viewport) -> Image:
 	return DisplayOptions.viewport_image(viewport)
+
+
+## --- Texto grande para TV ---------------------------------------------------------
+
+## Texto grande para TV (BONK_UI_SCALE): agranda el lienzo de toda la UI; las
+## pantallas se acomodan al lienzo lógico más chico (1024x576 con 1.25).
+## `coop` = partida en pantalla dividida, que se queda en 1.0 salvo que
+## GameConfig.UI_SCALE_IN_COOP diga otra cosa.
+func apply_ui_scale(coop: bool = false) -> void:
+	var scale := GameConfig.ui_scale
+	if coop and not GameConfig.UI_SCALE_IN_COOP:
+		scale = 1.0
+	get_tree().root.content_scale_factor = scale
 
 
 func _request_save() -> void:

@@ -8,9 +8,10 @@ extends Control
 ## vacía el guardado pendiente y emite closed para que el anfitrión restaure
 ## su propia UI. Esc también lo cierra mientras está visible.
 ## Las filas de pantalla (modo, sincronización, HDR y su brillo, Cuidado OLED)
-## las maneja el nodo DisplayRows (settings_panel/display_rows.gd). Si las
-## filas no caben en la pantalla, se desplazan dentro del panel (%Scroll)
-## siguiendo el foco; el título y Volver quedan fijos.
+## las maneja el nodo DisplayRows (settings_panel/display_rows.gd); el límite
+## de FPS, FpsLimitRow y FpsLimitNote. Las filas van en dos columnas (Left y
+## Right, que dibujan la banda del foco) y, si el panel no cabe en la pantalla
+## (texto grande para TV), Center/FitToView lo achica.
 
 signal closed
 
@@ -19,9 +20,6 @@ signal closed
 ## valor guardado.
 const VOLUME_MIN := 0.0
 const VOLUME_MAX := 100.0
-## Alto mínimo del área de filas, en píxeles: en una ventana diminuta al menos
-## se ven unas cuantas filas.
-const MIN_ROWS_HEIGHT := 160.0
 
 @export_group("Textos")
 ## Indicación del botón de aceptar, bajo Volver.
@@ -44,8 +42,6 @@ const MIN_ROWS_HEIGHT := 160.0
 @export_group("Panel")
 ## Margen interior del panel, en píxeles (horizontal, vertical).
 @export var panel_margin: Vector2 = Vector2(32.0, 24.0)
-## Alto máximo del panel como fracción del alto de la pantalla (0-1); las filas que no caben se desplazan.
-@export_range(0.5, 1.0, 0.01) var max_height_ratio: float = 0.94
 
 @export_group("Sliders")
 ## Color del canal (el fondo) de los sliders.
@@ -68,13 +64,12 @@ const MIN_ROWS_HEIGHT := 160.0
 @export var slider_grabber_hover_lighten: float = 0.25
 ## Ayuda de Calidad, Equilibrado y Rendimiento: con ellos la escala del 3D la
 ## fija el reescalado, y la calidad gráfica solo cambia las sombras del sol.
-@export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en los Mac con Apple Silicon). Mientras esté activo, la calidad gráfica solo cambia las sombras."
+## El ancho máximo de la ayuda está en cada botón (WrappedTooltipButton).
+@export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en Mac). Así, la calidad gráfica solo cambia las sombras."
 ## Ayuda de esas tres opciones cuando el juego no corre con Forward+.
 @export_multiline var upscale_unavailable_tooltip: String = "No disponible: el reescalado temporal necesita el renderizador Forward+."
 
 @onready var _panel: PanelContainer = %Panel
-@onready var _scroll: ScrollContainer = %Scroll
-@onready var _rows_pad: Control = %RowsPad
 @onready var _sfx_slider: HSlider = %SfxSlider
 @onready var _ambient_slider: HSlider = %AmbientSlider
 @onready var _music_slider: HSlider = %MusicSlider
@@ -97,10 +92,17 @@ const MIN_ROWS_HEIGHT := 160.0
 		%UpscaleQuality as Button, %UpscaleBalanced as Button,
 		%UpscalePerformance as Button]
 @onready var _display_rows: SettingsDisplayRows = $DisplayRows
+## Límite de FPS: la fila arma sus botones (FpsLimitRow) y la nota explica
+## VSync (FpsLimitNote).
+@onready var _fps_limit_row: FpsLimitRow = %FpsLimitRow
+@onready var _fps_limit_note: FpsLimitNote = %FpsLimitNote
 @onready var _back_button: Button = %BackButton
 @onready var _dim: ColorRect = $Dim
 @onready var _title_label: Label = %TitleLabel
 
+## Filas de la navegación en orden: un Control o una fila de botones
+## (Array[Button]). Ver _link_focus.
+var _focus_rows: Array = []
 var _open_tween: Tween = null
 var _close_tween: Tween = null
 
@@ -125,10 +127,9 @@ func _ready() -> void:
 		button.button_group = upscale_group
 		button.toggled.connect(_on_upscale_toggled.bind(index))
 	_display_rows.rows_changed.connect(_on_rows_changed)
+	_fps_limit_row.chosen.connect(_on_fps_limit_chosen)
 	_back_button.pressed.connect(close)
-	get_viewport().size_changed.connect(_fit_scroll)
 	_link_focus()
-	_fit_scroll()
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
 	_back_button.get_parent().add_child(InputHints.build([
 			["ui_accept", accept_hint_text], ["ui_cancel", cancel_hint_text]]))
@@ -144,8 +145,6 @@ func _unhandled_input(event: InputEvent) -> void:
 ## con un pop rápido (interrumpible; close fija el estado final).
 func open() -> void:
 	_refresh_controls()
-	_fit_scroll()
-	_scroll.scroll_vertical = 0
 	_finish_close()
 	visible = true
 	_back_button.grab_focus()
@@ -215,6 +214,8 @@ func _refresh_controls() -> void:
 			button.tooltip_text = upscale_temporal_tooltip if temporal_ok \
 					else upscale_unavailable_tooltip
 		button.set_pressed_no_signal(index == shown_upscaler)
+	_fps_limit_row.show_value(SaveData.max_fps)
+	_fps_limit_note.refresh()
 	_refresh_sensitivity_label(_sensitivity_slider.value)
 	_refresh_volume_labels()
 	_link_focus()
@@ -223,71 +224,62 @@ func _refresh_controls() -> void:
 ## Navegación con control y teclado, cableada a mano. Con la búsqueda
 ## automática de Godot, ui_up desde Volver salta a las cartas del selector
 ## que quedan DETRÁS de este panel (son enfocables y, medidas borde a borde,
-## quedan más cerca que las filas de arriba). Cada fila nombra a sus vecinas
-## y la columna da la vuelta, así que el foco nunca sale del panel:
-##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Modo de pantalla ↕
-##   Sincronización ↕ HDR ↕ (Brillo HDR ↕ Pico HDR, solo con HDR) ↕
-##   Cuidado OLED ↕ FPS ↕ Calidad ↕ Reescalado ↕ Pasto y piedras ↕ Volver
+## quedan más cerca que las filas de arriba). Arriba/abajo recorre las dos
+## columnas como una sola lista que da la vuelta, así nunca sale del panel:
+##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Modo de pantalla ↕ HDR
+##   ↕ (Brillo HDR ↕ Pico HDR, solo con HDR) ↕ Cuidado OLED
+##   ↕ Calidad (Alta ↔ Media ↔ Baja) ↕ Reescalado (Auto ↔ … ↔ Rendimiento)
+##   ↕ Pasto y piedras ↕ Sincronización (VSync ↔ VRR ↔ Sin VSync)
+##   ↕ Límite de FPS (30 ↔ … ↔ Sin límite) ↕ Mostrar FPS ↕ Volver
 ##   ↕ (de vuelta a Efectos)
 ## En una fila de botones, izquierda/derecha pasa de opción en opción y
-## entrar desde arriba o abajo cae en la opción ENCENDIDA. Izquierda/derecha
-## sobre un slider mueve su valor (lo hace HSlider); sobre un control simple
-## no va a ningún lado en vez de salir del panel. Tab y Shift+Tab siguen la
-## columna. Se vuelve a cablear cada vez que cambia una elección o las filas.
+## entrar desde otra fila cae en la opción ENCENDIDA (SettingsFocus).
+## Izquierda/derecha sobre un slider mueve su valor (lo hace HSlider); desde
+## un interruptor, el último botón de una fila de la izquierda o el primero de
+## una de la derecha, salta a la otra columna (_link_columns). Tab y
+## Shift+Tab siguen la lista. Se vuelve a cablear cada vez que cambia una
+## elección o las filas.
 func _link_focus() -> void:
-	var rows := _focus_rows()
-	var count := rows.size()
-	for i in count:
-		var row: Array = rows[i]
-		var above := _chosen(rows[(i - 1 + count) % count])
-		var below := _chosen(rows[(i + 1) % count])
-		for j in row.size():
-			var here: Control = row[j]
-			MenuFocus.wire(here, SIDE_TOP, above)
-			MenuFocus.wire(here, SIDE_BOTTOM, below)
-			MenuFocus.wire(here, SIDE_LEFT, row[maxi(j - 1, 0)])
-			MenuFocus.wire(here, SIDE_RIGHT, row[mini(j + 1, row.size() - 1)])
-			here.focus_previous = here.get_path_to(above)
-			here.focus_next = here.get_path_to(below)
+	var left: Array = [_sfx_slider, _ambient_slider, _music_slider, _sensitivity_slider]
+	left.append_array(_display_rows.screen_rows())
+	var right: Array = [_focusable(_quality_buttons), _focusable(_upscale_buttons),
+			_ground_check, _display_rows.sync_row(), _fps_limit_row.buttons, _fps_check]
+	_focus_rows = left + right + [_back_button]
+	SettingsFocus.link(_focus_rows)
+	_link_columns(left, right)
 
 
-## Las filas enfocables de arriba abajo: un control solo, o los botones de
-## una elección que se pueden enfocar.
-func _focus_rows() -> Array[Array]:
-	var rows: Array[Array] = [[_sfx_slider], [_ambient_slider], [_music_slider],
-			[_sensitivity_slider]]
-	rows.append_array(_display_rows.rows())
-	rows.append([_fps_check])
-	rows.append(_focusable(_quality_buttons))
-	rows.append(_focusable(_upscale_buttons))
-	rows.append([_ground_check])
-	rows.append([_back_button])
-	return rows
+## Saltos entre columnas: la fila i de una columna salta a la fila i de la
+## otra (o a su última), que en el panel queda a una altura parecida. Un
+## slider no salta: izquierda/derecha mueve su valor.
+static func _link_columns(left: Array, right: Array) -> void:
+	for i in right.size():
+		MenuFocus.wire(_first(right[i]), SIDE_LEFT,
+				SettingsFocus.entry(left[mini(i, left.size() - 1)]))
+	for i in left.size():
+		if left[i] is HSlider:
+			continue
+		MenuFocus.wire(_last(left[i]), SIDE_RIGHT,
+				SettingsFocus.entry(right[mini(i, right.size() - 1)]))
 
 
-static func _focusable(row: Array[Button]) -> Array:
-	return row.filter(func(button: Button) -> bool:
-			return button.focus_mode != Control.FOCUS_NONE)
+## Los botones de `row` que se pueden enfocar (una opción apagada no recibe el
+## foco), como Array[Button] (lo que pide SettingsFocus).
+static func _focusable(row: Array[Button]) -> Array[Button]:
+	var out: Array[Button] = []
+	for button in row:
+		if button.focus_mode != Control.FOCUS_NONE:
+			out.append(button)
+	return out
 
 
-## La opción encendida de una fila de botones (o su primer botón); en una
-## fila de un control, ese control.
-static func _chosen(row: Array) -> Control:
-	for control: Control in row:
-		var button := control as BaseButton
-		if button != null and button.toggle_mode and button.button_pressed:
-			return button
-	return row[0]
+## El primer y el último control de una fila (un control solo, o sus botones).
+static func _first(row: Variant) -> Control:
+	return row as Control if row is Control else (row as Array).front() as Control
 
 
-## Alto del área de filas: todas si el panel cabe en max_height_ratio de la
-## pantalla; si no, lo que quede (las demás se desplazan).
-func _fit_scroll() -> void:
-	_scroll.custom_minimum_size.y = 0.0
-	var chrome := _panel.get_combined_minimum_size().y
-	var room := get_viewport_rect().size.y * max_height_ratio - chrome
-	_scroll.custom_minimum_size.y = minf(_rows_pad.get_combined_minimum_size().y,
-			maxf(room, MIN_ROWS_HEIGHT))
+static func _last(row: Variant) -> Control:
+	return row as Control if row is Control else (row as Array).back() as Control
 
 
 func _refresh_sensitivity_label(value: float) -> void:
@@ -345,10 +337,16 @@ func _on_upscale_toggled(on: bool, index: int) -> void:
 
 
 ## Las filas de pantalla cambiaron (otra opción elegida, o las filas de
-## brillo HDR aparecieron o se fueron).
+## brillo HDR aparecieron o se fueron). La nota del límite de FPS depende de
+## la sincronización elegida.
 func _on_rows_changed() -> void:
 	_link_focus()
-	_fit_scroll()
+	_fps_limit_note.refresh()
+
+
+func _on_fps_limit_chosen(fps: int) -> void:
+	Settings.set_max_fps(fps)
+	_link_focus()
 
 
 ## Los límites de los sliders salen del código que acota los valores
@@ -364,9 +362,9 @@ func _apply_ranges() -> void:
 
 ## Sistema de diseño UiTheme: panel compartido, sliders con canal lleno y
 ## agarrador redondo, interruptores de píldora, botones de elección con estado
-## seleccionado y botón Volver. El título, las etiquetas y los encabezados de
-## sección (SONIDO / CONTROLES / PANTALLA / GRÁFICOS) tienen su aspecto en la
-## escena. La rueda del mouse desplaza el panel en vez de mover los sliders.
+## seleccionado y botón Volver (los del límite de FPS los estiliza FpsLimitRow).
+## El título, las etiquetas y los encabezados de sección (SONIDO / CONTROLES /
+## PANTALLA / GRÁFICOS / FPS) tienen su aspecto en la escena.
 func _apply_styles() -> void:
 	_apply_ranges()
 	_panel.add_theme_stylebox_override("panel",
@@ -393,8 +391,7 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber", grabber)
 		slider.add_theme_icon_override("grabber_highlight", grabber_hi)
 		slider.add_theme_icon_override("grabber_disabled", grabber)
-		slider.scrollable = false
-		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
+		# El foco de una fila lo dibuja la banda de FocusRows (nodos Left y Right).
 		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var toggles: Array[CheckButton] = [_fps_check, _ground_check]
 	toggles.append_array(_display_rows.toggles())

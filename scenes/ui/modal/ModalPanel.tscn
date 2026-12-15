@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="40_fit"]
+
 [node name="ModalPanel" type="CanvasLayer"]
 process_mode = 3
 layer = 15
@@ -67,3 +69,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 46)
 layout_mode = 2
 editor_description = "El texto sale de close_text en el script."
+
+[node name="FitToView" type="Node" parent="Root/Center"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("40_fit")

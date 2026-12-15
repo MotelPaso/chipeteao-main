@@ -1,6 +1,6 @@
 class_name FocusRows
 extends VBoxContainer
-## Columna de filas de Ajustes (nodo VBox de SettingsPanel.tscn): dibuja una
+## Columna de filas de Ajustes (nodos Left y Right de SettingsPanel.tscn): dibuja una
 ## banda detrás de la fila que tiene el foco, así el mando ve la fila entera
 ## (etiqueta, control y valor) y no solo el interruptor o el slider.
 ## Una fila con un solo control lleva además el anillo amarillo de foco; en

@@ -5,11 +5,12 @@ extends Node
 ## brillo y su pico, y Cuidado OLED. Conecta cada control con la API set_* de
 ## Settings, los pone en lo guardado al abrir el panel y guarda sus textos. Las
 ## filas de brillo y pico HDR solo se ven mientras el juego se ve en HDR. El
-## panel cablea el foco con rows() y les da estilo con choices(), toggles() y
-## sliders().
+## panel cablea el foco con screen_rows() (columna izquierda) y sync_row()
+## (columna derecha, junto al límite de FPS) y les da estilo con choices(),
+## toggles() y sliders().
 
 ## Cambió qué filas se ven o qué opción está elegida: el panel recablea el
-## foco (y vuelve a medir su alto).
+## foco y su nota del límite de FPS.
 signal rows_changed
 
 @export_group("Textos")
@@ -35,8 +36,8 @@ signal rows_changed
 @export_multiline var vsync_tooltip: String = "Cada imagen espera a la pantalla (%d Hz): nunca se corta, con algo más de latencia."
 ## Ayuda de «VRR» (el primer %d = tope de FPS, el segundo = Hz de la pantalla).
 @export_multiline var vrr_tooltip: String = "Para monitores G-Sync o FreeSync: VSync con tope de %d FPS, justo bajo los %d Hz de la pantalla, así la pantalla sigue al juego sin cortes ni latencia extra. En una pantalla sin VRR se ven tirones."
-## Ayuda de «Sin tope».
-@export_multiline var uncapped_tooltip: String = "Sin VSync ni tope de FPS: la menor latencia, pero la imagen puede cortarse en franjas."
+## Ayuda de «Sin VSync».
+@export_multiline var uncapped_tooltip: String = "Sin VSync: la menor latencia, pero la imagen puede cortarse en franjas. El único tope de FPS es el «Límite de FPS»."
 ## Ayuda de «HDR automático» mientras el juego se ve en HDR.
 @export_multiline var hdr_on_tooltip: String = "La pantalla tiene HDR activo y el juego lo está usando: las luces fuertes brillan más que el blanco normal."
 ## Ayuda de «HDR automático» cuando esta pantalla no saca HDR ahora.
@@ -116,18 +117,23 @@ func refresh() -> void:
 	_refresh_hdr_rows()
 
 
-## Las filas de esta sección de arriba abajo, para el foco del panel: una fila
-## es un control solo o los botones de una elección (solo los que se pueden
-## enfocar). Las filas HDR ocultas no están.
-func rows() -> Array[Array]:
-	var out: Array[Array] = [_focusable(_window_buttons), _focusable(_sync_buttons),
-			[_hdr_check]]
+## Las filas de PANTALLA de arriba abajo, para el foco del panel (ver
+## SettingsFocus): un control solo o los botones de una elección (solo los que
+## se pueden enfocar). Las filas HDR ocultas no están.
+func screen_rows() -> Array:
+	var out: Array = [_focusable(_window_buttons), _hdr_check]
 	if _white_row.visible:
-		out.append([_white_slider])
+		out.append(_white_slider)
 	if _peak_row.visible:
-		out.append([_peak_slider])
-	out.append([_oled_check])
+		out.append(_peak_slider)
+	out.append(_oled_check)
 	return out
+
+
+## La fila «Sincronización» (sus botones que se pueden enfocar), que va en la
+## columna derecha, sobre el límite de FPS.
+func sync_row() -> Array[Button]:
+	return _focusable(_sync_buttons)
 
 
 ## Botones de elección de esta sección (el panel les da el estilo de UiTheme).
@@ -171,9 +177,14 @@ static func _slider_nits(value: float, slider: HSlider) -> float:
 	return 0.0 if value <= slider.min_value else value
 
 
-static func _focusable(row: Array[Button]) -> Array:
-	return row.filter(func(button: Button) -> bool:
-			return button.focus_mode != Control.FOCUS_NONE)
+## Los botones de `row` que se pueden enfocar, como Array[Button] (lo que pide
+## SettingsFocus).
+static func _focusable(row: Array[Button]) -> Array[Button]:
+	var out: Array[Button] = []
+	for button in row:
+		if button.focus_mode != Control.FOCUS_NONE:
+			out.append(button)
+	return out
 
 
 func _refresh_values() -> void:

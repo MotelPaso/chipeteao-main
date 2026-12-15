@@ -1,6 +1,6 @@
 class_name ConfirmLeave
 extends PanelContainer
-## «¿Salir de la incursión?» (PauseMenu.tscn > Root/Center/ConfirmLeave): el
+## «¿Salir de la incursión?» (PauseMenu.tscn > Root/Center/Row/ConfirmLeave): el
 ## paso de confirmación de Extraerse y de Salir al menú. Seguir jugando tiene el
 ## foco al abrir; Volver del mando (B / Círculo) y Esc también cancelan y
 ## devuelven a la pausa. El botón de salir es rojo: abandona la partida.

@@ -98,6 +98,7 @@ var _on_shards_changed: Callable
 @onready var _cards_grid: GridContainer = %CardsGrid
 @onready var _detail_column: VBoxContainer = %DetailColumn
 @onready var _detail: CharacterDetail = %CharacterDetail
+@onready var _controls: ControlsCard = %ControlsCard
 @onready var _footer: HBoxContainer = %Footer
 @onready var _hints_slot: HBoxContainer = %HintsSlot
 @onready var _button_row: HBoxContainer = %ButtonRow
@@ -114,6 +115,7 @@ var _on_shards_changed: Callable
 func _ready() -> void:
 	_lobby.party_changed.connect(_on_party_changed)
 	_lobby.slots_rebuilt.connect(_link_focus)
+	_controls.follow_lobby(_lobby)
 	for character: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
 		var character_id := String(character.id)
 		var card := CARD_SCENE.instantiate() as CharacterCard

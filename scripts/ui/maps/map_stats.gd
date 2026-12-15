@@ -23,7 +23,7 @@ extends GridContainer
 ## Tamaño de letra con espacio, en píxeles.
 @export var font_size: int = 15
 ## Tamaño de letra en una celda chica, en píxeles.
-@export var compact_font_size: int = 12
+@export var compact_font_size: int = 14
 @export_group("Colores")
 ## Color del nombre de una estadística con valor.
 @export var name_color: Color = UiTheme.INK

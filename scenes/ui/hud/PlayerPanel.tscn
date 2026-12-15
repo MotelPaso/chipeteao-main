@@ -50,6 +50,7 @@ show_percentage = false
 script = ExtResource("2_gauge")
 corner_radius = 6
 value_label = NodePath("HpLabel")
+show_value = false
 
 [node name="HpLabel" type="Label" parent="Block/TopRow/HpBar"]
 layout_mode = 1

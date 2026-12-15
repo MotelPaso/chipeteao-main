@@ -33,12 +33,20 @@ extends Label
 @export_group("Co-op (franja)")
 ## Tamaño de letra en la franja de la partida, en píxeles.
 @export var compact_font_size: int = 17
+## Letra mínima en la franja cuando el aviso no cabe, en píxeles; si ni así
+## cabe, se corta con «…» (ver StripFit).
+@export var compact_min_font_size: int = 14
 ## Contorno en la franja, en píxeles.
 @export var compact_outline_size: int = 5
 ## Escala máxima del golpe del aviso de recompensa en la franja.
 @export var compact_major_pop_scale: float = 1.12
+## Fondo de la ficha del cartel en la franja: lo separa de la banda y de las
+## vistas de al lado.
+@export var compact_back_color: Color = UiTheme.PANEL_BG
 
 var _tween: Tween
+## En la franja de co-op (set_compact): una línea que se ajusta al centro.
+var _compact: bool = false
 
 
 func _ready() -> void:
@@ -48,17 +56,30 @@ func _ready() -> void:
 ## Pasa a la forma de la franja de co-op: una línea al centro de la franja.
 ## La llama SeamStrip, que ya lo puso en su lugar.
 func set_compact() -> void:
+	_compact = true
 	major_pop_scale = compact_major_pop_scale
 	add_theme_font_size_override("font_size", compact_font_size)
 	add_theme_constant_override("outline_size", compact_outline_size)
+	# La ficha de las chapas de la franja, sin aire arriba ni abajo: la fila
+	# de la franja es baja.
+	var back := UiTheme.badge_box(compact_back_color)
+	back.content_margin_top = 0.0
+	back.content_margin_bottom = 0.0
+	add_theme_stylebox_override("normal", back)
 	pivot_offset = size * 0.5
-	resized.connect(func() -> void: pivot_offset = size * 0.5)
+	resized.connect(func() -> void:
+		pivot_offset = size * 0.5
+		_fit_compact())
+	# El centro de la franja cambia de ancho (barra del jefe, ficha de aviso):
+	# el cartel se vuelve a ajustar.
+	get_parent_control().resized.connect(_fit_compact)
 
 
 ## Un cartel breve que se desvanece solo.
 func announce(message: String) -> void:
 	_reset_style()
 	text = message
+	_fit_compact()
 	visible = true
 	modulate.a = 0.0
 	if _tween != null and _tween.is_valid():
@@ -74,6 +95,7 @@ func announce(message: String) -> void:
 func announce_major(message: String) -> void:
 	_reset_style()
 	text = message
+	_fit_compact()
 	add_theme_color_override("font_color", major_color)
 	visible = true
 	modulate.a = 0.0
@@ -98,3 +120,20 @@ func _reset_style() -> void:
 	UiTheme.kill_meta_tween(self, &"ui_pop_tween")
 	add_theme_color_override("font_color", normal_color)
 	scale = Vector2.ONE
+
+
+## En la franja, el aviso entra en el ancho del centro: achica la letra y, si
+## no alcanza, se corta con «…». Cortado, la ficha toma todo ese ancho (un
+## Label que recorta no pide ancho propio). La ficha queda centrada y del
+## tamaño de su texto: un aviso corto no hereda el ancho del anterior.
+func _fit_compact() -> void:
+	if not _compact:
+		return
+	var room := StripFit.room(self)
+	StripFit.fit(self, room, compact_font_size, compact_min_font_size)
+	custom_minimum_size.x = maxf(room - StripFit.SLACK, 0.0) if clip_text else 0.0
+	var half := get_combined_minimum_size() * 0.5
+	offset_left = -half.x
+	offset_right = half.x
+	offset_top = -half.y
+	offset_bottom = half.y

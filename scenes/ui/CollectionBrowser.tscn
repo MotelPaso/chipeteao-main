@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/collection/collection_browser.gd" id="1_browser"]
 [ext_resource type="Material" path="res://assets/ui/menu_backdrop.tres" id="2_backdrop"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/collection/CollectionDetail.tscn" id="4_detail"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="5_studio"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/collection/EnemyStudio.tscn" id="6_enemies"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="40_fit"]
 
 [node name="CollectionBrowser" type="Control" groups=["menu_screen"]]
 layout_mode = 3
@@ -135,3 +136,7 @@ editor_description = "Saca las fotos de los raiders (las mismas de las cartas de
 [node name="EnemyStudio" parent="." instance=ExtResource("6_enemies")]
 unique_name_in_owner = true
 editor_description = "Saca las fotos de los enemigos."
+
+[node name="FitToView" type="Node" parent="Layout"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("40_fit")
