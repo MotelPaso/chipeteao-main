@@ -32,12 +32,17 @@ const VARIANTS: Dictionary = {
 		"speed": 1.4, "damage": 1.3, "separation": 0.2, "hp": 1.0, "reward": 2,
 		"albedo": Color(1.0, 0.15, 0.1, 0.45),
 	},
+	# (Además, bajo la mitad de su vida se enfurece: ver BERSERKER_RAGE_*.)
 	# Eclipse: mucho más resistente, casi negro.
 	"shade": {
 		"speed": 1.0, "damage": 1.0, "separation": 1.0, "hp": 1.6, "reward": 2,
 		"albedo": Color(0.05, 0.02, 0.1, 0.8),
 	},
 }
+## Luna de sangre: un berserker que queda bajo esta fracción de su vida se
+## enfurece y corre más (una vez). Edita aquí el umbral y la velocidad extra.
+const BERSERKER_RAGE_THRESHOLD: float = 0.5
+const BERSERKER_RAGE_SPEED: float = 1.3
 ## Margen en metros entre un trepador y el borde de la arena, para que el
 ## recorte nunca lo meta dentro del muro (los jefes usan arena_clamp_margin).
 const ARENA_CLAMP_MARGIN: float = 1.5
@@ -145,8 +150,20 @@ const ARENA_CLAMP_MARGIN: float = 1.5
 ## Segundos que tarda en caer hasta el suelo (mientras cae no ataca ni recibe golpes).
 @export var sky_drop_seconds: float = 0.8
 
+@export_group("Salida de la tierra")
+## Metros bajo el suelo desde los que sube el dibujo en un spawn normal (0 = aparece de golpe).
+@export var ground_rise_depth: float = 2.4
+## Segundos que tarda en salir (mientras sale no ataca ni recibe golpes).
+@export var ground_rise_seconds: float = 0.7
+## Color de la tierra que levanta al salir.
+@export var ground_rise_dirt_color: Color = Color(0.42, 0.32, 0.22)
+## Partículas de esa tierra.
+@export var ground_rise_dirt_count: int = 8
+
 ## True desde make_elite(): este cuerpo es shiny.
 var is_elite: bool = false
+## true desde que un berserker herido se enfureció (BERSERKER_RAGE_*).
+var _raged: bool = false
 ## Variante del cielo aplicada ("" | "berserker" | "shade").
 var variant: String = ""
 ## Celda e índice de este cuerpo en la grilla de EnemySeparation y el frame
@@ -388,6 +405,13 @@ func _shape_radius() -> float:
 ## espera en el suelo quieto y sin colisión hasta que aterriza.
 func drop_from_sky() -> void:
 	EnemySkyDrop.play(self, _visual, sky_drop_height, sky_drop_seconds)
+
+
+## Entra saliendo de la tierra (spawns normales del EnemySpawner): el cuerpo
+## nace en el suelo y solo su dibujo sube (EnemyGroundRise).
+func rise_from_ground() -> void:
+	EnemyGroundRise.play(self, _visual, ground_rise_depth, ground_rise_seconds,
+			ground_rise_dirt_color, ground_rise_dirt_count)
 
 
 ## Levanta el dibujo `lift` metros sobre el cuerpo (0 = en su sitio). La
@@ -874,8 +898,14 @@ func _resize_shape(shape: Shape3D, factor: float) -> bool:
 	return false
 
 
-func _on_damaged_flash(_amount: float, _current: float) -> void:
+func _on_damaged_flash(_amount: float, current: float) -> void:
 	Juice.flash(_visual)
+	# Berserker herido: se enfurece una vez bajo BERSERKER_RAGE_THRESHOLD.
+	if variant == "berserker" and not _raged \
+			and current <= _health.max_hp * BERSERKER_RAGE_THRESHOLD and current > 0.0:
+		_raged = true
+		move_speed *= BERSERKER_RAGE_SPEED
+		Juice.burst(global_position + Vector3.UP * 0.8, Color(1.0, 0.15, 0.1), 6)
 
 
 ## Orden fijo (el RNG de los pagos depende de él): crédito, gema, orbes,

@@ -25,7 +25,8 @@ const TAIL_COLOR: Color = Color(1.0, 0.7, 0.25, 0.55)
 
 ## Lanza un meteorito que llega a `at` en `seconds` segundos (el aviso del
 ## impacto). No toca el RNG de la partida: el ángulo sale de un RNG propio.
-static func spawn(host: Node, at: Vector3, seconds: float) -> void:
+## `size` agranda la roca y su estela (el meteorito gigante usa 2).
+static func spawn(host: Node, at: Vector3, seconds: float, size: float = 1.0) -> void:
 	if host == null or not host.is_inside_tree() or seconds <= 0.0:
 		return
 	var parent := host.get_tree().current_scene
@@ -33,6 +34,7 @@ static func spawn(host: Node, at: Vector3, seconds: float) -> void:
 		parent = host
 	var meteor := MeteorFall.new()
 	parent.add_child(meteor)
+	meteor.scale = Vector3.ONE * maxf(size, 0.1)
 	meteor._fall(at, seconds)
 
 

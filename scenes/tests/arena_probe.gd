@@ -65,7 +65,7 @@ extends Node
 ##   BONK_POINTS=<n>        da al slot 0 esa cantidad de puntos de partida al
 ##                          inicio, para que un soak de vendedor pueda comprar
 ##   BONK_WEATHER_NOW=<id>  fuerza ese clima a los 30 s (el ritmo propio de
-##                          WeatherDirector tarda muchos minutos en ofrecer los nueve)
+##                          WeatherDirector tarda muchos minutos en ofrecer los diez)
 ##   BONK_WEAPON=<id>       el raider empieza con ESA arma en vez de la del
 ##                          personaje, por el mismo camino de entrega
 ##   BONK_ITEM_NOW=a,b:2    da esos ítems al slot 0 a los 10 s (`id:n` para n

@@ -52,6 +52,10 @@ var invulnerable: bool = false
 ## Player.set_choosing_card). Rechaza los golpes como invulnerable, pero es otro
 ## campo para que PowerUps no lo pise al refrescar Inmortalidad.
 var choosing_guard: bool = false
+## Climas (tornado, arrastre del tsunami): instante (ms de Time.get_ticks_msec)
+## hasta el que se rechazan los golpes. Lo renueva el clima cada frame con
+## guard_for(), así nunca queda pegado si el clima se corta de golpe.
+var _weather_guard_until: int = 0
 ## Golpes rechazados por invulnerable (el soak lo lee para probar que un
 ## enemigo sí atacó).
 var blocked_hits: int = 0
@@ -95,7 +99,7 @@ func take_damage(amount: float, is_crit: bool = false, attacker: Node3D = null) 
 	# hay a quién devolverlo.
 	if reflect_fraction > 0.0 and attacker != null:
 		_reflect_to(attacker, amount * reflect_fraction)
-	if invulnerable or choosing_guard:
+	if invulnerable or choosing_guard or is_weather_guarded():
 		blocked_hits += 1
 		return 0.0
 	var evade_chance := _evasion_chance()
@@ -124,6 +128,18 @@ func take_damage(amount: float, is_crit: bool = false, attacker: Node3D = null) 
 		is_dead = true
 		died.emit()
 	return applied
+
+
+## Un clima protege este cuerpo `seconds` segundos más (lo renueva mientras
+## dure: el tornado mientras te tiene y mientras vuelas, el tsunami mientras
+## te arrastra). Nunca acorta una protección más larga.
+func guard_for(seconds: float) -> void:
+	_weather_guard_until = maxi(_weather_guard_until,
+			Time.get_ticks_msec() + int(seconds * 1000.0))
+
+
+func is_weather_guarded() -> bool:
+	return Time.get_ticks_msec() < _weather_guard_until
 
 
 ## Pago voluntario de vida (Santuario de la codicia): ignora la armadura, no

@@ -198,9 +198,10 @@ func _tick_beat(delta: float) -> void:
 	tree.call_group("hud", "begin_event_batch")
 	tree.call_group("hud", "event_batch_kind", "weather")
 	# Clima asegurado: si los tres canales están ocupados, se corta uno y
-	# empieza otro.
+	# empieza otro. Nunca uno activo ni uno del pulso anterior.
+	_weather.begin_beat()
 	if _weather.start_random().is_empty():
-		_weather.start_sky_event(WeatherCatalog.roll_any())
+		_weather.start_forced_random()
 	# Aparte, la tirada independiente de otro clima en un canal libre.
 	_weather.roll_extra()
 	if horde_and_weather_minutes.has(_beats_fired):

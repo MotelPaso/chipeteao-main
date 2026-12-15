@@ -20,6 +20,12 @@ extends CanvasLayer
 ## congela la partida. Se elige con ui_pick, no con ui_accept, y cada reparto
 ## ignora la entrada un momento (hijo PickGate). En co-op no pausa: se dibuja en
 ## la vista del dueño y los demás siguen jugando (hijo LivePick).
+##
+## Bajo las cartas sorteadas va la fila Actions (LevelUpActions): Rerolear,
+## Saltar y Destruir, que cobran puntos al raider que elige. Destruir pasa a
+## «modo destruir»: se marca qué cartas se pueden destruir (solo lo que no
+## tienes) y la carta que se aprieta se destruye y se repone con otra. Las
+## elecciones armadas por quien llama (altares) no muestran la fila.
 
 ## Tipos de pedido en la cola (ver _open_request).
 const KIND_BONUS := "bonus"
@@ -45,6 +51,14 @@ const KIND_CHOICE := "choice"
 @export var accept_hint_text: String = "Elegir"
 ## Título en co-op sin pausa: el título y los segundos que quedan para elegir.
 @export var countdown_title_template: String = "%s  ·  %d s"
+## Título mientras se elige qué carta destruir.
+@export var banish_title_text: String = "Elige qué destruir"
+
+@export_group("Modo destruir")
+## Tinte de las cartas que se pueden destruir mientras se elige.
+@export var banish_target_tint: Color = Color(1.0, 0.55, 0.5)
+## Tinte de las que no (lo que ya tienes).
+@export var banish_locked_tint: Color = Color(1.0, 1.0, 1.0, 0.35)
 
 @onready var _dim: ColorRect = %Dim
 ## Tiempos y escalas del reparto y de la elección (nodo Motion de esta escena).
@@ -59,6 +73,8 @@ const KIND_CHOICE := "choice"
 @onready var _live: CoopLivePick = $LivePick
 @onready var _cards: Array[UpgradeCard] = [%Card1 as UpgradeCard, %Card2 as UpgradeCard,
 		%Card3 as UpgradeCard]
+## Rerolear, Saltar y Destruir (nodo Actions de esta escena).
+@onready var _actions: LevelUpActions = %Actions
 
 var _offer: Array[Dictionary] = []
 ## true desde la pausa hasta que aparecen las cartas: lo que llega en esa
@@ -87,6 +103,8 @@ var _recipient: Node = null
 var _recipients := PickRecipients.new()
 ## Título de la elección en pantalla, sin la cuenta regresiva.
 var _title: String = ""
+## true mientras se elige qué carta destruir (botón Destruir).
+var _banish_mode: bool = false
 
 
 func _ready() -> void:
@@ -103,6 +121,9 @@ func _ready() -> void:
 	_pick_gate.hint = hints
 	for i in _cards.size():
 		_cards[i].pressed.connect(_on_card_pressed.bind(i))
+	_actions.reroll_pressed.connect(_on_reroll)
+	_actions.skip_pressed.connect(_on_skip)
+	_actions.banish_pressed.connect(_on_banish)
 	_live.seconds_changed.connect(_on_live_seconds)
 	_live.timed_out.connect(_on_live_timed_out)
 	_live.run_ended.connect(_cancel_pick)
@@ -298,16 +319,25 @@ func _focus_first_card() -> void:
 	if visible_cards.is_empty():
 		return
 	# Vecinas izquierda/derecha con vuelta, para que la fila navegue como un anillo.
+	var buttons := _actions.buttons()
 	for i in visible_cards.size():
 		var previous := visible_cards[(i - 1 + visible_cards.size()) % visible_cards.size()]
 		var next := visible_cards[(i + 1) % visible_cards.size()]
 		visible_cards[i].focus_neighbor_left = previous.get_path()
 		visible_cards[i].focus_neighbor_right = next.get_path()
+		# Abajo, los botones de la fila Actions (si se ve).
+		var below: Button = buttons[mini(i, buttons.size() - 1)]
+		visible_cards[i].focus_neighbor_bottom = below.get_path() \
+				if _actions.visible else visible_cards[i].get_path()
+	for button: Button in buttons:
+		button.focus_neighbor_top = visible_cards[0].get_path()
 	visible_cards[0].grab_focus()
 
 
 func _roll() -> void:
 	_kill_shines()
+	_set_banish_mode(false)
+	_actions.visible = _choice.is_empty()
 	if not _choice.is_empty():
 		# Opciones del llamador: no hay nada que sortear, y _offer queda vacía
 		# para que ninguna carta de aquí se aplique por UpgradePool.
@@ -327,6 +357,7 @@ func _roll() -> void:
 		_cards[i].visible = i < _offer.size()
 		if i < _offer.size():
 			_cards[i].show_rolled(_offer[i], _weapon_level(player, _offer[i]))
+	_refresh_actions()
 
 
 ## En co-op, la chapa con el color del jugador dueño dice quién elige.
@@ -352,6 +383,9 @@ func _weapon_level(player: Node, item: Dictionary) -> int:
 
 func _on_card_pressed(index: int) -> void:
 	if _picking:
+		return
+	if _banish_mode:
+		_banish_card(index)
 		return
 	if not _choice.is_empty():
 		_pick_choice(index)
@@ -401,6 +435,129 @@ func _toast_gamble(boons: Array[Dictionary], player: Node) -> void:
 		lines.append(Tome.boon_text(boon))
 	get_tree().call_group("hud", "show_loot", gamble_toast_title, "\n".join(lines),
 			gamble_toast_color, int(index) if index != null else 0)
+
+
+## --- Rerolear, Saltar y Destruir (fila Actions) -----------------------------
+
+## Vuelve a sortear la oferta entera, del mismo lado.
+func _on_reroll() -> void:
+	if _picking or not _choice.is_empty():
+		return
+	if not _actions.charge(_resolve_recipient(), LevelUpActions.REROLL):
+		_reject_actions()
+		return
+	Sfx.play(&"card_pick")
+	_roll()
+	_deal(true)
+
+
+## Cierra esta elección sin tomar nada y sigue con la cola.
+func _on_skip() -> void:
+	if _picking or not _choice.is_empty():
+		return
+	if not _actions.charge(_resolve_recipient(), LevelUpActions.SKIP):
+		_reject_actions()
+		return
+	_picking = true
+	_set_banish_mode(false)
+	_live.stop_countdown()
+	Sfx.play(&"card_pick")
+	_after_pick()
+
+
+## Entra (o sale) del modo destruir. Solo cobra al destruir una carta.
+func _on_banish() -> void:
+	if _picking or not _choice.is_empty():
+		return
+	if _banish_mode:
+		_set_banish_mode(false)
+		return
+	if not _any_banishable() or not _actions.can_afford(_resolve_recipient(),
+			LevelUpActions.BANISH):
+		_reject_actions()
+		return
+	_set_banish_mode(true)
+	# El foco va a la primera carta destruible.
+	for i in _offer.size():
+		if UpgradePool.can_banish(_offer[i]):
+			_cards[i].grab_focus()
+			break
+
+
+## Destruye la carta `index` (si se puede) y la repone con otra de la misma
+## tirada que no repita las que quedan.
+func _banish_card(index: int) -> void:
+	if index >= _offer.size() or not UpgradePool.can_banish(_offer[index]):
+		UiTheme.reject(_cards[index])
+		return
+	var player := _resolve_recipient()
+	if not _actions.charge(player, LevelUpActions.BANISH):
+		_reject_actions()
+		_set_banish_mode(false)
+		return
+	UpgradePool.banish(_offer[index], player)
+	Sfx.play(&"card_pick")
+	_set_banish_mode(false)
+	var keep: Array[Dictionary] = _offer.duplicate()
+	var replacement := UpgradePool.roll_offer(player, 1, _luck_bonus, _min_rarity, _side, keep)
+	_cards[index].stop_shine()
+	if replacement.is_empty():
+		# No queda nada más que ofrecer de este lado: la carta desaparece.
+		_offer.remove_at(index)
+		_roll_into_cards(player)
+	else:
+		_offer[index] = replacement[0]
+		_cards[index].show_rolled(_offer[index], _weapon_level(player, _offer[index]))
+		UiTheme.pop(_cards[index])
+	_refresh_actions()
+	_focus_first_card()
+
+
+## Vuelve a dibujar _offer en las cartas (tras quitar una).
+func _roll_into_cards(player: Node) -> void:
+	for i in _cards.size():
+		_cards[i].visible = i < _offer.size()
+		if i < _offer.size():
+			_cards[i].show_rolled(_offer[i], _weapon_level(player, _offer[i]))
+	if _offer.is_empty():
+		# Ya no hay nada que elegir: se sigue como si se hubiera saltado.
+		_picking = true
+		_after_pick()
+
+
+func _set_banish_mode(on: bool) -> void:
+	var was_on := _banish_mode
+	_banish_mode = on
+	# El tinte va en modulate (el dibujo de la carta es un hijo); solo se toca
+	# al entrar o salir del modo, así no pisa el fundido del reparto.
+	if on or was_on:
+		for i in _cards.size():
+			var tint := Color.WHITE
+			if on and i < _offer.size():
+				tint = banish_target_tint if UpgradePool.can_banish(_offer[i]) \
+						else banish_locked_tint
+			_cards[i].modulate = tint
+	if is_node_ready() and not _title.is_empty():
+		_level_label.text = banish_title_text if on else _title
+	_refresh_actions()
+
+
+func _any_banishable() -> bool:
+	for offer: Dictionary in _offer:
+		if UpgradePool.can_banish(offer):
+			return true
+	return false
+
+
+func _refresh_actions() -> void:
+	if not _actions.visible:
+		return
+	_actions.refresh(_resolve_recipient(), _any_banishable(), _banish_mode)
+
+
+## Sin puntos o sin usos: la fila se sacude.
+func _reject_actions() -> void:
+	UiTheme.reject(_actions)
 
 
 ## Gesto de la carta elegida; tras él la cola sigue igual (primero niveles,
@@ -465,6 +622,7 @@ func _cancel_pick() -> void:
 func _close() -> void:
 	visible = false
 	_kill_shines()
+	_set_banish_mode(false)
 	var was_live := _live_on()
 	_live.end(self)
 	# No deja movimiento viejo para la próxima apertura (el reparto reinicia todo).
@@ -518,6 +676,7 @@ func _on_live_seconds(seconds_left: int) -> void:
 
 ## Se acabó el tiempo del dueño: se elige la carta marcada (o la primera).
 func _on_live_timed_out() -> void:
+	_set_banish_mode(false)
 	var index := CoopLivePick.timeout_index(_cards)
 	if visible and not _picking and index >= 0:
 		_on_card_pressed(index)

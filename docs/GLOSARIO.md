@@ -578,17 +578,26 @@ el arcoíris, no en el nombre.
 | Enemy tsunami | Tsunami |
 | Earthquake | Terremoto |
 | Meteor shower | Lluvia de meteoritos |
+| Reroll (level-up button) | Rerolear |
+| Skip (level-up button) | Saltar |
+| Banish (level-up button) | Destruir |
+| `Pick what to destroy` | Elige qué destruir |
+| `%s · free` / `%s · %d pts` / `%s · sold out` | %s · gratis / %s · %d pts / %s · agotado |
+| Tornado (clima) | Tornado |
+| radioactive core | núcleo radiactivo |
 | acid pool | charco ácido |
-| `BLOOD MOON — the horde goes mad!` | LUNA DE SANGRE — ¡la horda enloquece! |
-| `ECLIPSE — shadows pour in` | ECLIPSE — las sombras entran por todos lados |
+| `BLOOD MOON — the horde goes mad, every kill heals you` | LUNA DE SANGRE — la horda enloquece, cada baja te cura |
+| `ECLIPSE — the dark hides what is far away` | ECLIPSE — la oscuridad no deja ver lejos |
 | `FULL MOON — fortune and wisdom smile on you` | LUNA LLENA — la fortuna y la sabiduría te sonríen |
-| `ENEMY RAIN — they fall from the sky!` | LLUVIA DE ENEMIGOS — ¡caen del cielo! |
-| `RADIOACTIVE RAIN — the ground turns to acid` | LLUVIA RADIACTIVA — el suelo se vuelve ácido |
+| `ENEMY RAIN — don't stand under the markers!` | LLUVIA DE ENEMIGOS — ¡no te quedes bajo los avisos! |
+| `RADIOACTIVE RAIN — dodge the drops, hunt the cores` | LLUVIA RADIACTIVA — esquiva las gotas y caza los núcleos |
 | `GOLDEN RAIN — everything shines and costs half` | LLUVIA DORADA — todo brilla y todo vale la mitad |
 | `ENEMY TSUNAMI! %s` | ¡TSUNAMI DE ENEMIGOS! %s |
 | `from the north / south / east / west` | desde el norte / sur / este / oeste |
 | `EARTHQUAKE! The ground will not hold still` | ¡TERREMOTO! El suelo no se queda quieto |
-| `METEOR SHOWER! Get out of the circles` | ¡LLUVIA DE METEORITOS! Sal de los círculos |
+| `METEOR SHOWER! Watch out for the giant one` | ¡LLUVIA DE METEORITOS! Ojo con el gigante |
+| `TORNADO! Whatever it catches goes flying` | ¡TORNADO! Todo lo que atrapa sale volando |
+| `Radioactive core!` / `+%d%% damage and +%d%% speed for %d s` | ¡Núcleo radiactivo! / +%d%% daño y +%d%% velocidad por %d s |
 | `[E] Summon an event` | `[E] Invocar un evento` |
 | `An event is already running` | Ya hay un evento activo |
 | `A storm glass rises in the field...` | Un cristal de tormenta se alza en el campo... |
@@ -866,8 +875,8 @@ evolución.
 | `A supply chest hums somewhere in the field...` | Un cofre de suministros zumba en algún lugar del campo... |
 | `An elite pack picks up your scent!` | ¡Una jauría shiny te huele el rastro! |
 | `An essence rift tears open...` | Se abre una grieta de esencia... |
-| `BLOOD MOON — the horde goes berserk!` | LUNA DE SANGRE — ¡la horda enloquece! |
-| `ECLIPSE — shadows pour in from everywhere` | ECLIPSE — las sombras entran por todos lados |
+| `BLOOD MOON — the horde goes berserk, every kill heals you` | LUNA DE SANGRE — la horda enloquece, cada baja te cura |
+| `ECLIPSE — the dark hides what is far away` | ECLIPSE — la oscuridad no deja ver lejos |
 | `FULL MOON — fortune and wisdom shine on you` | LUNA LLENA — la fortuna y la sabiduría te sonríen |
 | `A horde is closing in!` | ¡Se acerca una horda! |
 | `The horde surges with unnatural strength!` | ¡La horda crece con una fuerza antinatural! |

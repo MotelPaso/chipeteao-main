@@ -94,6 +94,12 @@ var _slope: Vector2 = Vector2.ZERO
 var _bob: float = 0.0
 var _stretch: float = 0.0
 var _squash_blend: float = 0.0
+## Pose que pone un clima encima de todo lo demás: bamboleo (x = nariz,
+## y = costado, radianes) y giro sobre su eje (radianes). Ver set_weather_pose.
+var _weather_wobble: Vector2 = Vector2.ZERO
+var _weather_spin: float = 0.0
+## Segundos que le quedan a esa pose si el clima deja de renovarla.
+var _weather_pose_left: float = 0.0
 ## Tween de la caída de cara (ignora la pausa), guardado para que revivir lo
 ## cancele: escribe las mismas propiedades de _model que _process.
 var _death_tween: Tween = null
@@ -178,11 +184,25 @@ func set_slide_ratio(ratio: float) -> void:
 	_slide_ratio = clampf(ratio, 0.1, 1.0)
 
 
+## Pose de clima: el terremoto bambolea el cuerpo (`wobble`, radianes de nariz
+## y de costado) y el tornado lo hace girar (`spin`, radianes sobre su eje).
+## Vector2.ZERO y 0 lo dejan como siempre. Solo es dibujo.
+## El clima la renueva cada frame; si deja de hacerlo, vuelve sola a cero.
+func set_weather_pose(wobble: Vector2, spin: float) -> void:
+	_weather_wobble = wobble
+	_weather_spin = spin
+	_weather_pose_left = 0.2
+
+
 func _process(delta: float) -> void:
 	if _dead:
 		return
 	_phase += delta
 	var smoothing := _damp(motion_damp_rate, delta)
+	_weather_pose_left -= delta
+	if _weather_pose_left <= 0.0:
+		_weather_wobble = Vector2.ZERO
+		_weather_spin = 0.0
 
 	# Objetivos según el movimiento (todos en cero quieto o fuera de un jugador).
 	var target_lean := Vector2.ZERO
@@ -218,8 +238,9 @@ func _process(delta: float) -> void:
 	# Signos: la nariz apunta a -Z, así que una inclinación NEGATIVA la baja
 	# (igual que el derrape), y avanzar da local_velocity.z < 0: _lean.y va
 	# directo. Moverse a la derecha da _lean.x > 0 y pide un giro negativo.
-	_model.rotation.x = _lean.y - slide_pitch * _squash_blend + _slope.x
-	_model.rotation.z = -_lean.x + _slope.y
+	_model.rotation.x = _lean.y - slide_pitch * _squash_blend + _slope.x + _weather_wobble.x
+	_model.rotation.z = -_lean.x + _slope.y + _weather_wobble.y
+	_model.rotation.y = _weather_spin
 	_model.position.y = absf(sin(_phase * bob_speed)) * _bob
 
 
