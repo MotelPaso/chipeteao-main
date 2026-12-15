@@ -197,7 +197,6 @@ jolt_physics_3d/motion_queries/recovery_iterations=2
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
 textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2

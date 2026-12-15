@@ -185,6 +185,8 @@ cartel y luz) son nodos de `scenes/world/Vendor.tscn`.
 - Desbloqueo: `unlock_cost` en esquirlas (0 = inicial). **Trampa**: toda fila con 0 es inicial y `load_from_disk` añade los iniciales a cada guardado que carga, así que poner 0 y después volver a ponerle precio **no** la vuelve a bloquear para quien ya jugó; opcional `unlock_boss` (id de minijefe secreto cuya muerte lo regala, resuelto por `SecretBossBase` vía `CharacterCatalog.by_unlock_boss`) + `unlock_hint`.
 - El grid del selector deriva sus columnas del ancho libre (`grid_min_columns`, `card_max_width`) y solo se desplaza si el plantel no cabe: añadir filas no descuadra la pantalla. La carta es compacta (inicial y nombre; candado y precio si está bloqueada); arma, pasiva y descripción se leen completas en el panel de detalle, que envuelve el texto en vez de recortarlo. Un nombre o una pasiva mucho más largos que los actuales los revisa `SelectProbe` (falla si un texto queda cortado). El retrato 3D del detalle arma el cuerpo con el mismo `SealRig` de la partida, así que un `model_scene` nuevo aparece ahí sin más; si la ruta no existe, queda la inicial.
 
+- **Triángulos del cuerpo**: un modelo generado por IA puede traer cientos de miles (Caballerita traía 501 340 y Chupacabras 411 044, contra unos 2 000-53 000 del resto): carga lento (el retrato del selector no alcanzaba a mostrarlo) y se dibuja varias veces por frame (profundidad, sombras y opaco). `scripts/tools/aligerar_modelo.gd` lo baja con el simplificador de la importación de Godot: guarda `<nombre>_ligero.res` junto al `.glb` (que queda como arte fuente) y reescribe la escena envoltorio para usarla. Uso al comienzo del script.
+
 ## Añadir un tomo
 
 - Qué es: pasivas apilables sin techo de stacks (el tope es de tomos **distintos**, `Player.max_tomes`) que alimentan la capa de stats del jugador.
@@ -2105,13 +2107,13 @@ con la sincronización de la línea de comandos.
 salida HDR (`Window.hdr_output_requested` del raíz) solo si
 `hdr_available()`: la plataforma la trae (`FEATURE_HDR_OUTPUT`) y la pantalla
 de la ventana la admite ahora (`window_is_hdr_output_supported()`). En Windows
-eso exige el HDR de Windows activado y el driver D3D12, que es el del proyecto
-en Windows (`rendering/rendering_device/driver.windows="d3d12"`; Godot 4.7 no
-saca HDR con Vulkan en Windows, y si D3D12 falla Godot cae a Vulkan solo). Mac
-sigue con Metal (pantallas EDR) y Linux con Vulkan. Medido en el G80SH a 4K:
-D3D12 cuesta ~13 % por imagen con 4 jugadores y nada medible en solitario; el
-HDR en sí no cuesta nada medible. Para medir con Vulkan:
-`--rendering-driver vulkan`. En una pantalla SDR no se pide nada, porque pedir
+eso exige el HDR de Windows activado y el driver D3D12 (Godot 4.7 no saca HDR
+con Vulkan en Windows). El proyecto deja Vulkan en Windows porque rinde más:
+medido en el G80SH a 4K, D3D12 cuesta ~13 % por imagen con 4 jugadores y nada
+medible en solitario; el HDR en sí no cuesta nada medible. Para jugar con HDR
+en Windows: lanzar con `--rendering-driver d3d12` (o poner
+`rendering/rendering_device/driver.windows="d3d12"` en `project.godot`). Mac
+sigue con Metal (pantallas EDR) y Linux con Vulkan. En una pantalla SDR no se pide nada, porque pedir
 HDR obliga al raíz a dibujar el 2D en lineal. Se revisa cada `poll_seconds`
 (2 s) y con `output_max_linear_value_changed`. Mientras la ventana saca HDR de
 verdad (`hdr_active()`), cada `WorldEnvironment` que dibuja el raíz pasa de

@@ -15,8 +15,9 @@ extends Node
 ##
 ## HDR: con SaveData.hdr encendido (por defecto) el juego pide salida HDR solo
 ## si la pantalla de la ventana la admite AHORA: en Windows, con el HDR de
-## Windows activado y el driver D3D12 (el del proyecto en Windows: Godot 4.7 no
-## saca HDR con Vulkan en Windows); en Mac, con Metal en una pantalla EDR. En
+## Windows activado y el driver D3D12 (Godot 4.7 no saca HDR con Vulkan en
+## Windows; el proyecto usa Vulkan, que rinde más, y el HDR pide lanzar con
+## --rendering-driver d3d12); en Mac, con Metal en una pantalla EDR. En
 ## cualquier otro caso no se pide nada y la imagen es la de siempre: pedir HDR
 ## obliga al viewport raíz a dibujar el 2D en lineal, y eso cambia un poco la
 ## mezcla de la interfaz aunque la pantalla sea SDR.
