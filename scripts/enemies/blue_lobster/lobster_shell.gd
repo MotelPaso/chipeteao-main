@@ -48,6 +48,9 @@ var _stun_left: float = 0.0
 var _kick_left: float = 0.0
 ## True mientras este nodo le está haciendo daño de premio.
 var _dealing: bool = false
+## True cuando ya tiene todas las grietas: se rompe en el próximo tick y no en
+## medio del ataque que hizo estallar la mina, que todavía recorre su lista.
+var _break_pending: bool = false
 
 
 func _ready() -> void:
@@ -83,7 +86,7 @@ func is_bonus_damage() -> bool:
 ## Una mina le estalló encima en `at`: vida de premio y una grieta más; con
 ## todas, se rompe.
 func crack(at: Vector3) -> void:
-	if _boss == null or not _boss.is_fighting() or is_stunned():
+	if _boss == null or not _boss.is_fighting() or is_stunned() or _break_pending:
 		return
 	_deal(crack_share)
 	if not _boss.is_fighting():
@@ -98,13 +101,16 @@ func crack(at: Vector3) -> void:
 	print("%s shell: cracks=%d/%d at %.1fs" % [_boss.boss_title, _cracks, need,
 			RunState.stage_time])
 	if _cracks >= need:
-		_shatter()
+		_break_pending = true
 	else:
 		_boss.get_tree().call_group("boss_ui", "announce", crack_text % [_cracks, need])
 
 
 ## Un frame de pelea. Devuelve true mientras está panza arriba (no pelea).
 func tick(delta: float) -> bool:
+	if _break_pending:
+		_break_pending = false
+		_shatter()
 	if _stun_left <= 0.0:
 		return false
 	_stun_left -= delta
@@ -134,6 +140,7 @@ func echo(amount: float) -> void:
 func cancel() -> void:
 	_stun_left = 0.0
 	_cracks = 0
+	_break_pending = false
 
 
 # --- privados ---------------------------------------------------------------------

@@ -17,6 +17,10 @@ extends Node
 ## hasta el primer pulso que llega después de esos segundos (nunca menos, así
 ## los avisos no se acortan). Cada golpe se anota con mark_strike().
 
+## Pulsos por minuto con que se reparten las tandas si todavía no hay reloj
+## del pulso (el tempo de la canción de la langosta).
+const FALLBACK_BPM: float = 152.0
+
 @export_group("Ritmo")
 ## Segundos de espera entre un uso y el siguiente, con agresividad 0.
 @export var cooldown: float = 9.0
@@ -115,7 +119,7 @@ func on_downbeat(seconds: float, max_extra: float) -> float:
 ## que un ataque hace en tandas: una cada pulso, una cada medio pulso).
 func beats(count: float) -> float:
 	if boss == null or boss.beat == null:
-		return count * 60.0 / 152.0
+		return count * 60.0 / FALLBACK_BPM
 	return boss.beat.beats(count)
 
 

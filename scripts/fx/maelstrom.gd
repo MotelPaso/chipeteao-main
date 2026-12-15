@@ -20,6 +20,8 @@ extends Node3D
 @export var spout_top_radius: float = 2.4
 ## Fracción del radio del remolino donde nacen las burbujas (0-1).
 @export_range(0.1, 1.0) var bubbles_ring: float = 0.75
+## Fracción de ese anillo que queda libre en el centro (0-1).
+@export_range(0.0, 1.0) var bubbles_inner_ring: float = 0.35
 ## Metros sobre el suelo a los que va el disco (para no pelear con la arena).
 @export var floor_lift: float = 0.06
 
@@ -66,7 +68,7 @@ func open(radius: float, seconds: float, clockwise: bool) -> void:
 		_spout.mesh = cone
 	_spout.position.y = spout_height * 0.5
 	_bubbles.emission_ring_radius = _radius * bubbles_ring
-	_bubbles.emission_ring_inner_radius = _radius * bubbles_ring * 0.35
+	_bubbles.emission_ring_inner_radius = _radius * bubbles_ring * bubbles_inner_ring
 	_bubbles.emitting = true
 	_apply(0.0)
 

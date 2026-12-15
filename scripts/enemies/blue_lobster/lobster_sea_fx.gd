@@ -35,6 +35,10 @@ extends Node
 ## Radio y alto del chorro del remate, y radio de su onda, en metros.
 @export var sonic_big_burst: Vector2 = Vector2(1.7, 6.5)
 @export var sonic_big_ripple: float = 7.5
+## Tamaño del salpicón de cada chasquido (1 = el de un géiser).
+@export var sonic_splash: float = 0.6
+## Tamaño del salpicón del remate.
+@export var sonic_big_splash: float = 2.2
 
 @export_group("Géiseres")
 ## Alto de cada géiser, en metros.
@@ -65,6 +69,8 @@ extends Node
 @export var crack_color: Color = Color(1.0, 0.86, 0.4)
 ## Radio de la onda de una grieta, en metros.
 @export var crack_ripple: float = 4.0
+## Tamaño del salpicón de una grieta (1 = el de un géiser).
+@export var crack_splash: float = 1.2
 ## Radio y alto del chorro de la ruptura, en metros, y radio de su onda.
 @export var break_burst: Vector2 = Vector2(2.2, 9.0)
 @export var break_ripple: float = 10.0
@@ -87,11 +93,11 @@ func sonic(at: Vector3, _toward: Vector3, big: bool) -> void:
 	if big:
 		_burst(spot, sonic_big_burst)
 		_ripple(spot, sonic_big_ripple, sonic_color)
-		_splash(spot, 2.2)
+		_splash(spot, sonic_big_splash)
 		return
 	_burst(spot, sonic_burst)
 	_ripple(spot, sonic_ripple, sonic_color)
-	_splash(spot, 0.6)
+	_splash(spot, sonic_splash)
 
 
 ## El remolino del suelo: `radius` metros alrededor de `center` durante
@@ -131,7 +137,7 @@ func mine_blast(at: Vector3) -> void:
 func shell_crack(at: Vector3) -> void:
 	var spot := _on_floor(at)
 	_ripple(spot, crack_ripple, crack_color)
-	_splash(spot, 1.2)
+	_splash(spot, crack_splash)
 
 
 ## El caparazón se rompe del todo: queda panza arriba.

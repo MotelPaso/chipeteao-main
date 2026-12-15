@@ -33,6 +33,8 @@ extends Node
 @export var blast_radius: float = 6.0
 ## Sonido del estallido (fila de Sfx.SOUND_LIBRARY).
 @export var blast_sfx: StringName = &"sea_mine_blast"
+## Aviso del HUD al empezar la pelea, para quien no sabe cómo se le rompe el caparazón (vacío = sin aviso).
+@export var start_hint_text: String = "Haz que pise las minas: le rompen el caparazón"
 
 var _boss: BlueLobster = null
 var _mines: Array[SeaMine] = []
@@ -48,6 +50,8 @@ func begin(boss: BlueLobster) -> void:
 		return
 	refill()
 	_respawn_left = _beats(respawn_beats)
+	if not start_hint_text.is_empty():
+		boss.get_tree().call_group("boss_ui", "announce", start_hint_text)
 
 
 ## Un frame de pelea: baja una mina si falta y hace estallar las que la
@@ -198,7 +202,9 @@ func _prune() -> void:
 
 
 func _beats(count: float) -> float:
-	return _boss.beat.beats(count) if _boss != null and _boss.beat != null else count * 0.4
+	if _boss != null and _boss.beat != null:
+		return _boss.beat.beats(count)
+	return count * 60.0 / LobsterMove.FALLBACK_BPM
 
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:

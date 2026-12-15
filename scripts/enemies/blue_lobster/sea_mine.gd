@@ -45,6 +45,10 @@ const GROUP := &"sea_mines"
 @export var drop_seconds: float = 1.6
 ## Sonido al llegar abajo (fila de Sfx.SOUND_LIBRARY).
 @export var drop_sfx: StringName = &"sea_mine_drop"
+## Giro de la mina mientras flota, en radianes por segundo.
+@export var spin_speed: float = 0.3
+## Segundos que tarda en hundirse cuando se va sin estallar.
+@export var sink_seconds: float = 0.6
 
 var _float: Node3D = null
 var _chain: MeshInstance3D = null
@@ -73,7 +77,7 @@ func _process(delta: float) -> void:
 			Sfx.play(drop_sfx)
 		return
 	_place_float(sin(_phase) * bob_metres)
-	_float.rotation.y += delta * 0.3
+	_float.rotation.y += delta * spin_speed
 
 
 ## True si ya llegó abajo y sigue entera: solo así puede estallar.
@@ -111,7 +115,7 @@ func sink_away() -> void:
 	_gone = true
 	remove_from_group(GROUP)
 	var tween := create_tween()
-	tween.tween_property(self, "scale", Vector3.ONE * 0.05, 0.6)
+	tween.tween_property(self, "scale", Vector3.ONE * 0.05, sink_seconds)
 	tween.tween_callback(queue_free)
 
 

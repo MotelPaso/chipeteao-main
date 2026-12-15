@@ -78,10 +78,16 @@ var _warned: bool = false
 var _locked: bool = false
 var _clockwise: bool = true
 var _fx: Maelstrom = null
+## True mientras suena el agua que gira (voz de Sfx que se puede cortar).
+var _sound_on: bool = false
 ## Grados que gira en todo el remolino (vueltas enteras, así al terminar
 ## vuelve a su frente sin saltar) y segundos que dura.
 var _spin_total: float = 360.0
 var _spin_length: float = 1.0
+
+
+func _exit_tree() -> void:
+	_stop_sound()
 
 
 func scale_damage(multiplier: float) -> void:
@@ -138,7 +144,11 @@ func _start_spin() -> void:
 	boss.rig.set_dust(true)
 	boss.rig.set_anger(0.8)
 	_fx = boss.sea_fx.maelstrom(_center, scaled(pull_radius), _timer, _clockwise)
-	Sfx.play(vortex_sfx)
+	# Voz cortable y no un disparo: si el remolino se corta (caparazón roto,
+	# muerte, congelado), el agua deja de sonar con él.
+	_stop_sound()
+	Sfx.acquire_loop(vortex_sfx)
+	_sound_on = true
 
 
 func _tick_spin(delta: float) -> void:
@@ -220,3 +230,10 @@ func _stop_fx() -> void:
 	if _fx != null and is_instance_valid(_fx):
 		_fx.close()
 	_fx = null
+	_stop_sound()
+
+
+func _stop_sound() -> void:
+	if _sound_on:
+		_sound_on = false
+		Sfx.release_loop(vortex_sfx)

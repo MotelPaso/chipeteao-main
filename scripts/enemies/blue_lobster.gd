@@ -135,9 +135,10 @@ func is_stunned() -> bool:
 
 
 ## El nodo que lleva la cuenta de carga de la barra del jefe (BossChargePips):
-## las grietas de su caparazón.
+## las grietas de su caparazón. Sin campo de arena (en el bosque) no bajan
+## minas y nada lo puede agrietar, así que la barra no muestra placas.
 func charge_source() -> Node:
-	return shell
+	return shell if boss_field() != null else null
 
 
 ## Nombre para la barra de vida.

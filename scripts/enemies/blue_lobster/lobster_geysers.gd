@@ -143,7 +143,7 @@ func _plan_wave() -> void:
 
 
 func _tick_pending(delta: float) -> void:
-	var erupted := false
+	var spots: Array[Vector3] = []
 	for index: int in range(_pending.size() - 1, -1, -1):
 		var entry := _pending[index]
 		entry[0] = float(entry[0]) - delta
@@ -154,16 +154,19 @@ func _tick_pending(delta: float) -> void:
 					boss.telegraph_color)
 		if float(entry[1]) <= 0.0:
 			_pending.remove_at(index)
-			_erupt(entry[2])
-			erupted = true
-	if erupted:
-		mark_strike()
-		Sfx.play(geyser_sfx)
+			spots.append(entry[2])
+	if not spots.is_empty():
+		_erupt(spots)
 
 
-func _erupt(at: Vector3) -> void:
-	boss.strike_ground([at], scaled(radius), height_window, damage)
-	boss.sea_fx.geyser(at, scaled(radius))
+## Brotan juntos los géiseres de este tick, con un solo golpe de suelo: dos
+## discos que se pisan no le pegan dos veces al mismo raider.
+func _erupt(spots: Array[Vector3]) -> void:
+	boss.strike_ground(spots, scaled(radius), height_window, damage)
+	for at: Vector3 in spots:
+		boss.sea_fx.geyser(at, scaled(radius))
+	mark_strike()
+	Sfx.play(geyser_sfx)
 
 
 func _rest() -> void:
