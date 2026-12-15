@@ -281,7 +281,8 @@ extends Resource
 @export var monolith_height_min: float = 6.5
 ## Altura máxima de un monolito, en metros (bajo 10: la horda trepa 10 de una vez).
 @export var monolith_height_max: float = 9.5
-## Material del agua que corre por el fondo del cañón. Vacío, el cañón queda seco.
+## Material del agua que corre por el fondo del cañón (blanco con color de
+## vértice: los tonos están en relief_waters.gd). Vacío, el cañón queda seco.
 @export var water_material: Material
 ## La cascada: un manantial sobre el macizo que cae por su acantilado, cruza
 ## el llano y vuelve a caer al cañón. Apagada, el río queda sin fuente.

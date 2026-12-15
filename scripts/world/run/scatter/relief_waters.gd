@@ -9,8 +9,9 @@ extends RefCounted
 ##
 ## Todo es malla sin colisión, hija del scatter (así arde con el bosque en
 ## el infierno de Mythos) y del grupo ReliefStructures.GROUP. El material
-## del agua quieta viene del ReliefSettings de la arena (`water_material`);
-## vacío, no hay agua. No saca números de ningún RNG.
+## del agua quieta viene del ReliefSettings de la arena (`water_material`,
+## blanco con color de vértice: los tonos están aquí abajo); vacío, no hay
+## agua. No saca números de ningún RNG.
 
 # --- edita aquí --------------------------------------------------------------
 ## El río: metros que se mete bajo las paredes del cañón, metros sobre el
@@ -18,6 +19,10 @@ extends RefCounted
 const RIVER_MARGIN: float = 0.6
 const RIVER_DEPTH: float = 0.16
 const RIVER_TRIM: float = 2.5
+## Metros que el eje puede quedar sobre el fondo de al lado antes de contar
+## como isla (la del lago, que llega al llano): ahí el nivel del agua se mide
+## en el canal entre la isla y la pared, no sobre la isla.
+const ISLAND_RISE: float = 1.0
 ## Metros a lo largo del cañón entre la cascada y el puente: se prueba cada
 ## distancia en orden y se queda con la primera donde cabe.
 const CASCADE_APART: Array[float] = [40.0, 46.0, 34.0, 52.0, 28.0, 58.0, 64.0, 22.0]
@@ -50,6 +55,18 @@ const LIFE_FROM_BRIDGE: float = 16.0
 const PAD := Color(0.3, 0.6, 0.36)
 const PAD_FLOWER := Color(0.97, 0.76, 0.84)
 const REED := Color(0.42, 0.58, 0.3)
+## Agua quieta (río, lago, arroyo y pozas): color junto a la orilla, color
+## del centro (más oscuro, se lee hondo) y espuma donde el fondo casi asoma.
+## El material del agua es blanco y toma estos colores de vértice.
+const WATER_SHALLOW := Color(0.2, 0.5, 0.58)
+const WATER_DEEP := Color(0.1, 0.31, 0.4)
+const SHORE_FOAM := Color(0.8, 0.92, 0.94)
+## Metros de agua bajo los que un vértice del río cuenta como seco: él y
+## sus vecinos van de espuma, una franja de una celda en cada orilla.
+const FOAM_DEPTH: float = 0.08
+## Lado de las celdas del río y del lago, en metros: más chico, franja de
+## espuma más fina y más vértices.
+const WATER_CELL: float = 1.0
 ## Color del agua que cae, color de la espuma y copos de espuma por caída.
 const RAPIDS := Color(0.74, 0.9, 0.96)
 const FOAM := Color(0.97, 0.99, 1.0)
@@ -83,7 +100,7 @@ static func raise(scatter: Node3D, terrain: Terrain, layout: ReliefLayout,
 # --- el río ------------------------------------------------------------------------
 
 ## Una cinta de agua por tramo hondo del cañón, a nivel, apenas sobre el
-## punto más alto de ese tramo. Devuelve el nivel del tramo más largo, o
+## punto más alto de su fondo (WaterSheet.surface_level). Devuelve el nivel del tramo más largo, o
 ## -INF si no hubo ninguno.
 static func _place_river(scatter: Node3D, terrain: Terrain, layout: ReliefLayout,
 		material: Material) -> float:
@@ -106,28 +123,11 @@ static func _place_river(scatter: Node3D, terrain: Terrain, layout: ReliefLayout
 		var run := runs[index]
 		if run.y - run.x < 4.0:
 			continue
-		var water := LowPolyMesh.new()
-		var level := -INF
-		var s := run.x
-		while s <= run.y + 0.01:
-			var frame := layout.ravine_frame(s)
-			level = maxf(level, terrain.height_at(frame[0].x, frame[0].y))
-			s += 2.0
-		level += RIVER_DEPTH
-		var before := PackedVector3Array()
-		s = run.x
-		while s <= run.y + 0.01:
-			var frame := layout.ravine_frame(s)
-			var side := Vector2(-frame[1].y, frame[1].x) * (ravine.half_at(s) + RIVER_MARGIN)
-			var row := PackedVector3Array([
-				Vector3(frame[0].x + side.x, level, frame[0].y + side.y),
-				Vector3(frame[0].x - side.x, level, frame[0].y - side.y)])
-			if not before.is_empty():
-				water.quad(before[0], before[1], row[1], row[0], Color.WHITE,
-						before[0] + Vector3.DOWN)
-			before = row
-			s += 2.0
-		_hang(scatter, water, "Water%d" % (index + 1), material)
+		var level := WaterSheet.surface_level(terrain, layout, run)
+		var water := MeshInstance3D.new()
+		water.name = "Water%d" % (index + 1)
+		water.mesh = WaterSheet.build(terrain, layout, run, level)
+		_hang_view(scatter, water, material)
 		if run.y - run.x > longest:
 			longest = run.y - run.x
 			answer = level
@@ -339,14 +339,14 @@ static func _stream(mesh: LowPolyMesh, terrain: Terrain, from: Vector2, to: Vect
 	var before := _on_ground(terrain, from)
 	for step in range(1, steps + 1):
 		var here := _on_ground(terrain, from.lerp(to, float(step) / float(steps)))
-		mesh.quad(before - side, before + side, here + side, here - side, Color.WHITE,
+		mesh.quad(before - side, before + side, here + side, here - side, WATER_SHALLOW,
 				before + Vector3.DOWN)
 		before = here
 
 
 ## Un charco redondo de radio `radius` con el centro en `center`.
 static func _disc(mesh: LowPolyMesh, center: Vector3, radius: float) -> void:
-	mesh.cap(mesh.ring(center, radius, 9, 0.2), Color.WHITE, center + Vector3.DOWN)
+	mesh.cap(mesh.ring(center, radius, 9, 0.2), WATER_SHALLOW, center + Vector3.DOWN)
 
 
 ## `xz` apoyado en el suelo, LIFT metros arriba.
@@ -357,7 +357,12 @@ static func _on_ground(terrain: Terrain, xz: Vector2) -> Vector3:
 ## Cuelga la malla de `mesh` de `scatter` con `material`, sin sombra propia.
 static func _hang(scatter: Node3D, mesh: LowPolyMesh, node_name: String,
 		material: Material) -> MeshInstance3D:
-	var view := mesh.instance(node_name)
+	return _hang_view(scatter, mesh.instance(node_name), material)
+
+
+## Cuelga `view` de `scatter` con `material`, sin sombra propia.
+static func _hang_view(scatter: Node3D, view: MeshInstance3D,
+		material: Material) -> MeshInstance3D:
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.add_to_group(ReliefStructures.GROUP)
