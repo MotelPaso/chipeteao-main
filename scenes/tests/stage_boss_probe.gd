@@ -245,6 +245,11 @@ func _on_raider_hit(attacker: Node3D, slot: int) -> void:
 # --- reportes ------------------------------------------------------------------
 
 func _tick_stage_reports() -> void:
+	# Una carta de subida de nivel abierta oculta el HUD a propósito (la XP que
+	# guardó el viaje se paga al empezar la pelea): el reporte espera a que se
+	# cierre, porque lo que revisa es lo que devolvió la cinemática.
+	if BlockingUi.any_open(_tree):
+		return
 	for index: int in range(_stage_reports.size() - 1, -1, -1):
 		var report := _stage_reports[index]
 		report["left"] = int(report["left"]) - 1
