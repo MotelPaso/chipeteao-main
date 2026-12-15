@@ -21,6 +21,8 @@ const SLOT_TRIES: int = 4
 const SPAWN_UNTIL: float = 0.5
 ## Id de la corriente que arrastra al raider (Player.set_external_flow).
 const FLOW_ID: StringName = &"tsunami"
+## Motivo con que apaga a los enemigos que lleva la ola (EnemyBase.add_hold).
+const HOLD: StringName = &"tsunami"
 
 var _host: WeatherDirector
 var _layout: StageLayout
@@ -139,7 +141,9 @@ func _crash() -> void:
 		var enemy := _enemy_of(rider)
 		if enemy == null or not enemy.is_inside_tree():
 			continue
+		# Pasa al lanzamiento, que lo despierta al caer: la ola lo suelta.
 		_toss_enemy(enemy, float(rider.get("lift", 0.0)))
+		enemy.remove_hold(HOLD)
 		tossed += 1
 	_riders.clear()
 	var radius_sq := _host.tsunami_crash_radius * _host.tsunami_crash_radius
@@ -194,7 +198,7 @@ func release_all() -> void:
 		var enemy := _enemy_of(rider)
 		if enemy != null:
 			enemy.set_visual_lift(0.0)
-			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+			enemy.remove_hold(HOLD)
 	_riders.clear()
 	_to_spawn = 0
 	_finished = true
@@ -237,7 +241,7 @@ func _spawn_some() -> void:
 	for i in made.size():
 		var enemy := made[i]
 		var ground := _layout.terrain_height(Vector2(enemy.global_position.x, enemy.global_position.z))
-		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+		enemy.add_hold(HOLD)
 		_riders.append({
 			"enemy": enemy, "lateral": slots[i].x, "row": int(slots[i].y),
 			"offset": enemy.global_position.y - ground, "phase": randf() * TAU,

@@ -298,12 +298,15 @@ func _reveal() -> void:
 
 
 ## Reparte la oferta en pantalla (quick = cambio en el lugar entre elecciones
-## encadenadas) y enfoca la primera carta.
-func _deal(quick: bool) -> void:
+## encadenadas) y enfoca la primera carta. Con `new_countdown` en false (un
+## Rerolear) la cuenta regresiva co-op sigue donde iba: volver a sortear no
+## regala más segundos de elección.
+func _deal(quick: bool, new_countdown: bool = true) -> void:
 	_motion.deal(_dim, _title_frame, _cards, quick)
 	_pick_gate.open()
 	_focus_first_card()
-	_live.start_countdown()
+	if new_countdown:
+		_live.start_countdown()
 
 
 ## Acceso con teclado y control: sin un foco explícito nada aquí responde a
@@ -448,7 +451,7 @@ func _on_reroll() -> void:
 		return
 	Sfx.play(&"card_pick")
 	_roll()
-	_deal(true)
+	_deal(true, false)
 
 
 ## Cierra esta elección sin tomar nada y sigue con la cola.
@@ -671,7 +674,9 @@ func _notification(what: int) -> void:
 
 
 func _on_live_seconds(seconds_left: int) -> void:
-	_level_label.text = countdown_title_template % [_title, seconds_left]
+	# En modo destruir el título sigue diciendo qué se elige.
+	var title := banish_title_text if _banish_mode else _title
+	_level_label.text = countdown_title_template % [title, seconds_left]
 
 
 ## Se acabó el tiempo del dueño: se elige la carta marcada (o la primera).

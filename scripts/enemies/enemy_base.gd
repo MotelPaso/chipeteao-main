@@ -153,7 +153,7 @@ const ARENA_CLAMP_MARGIN: float = 1.5
 @export_group("Salida de la tierra")
 ## Metros bajo el suelo desde los que sube el dibujo en un spawn normal (0 = aparece de golpe).
 @export var ground_rise_depth: float = 2.4
-## Segundos que tarda en salir (mientras sale no ataca ni recibe golpes).
+## Segundos que tarda en salir (mientras sale no se mueve ni ataca, y no se lo puede empujar; las armas sí lo dañan).
 @export var ground_rise_seconds: float = 0.7
 ## Color de la tierra que levanta al salir.
 @export var ground_rise_dirt_color: Color = Color(0.42, 0.32, 0.22)
@@ -210,6 +210,9 @@ var _far_tick_debt: float = 0.0
 ## HordeShadows.
 var _hit_radius: float = 0.0
 var _sun_shadow_on: bool = true
+## Quién lo tiene apagado ahora (ver add_hold): sigue apagado mientras quede
+## alguno.
+var _holds: Dictionary[StringName, bool] = {}
 
 @onready var _health: Health = $Health
 @onready var _visual: Node3D = $Visual
@@ -398,9 +401,32 @@ func _shape_radius() -> float:
 	return 0.0
 
 
-## Golpe de un arma (WeaponBase.deal_damage): un empujón `push` (m/s, con
-## dirección) escalado por _push_scale(), que se frena con push_decay, y un
-## frenazo corto con apply_slow. Así el golpe se siente.
+## Lo apaga (sin proceso ni colisión) hasta que `reason` lo suelte con
+## remove_hold. Varios sistemas pueden tenerlo a la vez (la salida de la
+## tierra, la caída del cielo, el «Tiempo detenido», un tornado, una ola, un
+## lanzamiento) y despierta recién cuando lo suelta el último. Un cuerpo
+## muerto no se apaga: su caída tiene que correr.
+func add_hold(reason: StringName) -> void:
+	if _health != null and _health.is_dead:
+		return
+	_holds[reason] = true
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## `reason` lo suelta; despierta solo si nadie más lo tiene apagado.
+func remove_hold(reason: StringName) -> void:
+	if not _holds.has(reason):
+		return
+	_holds.erase(reason)
+	if _holds.is_empty():
+		process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## True mientras `reason` lo tiene apagado (sin `reason`: mientras alguno lo tenga).
+func is_held(reason: StringName = &"") -> bool:
+	return not _holds.is_empty() if reason == &"" else _holds.has(reason)
+
+
 ## Lluvia de enemigos: el dibujo cae desde arriba hasta el cuerpo, que
 ## espera en el suelo quieto y sin colisión hasta que aterriza.
 func drop_from_sky() -> void:
@@ -422,6 +448,9 @@ func set_visual_lift(lift: float) -> void:
 	_visual.position = _visual_rest + Vector3.UP * lift
 
 
+## Golpe de un arma (WeaponBase.deal_damage): un empujón `push` (m/s, con
+## dirección) escalado por _push_scale(), que se frena con push_decay, y un
+## frenazo corto con apply_slow. Así el golpe se siente.
 func apply_hit_impact(push: Vector3, slow_multiplier: float, slow_seconds: float) -> void:
 	push.y = 0.0
 	var status := _ensure_status()
@@ -551,6 +580,7 @@ func vanish() -> void:
 		return
 	_health.is_dead = true
 	# Como en _on_died: un cuerpo congelado tiene que poder correr su caída.
+	_holds.clear()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	remove_from_group("enemies")
 	set_physics_process(false)
@@ -914,7 +944,9 @@ func _on_died() -> void:
 	# Un cuerpo congelado (tiempo detenido) es PROCESS_MODE_DISABLED, y un
 	# nodo desactivado igual recibe llamadas y señales: se lo puede matar
 	# congelado. Su tween de muerte quedaría atado a un nodo que no procesa y
-	# el cadáver nunca se liberaría. Siempre se descongela primero.
+	# el cadáver nunca se liberaría. Siempre se descongela primero, aunque
+	# algo lo tuviera apagado.
+	_holds.clear()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	# Primero sale del grupo, así las armas y la separación ignoran el cadáver.
 	remove_from_group("enemies")

@@ -15,6 +15,8 @@ extends RefCounted
 
 ## Id de la fuerza sobre el raider (Player.set_external_flow).
 const FLOW_ID: StringName = &"tornado"
+## Motivo con que apaga a los enemigos que lleva (EnemyBase.add_hold).
+const HOLD: StringName = &"tornado"
 ## Cada cuánto (segundos) arrastra a la horda y levanta polvo.
 const PULL_INTERVAL: float = 0.1
 const DUST_INTERVAL: float = 0.2
@@ -149,7 +151,10 @@ func _begin_ending() -> void:
 ## Persigue a su raider con giro limitado y un vaivén propio; si el paso
 ## siguiente no es caminable, se da vuelta.
 func _move(delta: float) -> void:
-	if _target == null or not is_instance_valid(_target) or not _target.is_inside_tree():
+	# Un raider caído sale del grupo "player": el tornado busca a otro en pie en
+	# vez de quedarse girando sobre el cuerpo que los demás quieren reanimar.
+	if _target == null or not is_instance_valid(_target) or not _target.is_inside_tree() \
+			or not _target.is_in_group(&"player"):
 		_target = Coop.random_player(_host.get_tree())
 	var wish := _heading
 	if _target != null:
@@ -252,7 +257,7 @@ func _spin_raider(body: Variant, delta: float) -> void:
 		rig.set_weather_pose(Vector2(sin(t * 9.0), cos(t * 7.0)) * 0.35, t * 14.0)
 
 
-## Sale volando hacia afuera y hacia arriba, con un poco de daño.
+## Sale volando hacia afuera y hacia arriba (con daño solo si tornado_player_damage > 0).
 func _fling_raider(body: Variant) -> void:
 	_clear_raider(body)
 	if not is_instance_valid(body):
@@ -345,7 +350,7 @@ func _pull_enemies() -> void:
 
 func _capture_enemy(enemy: EnemyBase, offset: Vector2) -> void:
 	var ground := _layout.terrain_height(Vector2(enemy.global_position.x, enemy.global_position.z))
-	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	enemy.add_hold(HOLD)
 	_caught_enemies += 1
 	_held_enemies.append({
 		"enemy": enemy, "angle": offset.angle(), "t": 0.0, "lift": 0.0,
@@ -407,7 +412,7 @@ func _land(enemy: EnemyBase) -> void:
 
 func _wake(enemy: EnemyBase) -> void:
 	enemy.set_visual_lift(0.0)
-	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	enemy.remove_hold(HOLD)
 
 
 ## El cuerpo en `xz`, a ras del terreno más su altura de siempre.

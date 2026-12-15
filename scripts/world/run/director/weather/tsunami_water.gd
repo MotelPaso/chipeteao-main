@@ -35,12 +35,14 @@ var _sinking: bool = false
 var _drift: Vector3 = Vector3.ZERO
 
 
-## Crea el agua bajo la escena actual. `width` (metros) es el de la ola de
+## Crea el agua bajo el mapa de la etapa. `width` (metros) es el de la ola de
 ## enemigos, `crest_back` cuántos metros hay hasta su fila más alta y
 ## `crest_height` la altura de esa fila.
 static func spawn(host: Node, width: float, crest_back: float,
 		crest_height: float) -> TsunamiWater:
-	var parent := host.get_tree().current_scene
+	# Del mapa y no de current_scene (la raíz persistente): se va con la etapa
+	# y no queda dibujado en la arena de un jefe.
+	var parent := RunRoot.stage_parent(host.get_tree())
 	if parent == null:
 		parent = host
 	var water := TsunamiWater.new()

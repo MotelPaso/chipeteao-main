@@ -45,9 +45,11 @@ var _fade_time: float = 1.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-## Crea el tornado bajo la escena actual, en `at`.
+## Crea el tornado bajo el mapa de la etapa, en `at`.
 static func spawn(host: Node, at: Vector3, seed_value: int) -> TornadoFunnel:
-	var parent := host.get_tree().current_scene
+	# Del mapa y no de current_scene (la raíz persistente): se va con la etapa
+	# y no queda dibujado en la arena de un jefe.
+	var parent := RunRoot.stage_parent(host.get_tree())
 	if parent == null:
 		parent = host
 	var funnel := TornadoFunnel.new()

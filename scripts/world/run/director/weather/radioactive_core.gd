@@ -48,7 +48,9 @@ var _crystal: MeshInstance3D = null
 ## de daño y +`speed_bonus` % de velocidad por `boon_seconds`.
 static func spawn(host: Node, at: Vector3, life: float, damage_bonus: float,
 		speed_bonus: float, boon_seconds: float) -> void:
-	var parent := host.get_tree().current_scene
+	# Del mapa y no de current_scene (la raíz persistente): se va con la etapa
+	# y no queda dibujado en la arena de un jefe.
+	var parent := RunRoot.stage_parent(host.get_tree())
 	if parent == null:
 		parent = host
 	var core := RadioactiveCore.new()

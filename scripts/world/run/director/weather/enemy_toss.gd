@@ -3,8 +3,11 @@ extends RefCounted
 ## Lanza enemigos por el aire en parábola (el choque del tsunami). El cuerpo
 ## viaja apagado pegado al terreno hasta donde cae, y solo su dibujo sube y
 ## baja (EnemyBase.set_visual_lift), así ningún cuerpo queda en el aire para
-## el detector del harness. Al caer despierta y recibe un golpe.
-## Quien lanza llama a toss() y tick() cada frame.
+## el detector del harness. Al caer despierta (si nadie más lo tiene apagado)
+## y recibe un golpe. Quien lanza llama a toss() y tick() cada frame.
+
+## Motivo con que apaga a los enemigos en vuelo (EnemyBase.add_hold).
+const HOLD: StringName = &"toss"
 
 var _layout: StageLayout
 ## Cada vuelo: {"enemy", "from", "to", "t", "time", "apex", "start_lift",
@@ -35,7 +38,7 @@ func toss(enemy: EnemyBase, direction: Vector2, reach: float, seconds: float, ap
 			to = spot
 			break
 	var ground := _layout.terrain_height(from)
-	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	enemy.add_hold(HOLD)
 	_flights.append({
 		"enemy": enemy, "from": from, "to": to, "t": 0.0, "time": maxf(seconds, 0.05),
 		"apex": apex, "start_lift": start_lift,
@@ -79,7 +82,7 @@ func land_all_now() -> void:
 
 static func _land(enemy: EnemyBase, damage_fraction: float, feedback: bool) -> void:
 	enemy.set_visual_lift(0.0)
-	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	enemy.remove_hold(HOLD)
 	if not feedback:
 		return
 	var health := Health.find_in(enemy)
