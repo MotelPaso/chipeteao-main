@@ -651,6 +651,17 @@ evolución.
 | `Jugadores` | Jugadores |
 | `Connect 1 more gamepad to play as %d` | Conecta 1 control más para jugar de a %d |
 | `Connect %d more gamepads to play as %d` | Conecta %d controles más para jugar de a %d |
+| `Press any button` (pantalla de espera del menú) | Presiona cualquier botón |
+| `1 to 4 players · local co-op` (pantalla de espera del menú) | De 1 a 4 jugadores · co-op local |
+| `Controls` (tarjeta de controles del selector y de la pausa) | Controles |
+| `Player %d controls` (tarjeta de controles en el selector co-op) | Controles de J%d |
+| `Move` (tarjeta de controles; en el tutorial es «Muévete») | Moverse |
+| `Jump` (tarjeta de controles) | Saltar |
+| `Sprint` (tarjeta de controles) | Correr |
+| `Interact` (tarjeta de controles) | Interactuar |
+| `Map` (tarjeta de controles) | Mapa |
+| `Pause` (tarjeta de controles) | Pausa |
+| `Your weapon attacks on its own` (pie de la tarjeta de controles) | Tu arma ataca sola |
 | `P1 teclado+ratón · P2-P%d mando · %d mando(s)` | J1 teclado+mouse · J2-J%d control · %d control(es) |
 | `%d mando(s) conectado(s)` | %d control(es) conectado(s) |
 | `Conecta mandos para co-op local` | Conecta controles para co-op local |
