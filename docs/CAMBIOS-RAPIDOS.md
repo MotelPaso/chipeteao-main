@@ -456,7 +456,12 @@ Para medir antes y después de un cambio: `tools/BenchRendimiento.tscn` juega la
 misma partida con semilla fija y escribe el costo de cada frame (instrucciones
 al comienzo de `tools/bench_rendimiento.gd`; `BONK_BENCH_ABLATE` apaga piezas
 para ver cuánto cuesta cada una). `tools/PisoHorda.tscn` mide el piso: lo que
-cuesta la horda sola, sin el resto del juego.
+cuesta la horda sola, sin el resto del juego. Para comparar los modos de
+reescalado entre máquinas: `tools/benchmark-reescalado.bat` (Windows) o `.sh`
+(Mac y Linux) escribe la tabla en `benchmarks/`; su duración y la horda que
+llena se cambian en `scenes/tests/bench_reescalado.gd` (grupos «Duración» y
+«Partida»). El informe de la meta de 240 FPS está en
+`benchmarks/RENDIMIENTO-240FPS.md`.
 
 | Qué quieres cambiar                                                                                                                                          | Dónde                                                                                                | Qué propiedad                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

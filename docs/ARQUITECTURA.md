@@ -2795,6 +2795,26 @@ hold: at=… window=A-Bs arrivals=N` por ventana de 20 s desde el segundo 10
   del gate; con el raider quieto, el aviso de niebla poco explorada sale y
   es esperado.
 
+### Benchmark de reescalado: `scenes/tests/BenchReescalado.tscn` + `bench_reescalado.gd`
+
+Compara los modos de reescalado de Ajustes en una máquina y entre máquinas.
+Juega la partida del bot de `ArenaProbe` (raider inmortal, semilla fija, jefes
+fuera) en pantalla completa en la pantalla más grande, sin vsync ni tope de
+FPS. Llena la horda y mide cada modo dos veces, de ida y de vuelta, con 1, 2 y
+4 jugadores. Escribe `benchmarks/reescalado-<gpu>.md` y `.json`, y rehace
+`benchmarks/COMPARACION.md` con todos los JSON que haya en esa carpeta
+(`BenchReport`, `bench_report.gd`). Dura unos 15 minutos y no es parte del gate.
+
+```sh
+tools/benchmark-reescalado.sh [ruta a Godot]     # Mac y Linux
+tools\benchmark-reescalado.bat "C:\ruta\Godot.exe"   # Windows
+```
+
+`BONK_BENCH_PLAYERS=1,2,4` elige los grupos, `BONK_BENCH_QUICK=1` solo prueba
+que todo corre y `BONK_BENCH_OUT` cambia la carpeta de resultados. El informe de
+la meta de 240 FPS en 4K nativo, medido con `tools/BenchRendimiento.tscn`, está
+en `benchmarks/RENDIMIENTO-240FPS.md`.
+
 ## Convenciones
 
 - **GDScript con tipado estático** en el 100% del código (parámetros, retornos, variables con tipo, `:=` solo con tipo inferible), incluidos los `Array`/`Dictionary` tipados (`Array[Dictionary]`, `Dictionary[String, int]`). Mantenerlo: el codebase compila limpio y los soaks dependen de ello. Un `Array` sin tipar cruzando una firma tipada lanza `Invalid type in function` en runtime, no en parseo.
