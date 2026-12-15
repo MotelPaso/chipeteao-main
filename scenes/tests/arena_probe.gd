@@ -1605,7 +1605,7 @@ func _watch_blocked_cell(delta: float) -> void:
 		_leave_blocked_cell()
 		return
 	var flat := Vector2(lead.global_position.x, lead.global_position.z)
-	if bool(bounds.call("is_walkable", flat)):
+	if bool(bounds.call("is_walkable", flat)) or _in_cover_pocket(bounds, flat):
 		_leave_blocked_cell()
 		return
 	var cell: Vector2i = bounds.call("cell_of", flat)
@@ -1630,6 +1630,16 @@ func _leave_blocked_cell() -> void:
 	_in_blocked_cell = false
 	_blocked_stay = 0.0
 	_blocked_reported = false
+
+
+## En el campo de un jefe (BossField) una cobertura bloquea el contorno
+## CONVEXO de sus formas: el bolsillo de un casco curvo se pisa sin atravesar
+## nada, y ahí el raider no entró por un hueco. Solo cuenta fuera del claro o
+## dentro de una de las formas mismas (BossField.in_cover_shape).
+func _in_cover_pocket(bounds: Node3D, flat: Vector2) -> bool:
+	if not bounds.has_method("in_cover_shape"):
+		return false
+	return bool(bounds.call("in_clearing", flat)) and not bool(bounds.call("in_cover_shape", flat))
 
 
 ## El nodo de límites de la arena (scatter.gd), por el grupo como toda

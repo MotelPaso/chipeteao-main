@@ -90,6 +90,25 @@ func is_walkable(xz: Vector2) -> bool:
 	return _in_clearing(xz, 0.0) and not _in_cover(xz, 0.0)
 
 
+## True si `xz` cae dentro del claro (con o sin cobertura encima).
+func in_clearing(xz: Vector2) -> bool:
+	return _in_clearing(xz, 0.0)
+
+
+## True si `xz` cae en la huella de UNA de las formas de colisión de alguna
+## cobertura: lo que de verdad choca. La huella de is_walkable es el contorno
+## convexo de toda la cobertura, algo más grande (el bolsillo de un casco
+## curvo, que se pisa sin atravesar nada). El harness lo pregunta para no
+## tomar ese bolsillo por un hueco en la colisión.
+func in_cover_shape(xz: Vector2) -> bool:
+	for cover: Node3D in covers():
+		for node: Node in _collision_holders(cover):
+			var outline := Geometry2D.convex_hull(_shape_outline(node as CollisionShape3D))
+			if Geometry2D.is_point_in_polygon(xz, outline):
+				return true
+	return false
+
+
 ## True: lo que un jefe suelta en este campo (cofres, gemas, orbes, bloques de
 ## suerte y la lluvia de gemas de un bloque) se corre al lugar libre más
 ## cercano, fuera de las coberturas y del borde. Lo preguntan
