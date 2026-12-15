@@ -38,8 +38,8 @@ extends Node
 ## lee la variable; esto es solo el respaldo, para que un probe corrido a mano
 ## nunca toque el progreso del jugador.
 const FALLBACK_SAVE_PATH := "user://ui_probe_save.json"
-## Fragmentos que se cargan tras el arranque para que alcance exactamente un
-## desbloqueo de raider (las filas bloqueadas del catálogo cuestan 50-180).
+## Esquirlas que se cargan tras el arranque para que unlock_confirm compre el
+## raider bloqueado más barato. Si ninguno alcanza, ese paso falla y lo dice.
 const SEEDED_SHARDS: int = 200
 
 
@@ -250,9 +250,13 @@ class Driver extends Node:
 
 	## Un raider bloqueado comprado con el flujo real de dos clics: la tarjeta
 	## arma la confirmación en línea y el %UnlockYes («Sí») de la tarjeta la confirma.
+	## Con el plantel entero gratis no hay compra posible y revisa el plantel.
 	func _step_unlock_confirm() -> bool:
 		match _phase:
 			0:
+				if CharacterCatalog.starter_ids().size() \
+						== CharacterCatalog.CHARACTER_LIBRARY.size():
+					return _check_free_roster()
 				_unlock_id = _affordable_locked_id()
 				if _unlock_id.is_empty():
 					_fail("no locked raider is affordable with %d shards" % SaveData.shards)
@@ -670,6 +674,28 @@ class Driver extends Node:
 				best = id
 				best_cost = cost
 		return best
+
+	## Plantel sin precios (unlock_cost 0 en cada fila): cada raider está
+	## desbloqueado y su tarjeta muestra la cara Unlocked, sin «Sí». La compra
+	## vuelve a probarse sola en cuanto una fila tenga precio.
+	func _check_free_roster() -> bool:
+		for row: Dictionary in CharacterCatalog.CHARACTER_LIBRARY:
+			var id := String(row.get("id", ""))
+			var card := _card_for(id)
+			if card == null:
+				_fail("no card in %%CardsGrid for raider '%s'" % id)
+				return false
+			var face := card.get_node_or_null("Unlocked") as Control
+			if face == null:
+				_fail("card '%s' has no Unlocked face" % id)
+				return false
+			if not SaveData.is_unlocked(id) or not face.visible \
+					or _visible_unlock_yes(card) != null:
+				_fail("raider '%s' costs no shards but its card shows it locked" % id)
+				return false
+		print("UiProbe: unlock_confirm: every raider is free, %d cards unlocked"
+				% CharacterCatalog.CHARACTER_LIBRARY.size())
+		return true
 
 	## La grilla tiene un Button por fila de CHARACTER_LIBRARY, en orden.
 	func _card_for(character_id: String) -> Button:

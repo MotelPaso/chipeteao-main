@@ -6,14 +6,15 @@ extends MythosMove
 ## seguidas (extra_passes) y, con agresividad, una más: cada una cruzada sobre
 ## la anterior.
 ## Cada zona de la línea avisa desde que se marca y se enciende justo cuando
-## Mythos pasa por encima.
+## Mythos pasa por encima. Cada pasada arranca en un paso del pulso de la
+## canción (pass_step).
 
 enum Step { APPROACH, RUN, REST }
 
 @export_group("Pasada")
 ## Largo de la línea, en metros (la mitad a cada lado del raider).
 @export var length: float = 30.0
-## Segundos de aviso, con agresividad 0: vuela hasta el inicio de la línea mientras se marca.
+## Segundos de aviso, con agresividad 0: vuela hasta el inicio de la línea mientras se marca (se estira hasta el paso siguiente del pulso, ver pass_step).
 @export var windup: float = 1.1
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.8
@@ -34,9 +35,11 @@ enum Step { APPROACH, RUN, REST }
 ## Metros sobre el suelo por encima de los cuales el golpe no alcanza.
 @export var height_window: float = 1.8
 ## Segundos quieto después de la última pasada.
-@export var recover: float = 0.6
+@export var recover: float = 0.35
 ## Sonido al empezar cada pasada (fila de Sfx.SOUND_LIBRARY).
 @export var pass_sfx: StringName = &"strafe_pass"
+## Cada pasada arranca en un múltiplo de esta fracción de pulso de la canción (1 = en el pulso, 0.5 = también en el contratiempo).
+@export var pass_step: float = 1.0
 
 @export_group("Pared de fuego")
 ## Radio de cada zona de la línea, en metros.
@@ -104,6 +107,7 @@ func tick(delta: float) -> bool:
 			boss.glide_to(_from.lerp(_start, t * t * (3.0 - 2.0 * t)))
 			if _timer <= 0.0:
 				_step = Step.RUN
+				mark_strike(pass_step)
 				boss.rig.set_trail(true)
 				boss.feel.shock(MythosFeel.Shock.LIGHT, boss.global_position)
 				Sfx.play(pass_sfx)
@@ -133,8 +137,10 @@ func cancel() -> void:
 
 
 ## Traza una pasada en la dirección `heading` y marca su pared de fuego:
-## cada zona avisa hasta el momento en que Mythos va a pasar sobre ella.
-func _plan_pass(heading: Vector3, warn: float) -> void:
+## cada zona avisa hasta el momento en que Mythos va a pasar sobre ella. La
+## pasada arranca en el primer paso del pulso que llega pasados `seconds`.
+func _plan_pass(heading: Vector3, seconds: float) -> void:
+	var warn := on_beat(seconds, pass_step)
 	_passes_left -= 1
 	var center := boss.global_position
 	if is_instance_valid(_target) and _target.is_inside_tree():

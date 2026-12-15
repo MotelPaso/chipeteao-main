@@ -10,6 +10,10 @@ extends Node
 ## en tierra. La Picada lo posa (Mythos.land) y el Aletazo lo hace despegar.
 ## Con flight_factor Mythos sigue volando alrededor del raider mientras lo
 ## hace, y con chain_to otro ataque sale pegado a este, sin pausa (un combo).
+## A TIEMPO con la canción de su fase: donde un ataque esperaría `s` segundos
+## antes de golpear o de disparar, espera on_beat(s): lo que falta hasta el
+## primer pulso que llega después de esos segundos (nunca menos, así los
+## avisos no se acortan). Cada golpe se anota con mark_strike().
 
 ## Desde dónde puede usar Mythos un ataque.
 enum Stance { AIR, GROUND, ANY }
@@ -97,6 +101,37 @@ func aggression_lerp(calm: float, fierce: float) -> float:
 ## `base` más la parte de `extra_at_full` que toca a la agresividad actual.
 func aggression_count(base: int, extra_at_full: int) -> int:
 	return base + roundi(float(extra_at_full) * (boss.aggression if boss != null else 0.0))
+
+
+## Segundos hasta el primer pulso de la canción a `seconds` o más: así lo
+## que llega pasado ese tiempo cae a tiempo. Con `step` 0.5 vale también el
+## medio pulso (un contratiempo); con 0.25, el cuarto.
+func on_beat(seconds: float, step: float = 1.0) -> float:
+	if boss == null or boss.beat == null:
+		return seconds
+	return boss.beat.to_grid(seconds, step)
+
+
+## Para un golpe grande: el primer comienzo de compás a `seconds` o más si
+## llega dentro de `max_extra` segundos de más; si no, el primer pulso.
+func on_downbeat(seconds: float, max_extra: float) -> float:
+	if boss == null or boss.beat == null:
+		return seconds
+	return boss.beat.landing(seconds, max_extra)
+
+
+## Segundos que duran `count` pulsos de la canción de ahora (para repartir lo
+## que un ataque hace en tandas: una cada pulso, una cada medio pulso).
+func beats(count: float) -> float:
+	if boss == null or boss.beat == null:
+		return count * 60.0 / 105.0
+	return boss.beat.beats(count)
+
+
+## Anota que un golpe cae ahora (la línea "beat:" del final de la pelea).
+func mark_strike(step: float = 0.5) -> void:
+	if boss != null and boss.beat != null:
+		boss.beat.mark(step)
 
 
 ## Virtual: empieza el ataque contra `target`.

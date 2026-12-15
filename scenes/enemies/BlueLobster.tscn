@@ -26,6 +26,12 @@
 [ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_purge.gd" id="24_lobster_purge"]
 [ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_fx.gd" id="25_lobster_fx"]
 [ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_reach.gd" id="26_lobster_reach"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_sea_fx.gd" id="27_lobster_sea_fx"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_mines.gd" id="28_lobster_mines"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_shell.gd" id="29_lobster_shell"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_sonic_snap.gd" id="30_lobster_sonic_snap"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_whirlpool.gd" id="31_lobster_whirlpool"]
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_geysers.gd" id="32_lobster_geysers"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 1.1
@@ -1077,36 +1083,69 @@ color = Color(0.84, 0.96, 1, 0)
 [node name="Fx" type="Node" parent="." unique_id=771204583]
 script = ExtResource("25_lobster_fx")
 
+[node name="SeaFx" type="Node" parent="."]
+script = ExtResource("27_lobster_sea_fx")
+
+[node name="Mines" type="Node" parent="."]
+script = ExtResource("28_lobster_mines")
+
+[node name="Shell" type="Node" parent="."]
+script = ExtResource("29_lobster_shell")
+
 [node name="Moves" type="Node" parent="." unique_id=1674137332]
 script = ExtResource("18_lobster_moveset")
 
 [node name="Pincers" type="Node" parent="Moves" unique_id=342768619]
 script = ExtResource("19_lobster_pincers")
-cooldown = 6.0
+cooldown = 4.5
 first_use_fraction = 0.3
 max_range = 9.0
 call_sfx = &"lobster_chitter"
 
 [node name="Charge" type="Node" parent="Moves" unique_id=1835332759]
 script = ExtResource("20_lobster_charge")
-cooldown = 10.0
+cooldown = 7.5
 max_range = 30.0
 call_sfx = &"lobster_hiss"
 
 [node name="Leap" type="Node" parent="Moves" unique_id=404751747]
 script = ExtResource("21_lobster_leap")
-cooldown = 13.0
+cooldown = 9.5
 first_use_fraction = 0.7
 call_sfx = &"lobster_roar"
 
 [node name="TailSpin" type="Node" parent="Moves" unique_id=4212654]
 script = ExtResource("22_lobster_tail_spin")
+cooldown = 7.0
 first_use_fraction = 0.6
 max_range = 7.0
 call_sfx = &"lobster_hiss"
 
 [node name="Burrow" type="Node" parent="Moves" unique_id=130772327]
 script = ExtResource("23_lobster_burrow")
-cooldown = 14.0
+cooldown = 10.0
 first_use_fraction = 0.9
 call_sfx = &"lobster_chitter"
+
+[node name="SonicSnap" type="Node" parent="Moves"]
+script = ExtResource("30_lobster_sonic_snap")
+cooldown = 8.0
+first_use_fraction = 0.4
+min_range = 5.0
+max_range = 30.0
+call_sfx = &"lobster_chitter"
+
+[node name="Whirlpool" type="Node" parent="Moves"]
+script = ExtResource("31_lobster_whirlpool")
+cooldown = 16.0
+first_use_fraction = 0.6
+max_range = 16.0
+call_sfx = &"lobster_roar"
+
+[node name="Geysers" type="Node" parent="Moves"]
+script = ExtResource("32_lobster_geysers")
+cooldown = 11.0
+first_use_fraction = 0.5
+min_range = 4.0
+max_range = 32.0
+call_sfx = &"lobster_hiss"

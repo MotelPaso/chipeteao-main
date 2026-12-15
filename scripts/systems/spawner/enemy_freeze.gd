@@ -28,6 +28,14 @@ extends RefCounted
 ## pelea mientras dura, se congela de nuevo.
 ##
 ## No procesa solo: EnemySpawner llama tick() desde su _physics_process.
+##
+## A un EnemyBase lo apaga con add_hold(HOLD) y no tocando su process_mode:
+## si otro sistema también lo tiene apagado (sale de la tierra, va en un
+## tornado o en una ola), no despierta al descongelar, y ese otro sistema no
+## lo despierta en pleno congelado.
+
+## Motivo con que apaga a un EnemyBase (EnemyBase.add_hold).
+const HOLD: StringName = &"time_stop"
 
 var _spawner: EnemySpawner = null
 ## Congelado vivo: id de instancia -> cuerpo, para que un cuerpo liberado a
@@ -97,7 +105,7 @@ func _freeze_new_bodies() -> void:
 			if collider != null:
 				_frozen_layer[id] = collider.collision_layer
 				collider.collision_layer = 0
-			body.process_mode = Node.PROCESS_MODE_DISABLED
+			_hold(body)
 	# Grupo que agrega el script de EnemyBolt (contrato por nombre).
 	for node: Node in tree.get_nodes_in_group(&"enemy_projectiles"):
 		node.set("frozen", true)
@@ -113,8 +121,8 @@ func _release_departed() -> void:
 		var body := _frozen[id]
 		if is_instance_valid(body) and _in_fight(body):
 			continue
-		if is_instance_valid(body) and body.process_mode == Node.PROCESS_MODE_DISABLED:
-			body.process_mode = Node.PROCESS_MODE_INHERIT
+		if is_instance_valid(body):
+			_let_go(body)
 		_frozen.erase(id)
 		_frozen_velocity.erase(id)
 		_frozen_layer.erase(id)
@@ -139,7 +147,7 @@ func _thaw_all() -> void:
 		var body := _frozen[id]
 		if not is_instance_valid(body):
 			continue
-		body.process_mode = Node.PROCESS_MODE_INHERIT
+		_let_go(body)
 		var character := body as CharacterBody3D
 		if character != null:
 			character.velocity = _frozen_velocity.get(id, Vector3.ZERO)
@@ -155,3 +163,23 @@ func _thaw_all() -> void:
 	for node: Node in tree.get_nodes_in_group(BulletField.FREEZE_GROUP):
 		node.set("frozen", false)
 	tree.call_group("hud", "announce", _spawner.time_stop_end_text)
+
+
+## Apaga un cuerpo congelado: un EnemyBase por su registro de quién lo tiene
+## apagado, cualquier otro cuerpo directo.
+static func _hold(body: Node3D) -> void:
+	var enemy := body as EnemyBase
+	if enemy != null:
+		enemy.add_hold(HOLD)
+	else:
+		body.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Suelta un cuerpo congelado: un EnemyBase despierta solo si nadie más lo
+## tiene apagado.
+static func _let_go(body: Node3D) -> void:
+	var enemy := body as EnemyBase
+	if enemy != null:
+		enemy.remove_hold(HOLD)
+	elif body.process_mode == Node.PROCESS_MODE_DISABLED:
+		body.process_mode = Node.PROCESS_MODE_INHERIT

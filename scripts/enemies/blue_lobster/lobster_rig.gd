@@ -33,6 +33,7 @@ const STRIKE_POSES: Array[Pose] = [
 const SHELL_SHADER := "lobster_shell.gdshader"
 const ANGER_PARAM := &"anger"
 const NEAR_FADE_PARAM := &"near_fade"
+const CRACK_PARAM := &"crack"
 ## Cambio mínimo del brillo de carga que vale la pena escribir en las piezas.
 const ANGER_STEP: float = 0.04
 
@@ -191,6 +192,13 @@ func gaze_ahead() -> void:
 ## Brillo de carga del caparazón (0-1): sube mientras prepara un golpe.
 func set_anger(amount: float) -> void:
 	_anger_wanted = clampf(amount, 0.0, 1.0)
+
+
+## Grietas doradas del caparazón (0 = sano, 1 = a punto de romperse): las
+## pide el nodo Shell con cada mina que le estalla encima.
+func set_crack(amount: float) -> void:
+	for mesh: MeshInstance3D in _shell_meshes:
+		mesh.set_instance_shader_parameter(CRACK_PARAM, clampf(amount, 0.0, 1.0))
 
 
 ## Enciende o apaga el polvo que levanta al correr o al cavar.

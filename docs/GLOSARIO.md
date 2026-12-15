@@ -230,6 +230,16 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Shock wave (la onda que deja el Salto aplastante; se esquiva saltando) | Onda de choque |
 | Tail sweep (ataque de la Langosta Azul; se esquiva saltando) | Coletazo |
 | Ambush (ataque de la Langosta Azul: se entierra y sale junto al raider) | Emboscada |
+| Sonic snap (ataque de la Langosta Azul: cierra las pinzas en cada pulso y suelta burbujas) | Chasquido sónico |
+| Whirlpool (ataque de la Langosta Azul: gira, el agua arrastra hacia ella y termina en un coletazo) | Remolino |
+| Geysers (ataque de la Langosta Azul: líneas de chorros que brotan uno tras otro) | Géiseres |
+| Bubble (los proyectiles de la Langosta Azul; no se saltan) | Burbuja |
+| Sea mine (las minas viejas del Cementerio de barcos; si la Langosta Azul las toca, le estallan encima) | Mina |
+| Shell crack (lo que le abre cada mina que le estalla a la Langosta Azul) | Grieta |
+| `Shell crack! %d/%d` (aviso de cada grieta) | ¡Grieta en el caparazón! %d/%d |
+| Broken shell (la Langosta Azul panza arriba: cada golpe vale doble) | Caparazón roto |
+| `Shell broken! Hit it now` (aviso de la ruptura) | ¡Caparazón roto! Pégale ahora |
+| `Make her step on the mines: they crack her shell` (aviso al empezar la pelea de la Langosta Azul) | Haz que pise las minas: le rompen el caparazón |
 | %s runs out of strength (aviso de desgaste de la Langosta Azul) | %s se queda sin fuerzas |
 | Boss arena (el campo de batalla propio de un jefe, fuera del mapa de la etapa) | Arena de jefe |
 | Ship graveyard (la arena de la Langosta Azul, en el fondo del mar) | Cementerio de barcos |
@@ -347,7 +357,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Shrine Circuit | Ruta de altares |
 | Lid Lifter | Levantatapas |
 | Treasure Route | Ruta del tesoro |
-| Rook's Proof | La prueba de Rook |
+| Backyardigan's Proof | La prueba del Backyardigan |
 | Dune Strider | Andadunas |
 | Sandblasted | Curtido por la arena |
 | Into the Murk | Hacia el fango |
@@ -424,6 +434,14 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Show FPS | Mostrar FPS (FPS no se traduce ni se declina) |
 | graphics quality | calidad gráfica (iteración 64; los tres niveles son adjetivos femeninos que concuerdan con «calidad»: Alta, Media, Baja — nunca «High/Medium/Low» ni «Ultra») |
 | upscaling (FSR 2 / MetalFX) | reescalado (opciones: Auto, Calidad, Equilibrado, Rendimiento; los nombres de AMD en español. «FSR 2» y «MetalFX» no se traducen) |
+| display mode | modo de pantalla (opciones: Ventana, Sin bordes, Completa; «Completa» es la pantalla completa exclusiva, nunca «Exclusiva» ni «Fullscreen») |
+| sync / V-Sync | sincronización (opciones: VSync, VRR, Sin tope. «VSync», «VRR», «G-Sync», «FreeSync» y «HDR» no se traducen) |
+| frame cap / FPS limit | tope de FPS (nunca «límite de cuadros» ni «cap») |
+| refresh rate | tasa de refresco, en Hz («240 Hz») |
+| paper white / HDR brightness | Brillo HDR (el blanco normal; en nits, «280 nits»; «nits» no se traduce) |
+| HDR peak brightness | Pico HDR (el máximo de las luces fuertes) |
+| Direct3D 12 (el modo de gráficos con que Windows saca HDR) | Direct3D 12 (no se traduce, como «VSync» o «HDR») |
+| OLED care / burn-in protection | Cuidado OLED (nunca «quemado» en un texto del jugador: se dice «quedar marcada») |
 | jump | salto (mid-air jump = salto en el aire) |
 | power-up | power-up (con guion, invariable en plural: «power-up»/«power-ups») |
 
@@ -570,18 +588,28 @@ el arcoíris, no en el nombre.
 | Golden rain | Lluvia dorada |
 | Enemy tsunami | Tsunami |
 | Earthquake | Terremoto |
+| Earthquake crack (la línea que se abre en el suelo y daña a quien la pisa) | Grieta |
 | Meteor shower | Lluvia de meteoritos |
+| Reroll (level-up button) | Rerolear |
+| Skip (level-up button) | Saltar |
+| Banish (level-up button) | Destruir |
+| `Pick what to destroy` | Elige qué destruir |
+| `%s · free` / `%s · %d pts` / `%s · sold out` | %s · gratis / %s · %d pts / %s · agotado |
+| Tornado (clima) | Tornado |
+| radioactive core | núcleo radiactivo |
 | acid pool | charco ácido |
-| `BLOOD MOON — the horde goes mad!` | LUNA DE SANGRE — ¡la horda enloquece! |
-| `ECLIPSE — shadows pour in` | ECLIPSE — las sombras entran por todos lados |
+| `BLOOD MOON — the horde goes mad, every kill heals you` | LUNA DE SANGRE — la horda enloquece, cada baja te cura |
+| `ECLIPSE — the dark hides what is far away` | ECLIPSE — la oscuridad no deja ver lejos |
 | `FULL MOON — fortune and wisdom smile on you` | LUNA LLENA — la fortuna y la sabiduría te sonríen |
-| `ENEMY RAIN — they fall from the sky!` | LLUVIA DE ENEMIGOS — ¡caen del cielo! |
-| `RADIOACTIVE RAIN — the ground turns to acid` | LLUVIA RADIACTIVA — el suelo se vuelve ácido |
+| `ENEMY RAIN — don't stand under the markers!` | LLUVIA DE ENEMIGOS — ¡no te quedes bajo los avisos! |
+| `RADIOACTIVE RAIN — dodge the drops, hunt the cores` | LLUVIA RADIACTIVA — esquiva las gotas y caza los núcleos |
 | `GOLDEN RAIN — everything shines and costs half` | LLUVIA DORADA — todo brilla y todo vale la mitad |
 | `ENEMY TSUNAMI! %s` | ¡TSUNAMI DE ENEMIGOS! %s |
 | `from the north / south / east / west` | desde el norte / sur / este / oeste |
-| `EARTHQUAKE! The ground will not hold still` | ¡TERREMOTO! El suelo no se queda quieto |
-| `METEOR SHOWER! Get out of the circles` | ¡LLUVIA DE METEORITOS! Sal de los círculos |
+| `EARTHQUAKE! The ground splits open: dodge the cracks` | ¡TERREMOTO! Se abre el suelo: esquiva las grietas |
+| `METEOR SHOWER! Watch out for the giant one` | ¡LLUVIA DE METEORITOS! Ojo con el gigante |
+| `TORNADO! Whatever it catches goes flying` | ¡TORNADO! Todo lo que atrapa sale volando |
+| `Radioactive core!` / `+%d%% damage and +%d%% speed for %d s` | ¡Núcleo radiactivo! / +%d%% daño y +%d%% velocidad por %d s |
 | `[E] Summon an event` | `[E] Invocar un evento` |
 | `An event is already running` | Ya hay un evento activo |
 | `A storm glass rises in the field...` | Un cristal de tormenta se alza en el campo... |
@@ -740,6 +768,16 @@ evolución.
 | `1.00x` | 1.00x |
 | `%.2fx` | %.2fx |
 | `Fullscreen` | Pantalla completa |
+| `Display mode` | Modo de pantalla |
+| `Windowed` / `Borderless` / `Fullscreen` (exclusive) | Ventana / Sin bordes / Completa |
+| `Sync` | Sincronización |
+| `VSync` / `VRR` / `Uncapped` | VSync / VRR / Sin tope |
+| `Auto HDR` | HDR automático |
+| `HDR brightness` | Brillo HDR |
+| `HDR peak` | Pico HDR |
+| `%d nits` | %d nits |
+| `OLED care` | Cuidado OLED |
+| `GRAPHICS` (encabezado de Ajustes) | GRÁFICOS |
 | `Show FPS` | Mostrar FPS |
 | `%d FPS` | %d FPS |
 | `Graphics quality` | Calidad gráfica |
@@ -849,8 +887,8 @@ evolución.
 | `A supply chest hums somewhere in the field...` | Un cofre de suministros zumba en algún lugar del campo... |
 | `An elite pack picks up your scent!` | ¡Una jauría shiny te huele el rastro! |
 | `An essence rift tears open...` | Se abre una grieta de esencia... |
-| `BLOOD MOON — the horde goes berserk!` | LUNA DE SANGRE — ¡la horda enloquece! |
-| `ECLIPSE — shadows pour in from everywhere` | ECLIPSE — las sombras entran por todos lados |
+| `BLOOD MOON — the horde goes berserk, every kill heals you` | LUNA DE SANGRE — la horda enloquece, cada baja te cura |
+| `ECLIPSE — the dark hides what is far away` | ECLIPSE — la oscuridad no deja ver lejos |
 | `FULL MOON — fortune and wisdom shine on you` | LUNA LLENA — la fortuna y la sabiduría te sonríen |
 | `A horde is closing in!` | ¡Se acerca una horda! |
 | `The horde surges with unnatural strength!` | ¡La horda crece con una fuerza antinatural! |
@@ -1034,7 +1072,7 @@ evolución.
 | `Use 10 shrines.` | Usa 10 altares. |
 | `Open 3 chests.` | Abre 3 cofres. |
 | `Open 10 chests.` | Abre 10 cofres. |
-| `Win a run as Rook.` | Gana una incursión con Rook. |
+| `Win a run as Backyardigan.` | Gana una incursión con el Backyardigan. |
 | `Finish a run in Ash Dunes.` | Termina una incursión en las Dunas de Ceniza. |
 | `Finish 3 runs in Ash Dunes.` | Termina 3 incursiones en las Dunas de Ceniza. |
 | `Finish a run in the Gloomfen.` | Termina una incursión en la Ciénaga Lóbrega. |

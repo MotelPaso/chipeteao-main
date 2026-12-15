@@ -13,6 +13,11 @@ extends AudioStreamPlayer
 ## real la canción se reacomoda si se desfasa de ese reloj; con el driver
 ## "Dummy" (corridas sin ventana) su posición nunca se lee, porque ahí corre
 ## con el reloj de pared y daría una calma distinta en cada corrida.
+## EL PULSO: con bpm la canción dice dónde cae cada pulso y cada compás
+## (song_seconds, beat_now). Los ataques del jefe lo leen con BossBeat para
+## caer a tiempo, y la canción que suena escribe cada frame el uniform global
+## boss_beat (1 en cada pulso, se apaga hasta el siguiente), que hace latir
+## lo que brilla en la pelea.
 ## Contratos por nombre (los lee el harness): grupo "boss_music" y las líneas
 ## "Boss music:".
 
@@ -21,6 +26,8 @@ const GROUP := &"boss_music"
 const RESYNC_COOLDOWN: float = 0.5
 ## Volumen, en dB, al que la canción cuenta como apagada.
 const SILENT_DB: float = -60.0
+## Uniform global (project.godot, [shader_globals]) con el latido del pulso.
+const PULSE_GLOBAL := &"boss_beat"
 
 @export_group("Canción")
 ## Canción del jefe. Vacío = la cinemática y la pelea corren sin música.
@@ -36,6 +43,21 @@ const SILENT_DB: float = -60.0
 ## Segundos que la canción va adelantada a su acto: arranca así de antes y su parte fuerte cae esos segundos antes de que el acto termine (0 = cae justo al terminar).
 @export var lead_seconds: float = 0.0
 
+@export_group("Pulso")
+## Pulsos por minuto de la canción (0 = la canción no marca el pulso y los ataques van a su propio ritmo).
+@export var bpm: float = 0.0
+## Segundo de la canción en que cae su primer pulso. Ajuste fino: si los golpes se oyen adelantados, súbelo de a 0,01; si se oyen atrasados, bájalo.
+@export var first_beat_seconds: float = 0.0
+## Pulsos por compás.
+@export var beats_per_bar: int = 4
+## Pulso (contado desde first_beat_seconds, desde 0) con que empieza un compás: el golpe fuerte de la canción.
+@export var bar_start_beat: int = 0
+## Cuánto late lo que brilla en cada pulso (0 = nada) y cuánto más en el primero de cada compás.
+@export_range(0.0, 1.0) var pulse_strength: float = 0.7
+@export_range(0.0, 1.0) var bar_accent: float = 0.3
+## Rapidez con que se apaga el latido después de cada pulso (más = más seco).
+@export var pulse_decay: float = 5.0
+
 var _dummy_audio: bool = false
 ## True desde start() hasta que la canción se corta o termina de apagarse.
 var _live: bool = false
@@ -45,10 +67,23 @@ var _fade_tween: Tween = null
 ## Aviso pendiente (cue): segundos que faltan para arrancar sola, desde qué
 ## segundo de la canción y adónde vuelve cuando se acaba.
 var _cue_left: float = 0.0
+var _cue_pending: bool = false
 var _cue_from: float = 0.0
 var _cue_loop_from: float = 0.0
 ## True si arrancó sola, antes que su acto, y el acto todavía no empezó.
 var _early: bool = false
+## Reloj de la canción con el driver "Dummy" (segundos de la canción, en
+## tiempo de juego), adónde vuelve al acabarse y cuánto dura.
+var _clock: float = 0.0
+var _loop_from: float = 0.0
+var _length: float = 0.0
+## Frame en que la cinemática fijó el reloj (follow): ese frame no avanza solo.
+var _follow_frame: int = -1
+## Orden en que arrancó: la canción actual es la última que arrancó.
+var _start_order: int = 0
+## True si este nodo está escribiendo el latido global.
+var _pulsing: bool = false
+static var _starts: int = 0
 
 
 func _ready() -> void:
@@ -58,16 +93,66 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Corre solo mientras hay un aviso pendiente: cuenta, en tiempo de juego,
-## lo que falta para arrancar antes que su acto.
+func _exit_tree() -> void:
+	_stop_pulse()
+
+
+## Corre mientras hay un aviso pendiente (cuenta, en tiempo de juego, lo que
+## falta para arrancar antes que su acto) y mientras la canción suena (su
+## reloj sin driver real y el latido del pulso).
 func _process(delta: float) -> void:
-	_cue_left -= delta
-	if _cue_left > 0.0:
+	if _cue_pending:
+		_cue_left -= delta
+		if _cue_left <= 0.0:
+			_cue_pending = false
+			_early = true
+			_begin(_cue_loop_from, _cue_from)
+			print("Boss music: started ahead of its act lead=%.2fs" % lead_seconds)
+	if not _live:
+		if not _cue_pending:
+			set_process(false)
 		return
-	set_process(false)
-	_early = true
-	_begin(_cue_loop_from, _cue_from)
-	print("Boss music: started ahead of its act lead=%.2fs" % lead_seconds)
+	if _dummy_audio and _follow_frame != Engine.get_process_frames():
+		_advance_clock(delta)
+	_write_pulse()
+
+
+## La canción que suena ahora (la última que arrancó de las que siguen en
+## curso), o null.
+static func current(tree: SceneTree) -> BossSong:
+	var best: BossSong = null
+	for node: Node in tree.get_nodes_in_group(GROUP):
+		var song := node as BossSong
+		if song != null and song.is_live() and (best == null or song._start_order > best._start_order):
+			best = song
+	return best
+
+
+## Segundo de la canción que se oye ahora (con el driver "Dummy", su reloj en
+## tiempo de juego), o -1 si no suena.
+func song_seconds() -> float:
+	if not _live:
+		return -1.0
+	if _dummy_audio:
+		return _clock
+	return maxf(get_playback_position() + AudioServer.get_time_since_last_mix()
+			- AudioServer.get_output_latency(), 0.0)
+
+
+## True si la canción marca el pulso (tiene bpm) y está sonando.
+func has_pulse() -> bool:
+	return _live and bpm > 0.0
+
+
+## Segundos que dura un pulso.
+func seconds_per_beat() -> float:
+	return 60.0 / maxf(bpm, 1.0)
+
+
+## Pulsos desde el primero de la canción hasta lo que se oye ahora (con
+## decimales: 12.5 = a mitad del pulso 12).
+func beat_now() -> float:
+	return (song_seconds() - first_beat_seconds) / seconds_per_beat()
 
 
 ## True si hay una canción puesta.
@@ -89,6 +174,7 @@ func cue(wait: float, loop_from: float) -> float:
 	if song == null or lead_seconds <= 0.0 or _live:
 		return INF
 	_cue_left = maxf(wait - lead_seconds, 0.0)
+	_cue_pending = true
 	_cue_from = maxf(lead_seconds - wait, 0.0)
 	_cue_loop_from = loop_from
 	set_process(true)
@@ -102,7 +188,7 @@ func cue(wait: float, loop_from: float) -> float:
 func start(loop_from: float) -> void:
 	if song == null:
 		return
-	set_process(false)
+	_cue_pending = false
 	if _early and _live:
 		_early = false
 		return
@@ -113,6 +199,11 @@ func start(loop_from: float) -> void:
 ## calma), con su adelanto. Se llama cada frame mientras la calma corre.
 func follow(clock: float, delta: float) -> void:
 	_resync_left = maxf(_resync_left - delta, 0.0)
+	if _dummy_audio and _live:
+		# Sin driver real el reloj de la canción es el de la calma.
+		_clock = clock + lead_seconds
+		_follow_frame = Engine.get_process_frames()
+		return
 	if song == null or _dummy_audio or not playing or _resync_left > 0.0:
 		return
 	var heard := get_playback_position() + AudioServer.get_time_since_last_mix() \
@@ -135,6 +226,7 @@ func set_pausable(on: bool) -> void:
 func jump_to(seconds: float) -> void:
 	if song != null and playing:
 		seek(seconds + lead_seconds)
+		_clock = seconds + lead_seconds
 
 
 ## Posición de la canción para el log: "n/a" sin canción o sin driver real.
@@ -165,8 +257,11 @@ func hand_over() -> void:
 func halt() -> void:
 	_kill_fade()
 	set_process(false)
+	_cue_left = 0.0
+	_cue_pending = false
 	_early = false
 	_live = false
+	_stop_pulse()
 	stop()
 
 
@@ -180,6 +275,12 @@ func _begin(loop_from: float, from: float) -> void:
 	_live = true
 	_resyncs = 0
 	_resync_left = RESYNC_COOLDOWN
+	_clock = from
+	_loop_from = loop_from
+	_length = song.get_length()
+	_starts += 1
+	_start_order = _starts
+	set_process(true)
 
 
 ## Una copia de la canción que, al terminar, vuelve a `loop_from` y no al
@@ -212,8 +313,37 @@ func _fade(seconds: float) -> void:
 
 func _stop_faded() -> void:
 	_live = false
+	_stop_pulse()
 	stop()
 	print("Boss music: stopped")
+
+
+## Avanza el reloj sin driver real; al acabarse vuelve a `_loop_from`.
+func _advance_clock(delta: float) -> void:
+	_clock += delta
+	if _length > _loop_from + 0.5 and _clock >= _length:
+		_clock = _loop_from + fmod(_clock - _length, _length - _loop_from)
+
+
+## La canción actual escribe el latido: 1 en cada pulso, que se apaga hasta el
+## siguiente, más fuerte en el primero de cada compás.
+func _write_pulse() -> void:
+	if bpm <= 0.0 or BossSong.current(get_tree()) != self:
+		return
+	var beat := beat_now()
+	var whole := floori(beat)
+	var accent := bar_accent if posmod(whole - bar_start_beat, maxi(beats_per_bar, 1)) == 0 \
+			else 0.0
+	var pulse := (pulse_strength + accent) * exp(-(beat - float(whole)) * pulse_decay)
+	RenderingServer.global_shader_parameter_set(PULSE_GLOBAL, clampf(pulse, 0.0, 1.0))
+	_pulsing = true
+
+
+func _stop_pulse() -> void:
+	if not _pulsing:
+		return
+	_pulsing = false
+	RenderingServer.global_shader_parameter_set(PULSE_GLOBAL, 0.0)
 
 
 func _kill_fade() -> void:

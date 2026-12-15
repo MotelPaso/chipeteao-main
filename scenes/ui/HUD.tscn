@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game/hud/coop_hud.gd" id="16_coop"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/seam_strip.gd" id="17_seam"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/modal_watch.gd" id="18_modal"]
+[ext_resource type="Script" path="res://scripts/ui/game/hud/hud_idle_dim.gd" id="19_idledim"]
 
 [node name="HUD" type="CanvasLayer" unique_id=214834967]
 layer = 5
@@ -491,3 +492,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 editor_description = "Oculta el HUD mientras hay una carta, la pausa, la pantalla de fin u otra capa modal abierta."
 script = ExtResource("18_modal")
+
+[node name="IdleDim" type="CanvasModulate" parent="."]
+editor_description = "Cuidado OLED: baja el brillo de todo el HUD tras un rato sin tocar nada (idle_seconds, idle_brightness). Solo tiñe esta capa."
+script = ExtResource("19_idledim")

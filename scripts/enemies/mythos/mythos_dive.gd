@@ -9,12 +9,13 @@ extends MythosMove
 ## tiro de las armas cortas, y pelea desde ahí con sus Garras hasta que
 ## despega con un Aletazo. Con chain es la Picada en cadena (el nodo
 ## DiveChain de la segunda fase): rebota, vuelve a remontarse y cae varias
-## veces antes de quedarse posado.
+## veces antes de quedarse posado. Cada golpe cae en un pulso de la canción
+## y el último, si llega pronto, en el primero de un compás.
 
 enum Step { TRACK, LOCKED, PERCHED }
 
 @export_group("Picada")
-## Segundos de aviso entre que aparece el disco y el golpe, con agresividad 0.
+## Segundos de aviso entre que aparece el disco y el golpe, con agresividad 0 (se estira hasta el pulso siguiente de la canción, ver downbeat_slack).
 @export var windup: float = 1.3
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.75
@@ -44,8 +45,10 @@ enum Step { TRACK, LOCKED, PERCHED }
 @export var impact_sfx: StringName = &"dive_impact"
 ## Picadas seguidas antes de quedarse posado (1 = una sola).
 @export var chain: int = 1
-## Segundos de aviso de cada picada después de la primera.
+## Segundos de aviso de cada picada después de la primera (se estira hasta el pulso siguiente de la canción).
 @export var chain_windup: float = 0.95
+## Segundos de más que puede esperar la última picada para caer en el primer pulso de un compás (si no, cae en el pulso siguiente).
+@export var downbeat_slack: float = 0.5
 
 @export_group("Remontada")
 ## Metros que sube sobre su altura de vuelo antes de caer.
@@ -142,7 +145,9 @@ func cancel() -> void:
 ## Empieza una picada: se remonta y el disco persigue al raider `seconds`.
 func _aim(seconds: float) -> void:
 	_step = Step.TRACK
-	_timer = maxf(seconds, lock_seconds + 0.05)
+	# El golpe cae en un pulso; el último de la serie, en un compás si llega pronto.
+	var wanted := maxf(seconds, lock_seconds + 0.05)
+	_timer = on_downbeat(wanted, downbeat_slack) if _dives_left <= 1 else on_beat(wanted)
 	_from = boss.global_position
 	_mark = _from
 	_mark = _aim_point()
@@ -184,6 +189,7 @@ func _hover(delta: float) -> void:
 
 func _impact() -> void:
 	boss.glide_to(_mark)
+	mark_strike()
 	boss.rig.lift = 0.0
 	boss.strike_ground([_mark], radius, height_window, damage)
 	# La onda nace en el borde del golpe: quien salió del disco todavía tiene

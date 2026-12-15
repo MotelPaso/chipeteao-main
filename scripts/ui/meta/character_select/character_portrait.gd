@@ -20,7 +20,8 @@ extends Control
 ##
 ## Si la fila nombra un model_scene que no existe, o el modelo no carga, queda
 ## la inicial del raider sobre el fondo y no se registra ningún error. Los
-## modelos se cargan en un hilo para que moverse entre cartas no dé tirones.
+## modelos se cargan en un hilo para que moverse entre cartas no dé tirones,
+## salvo en headless (ver _request).
 
 ## Cuerpo de las filas sin model_scene, el mismo respaldo de la partida.
 const SEAL_SCENE := SealRig.DEFAULT_MODEL_SCENE
@@ -167,6 +168,15 @@ func _model_path(row: Dictionary) -> String:
 
 func _request(path: String) -> void:
 	if path.is_empty() or _scenes.has(path) or _loading.has(path):
+		return
+	# Sin pantalla (--headless, como corren los arneses) se carga en el hilo
+	# principal: el renderer dummy guarda mallas y texturas sin candado (dos
+	# cargas en hilos a la vez corrompen sus RID) y con --fixed-fps una carga en
+	# hilo tarda miles de frames en llegar. Nadie ve el tirón.
+	if DisplayServer.get_name() == "headless":
+		var scene := load(path) as PackedScene
+		if scene != null:
+			_scenes[path] = scene
 		return
 	if ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
 		_loading.append(path)

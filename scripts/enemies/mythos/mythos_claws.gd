@@ -2,7 +2,8 @@ class_name MythosClaws
 extends MythosMove
 ## Garras: posado en tierra, se alza (el aviso) y da zarpazos hacia el
 ## raider, uno tras otro; con cada uno avanza un paso y vuelve a apuntar.
-## Cada zarpazo cae en el disco que marcó, no donde esté el raider al final.
+## Cada zarpazo cae en el disco que marcó, no donde esté el raider al final,
+## y en un paso del pulso de la canción (swipe_step).
 
 enum Step { REAR, LUNGE, GAP, REST }
 
@@ -11,7 +12,7 @@ enum Step { REAR, LUNGE, GAP, REST }
 @export var swipes: int = 2
 ## Zarpazos extra con agresividad 1.
 @export var extra_swipes_at_full_aggression: int = 1
-## Segundos de aviso antes de cada zarpazo, con agresividad 0.
+## Segundos de aviso antes de cada zarpazo, con agresividad 0 (se estira para que el zarpazo caiga en el paso siguiente del pulso, ver swipe_step).
 @export var windup: float = 0.6
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.75
@@ -28,11 +29,13 @@ enum Step { REAR, LUNGE, GAP, REST }
 ## Metros sobre el suelo por encima de los cuales el zarpazo no alcanza.
 @export var height_window: float = 1.6
 ## Segundos entre un zarpazo y el aviso del siguiente.
-@export var gap: float = 0.3
+@export var gap: float = 0.15
 ## Segundos quieto después del último zarpazo: otra ventana para pegarle.
-@export var recover: float = 1.8
+@export var recover: float = 1.4
 ## Sonido de cada zarpazo (fila de Sfx.SOUND_LIBRARY).
 @export var swipe_sfx: StringName = &"claw_swipe"
+## Cada zarpazo cae en un múltiplo de esta fracción de pulso de la canción (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var swipe_step: float = 0.5
 
 @export_group("Marca en el suelo")
 ## Escena de la marca que deja cada zarpazo (ClawScar, sale de Pools).
@@ -67,7 +70,8 @@ func tick(delta: float) -> bool:
 		Step.REAR:
 			if _timer <= 0.0:
 				_step = Step.LUNGE
-				_timer = lunge_time
+				# Lo que se pasó este frame ya corre: el zarpazo no se atrasa.
+				_timer += lunge_time
 				boss.rig.set_pose(MythosRig.Pose.SLASH)
 		Step.LUNGE:
 			var t := 1.0 - clampf(_timer / maxf(lunge_time, 0.01), 0.0, 1.0)
@@ -98,7 +102,9 @@ func _rear() -> void:
 	direction.y = 0.0
 	_to = boss.safe_point(_from + direction * lunge)
 	_mark = boss.floor_point(_from + direction * reach)
-	_timer = windup * aggression_lerp(1.0, windup_at_full_aggression)
+	# El zarpazo (el aviso más el avance) cae en un paso del pulso.
+	_timer = on_beat(windup * aggression_lerp(1.0, windup_at_full_aggression) + lunge_time,
+			swipe_step) - lunge_time
 	boss.warn_disc(_mark, radius, _timer)
 	boss.rig.set_pose(MythosRig.Pose.REAR)
 	_step = Step.REAR
@@ -106,6 +112,7 @@ func _rear() -> void:
 
 func _strike() -> void:
 	boss.glide_to(_to)
+	mark_strike(swipe_step)
 	boss.strike_ground([_mark], radius, height_window, damage)
 	boss.blast(_mark, radius * 0.7)
 	boss.feel.shock(MythosFeel.Shock.LIGHT, _mark)

@@ -119,6 +119,9 @@ var _default_snap_length: float = 0.1
 
 ## Tiempo restante de un enraizamiento externo (Entomb): sin moverse, saltar ni derrapar.
 var _root_timer: float = 0.0
+## Corriente que lo arrastra en este paso (m/s, horizontal): un remolino de un
+## jefe la pide con add_drift en cada paso y se gasta al usarla.
+var _drift: Vector3 = Vector3.ZERO
 ## Saltos que quedan antes de volver a pisar suelo: 1 más
 ## PlayerStats.extra_jumps, recargados cada frame en el suelo. Empieza en 1
 ## para que un raider que aparece en el aire pueda saltar una vez.
@@ -130,6 +133,8 @@ var _choosing_card: bool = false
 
 ## Punto de inicio de la etapa: el rescate del vacío devuelve aquí al raider.
 var _spawn_position: Vector3 = Vector3.ZERO
+## Fuerzas de los climas (terremoto, tsunami, tornado, ácido); ver PlayerFlow.
+var _flow: PlayerFlow = PlayerFlow.new()
 
 
 func _ready() -> void:
@@ -177,19 +182,23 @@ func _physics_process(delta: float) -> void:
 		# Caído: solo gravedad y la cuenta del rescate.
 		velocity.x = 0.0
 		velocity.z = 0.0
+		_drift = Vector3.ZERO
 		_camera.pin_orbit_arm()
 		move_and_slide()
 		_revive.tick(delta)
 		return
 
-	# Tomos y objetos escalan la velocidad base exportada.
-	var effective_speed: float = move_speed * _stats.move_speed_multiplier
+	# Tomos y objetos escalan la velocidad base exportada; el ácido la frena.
+	var effective_speed: float = move_speed * _stats.move_speed_multiplier \
+			* _flow.speed_factor()
 	var wish_dir := _read_wish_dir()
 	_camera.face_movement(wish_dir, delta)
 	_camera.pin_orbit_arm()
 	_update_slide(delta, wish_dir, effective_speed)
 	_apply_horizontal_velocity(delta, wish_dir, effective_speed)
 	_try_jump()
+	if _flow.has_lift():
+		velocity.y = _flow.lift()
 	move_and_slide()
 
 
@@ -220,6 +229,14 @@ func apply_root(duration: float) -> void:
 	if _is_sliding:
 		_end_slide()
 	_root_timer = maxf(_root_timer, duration)
+
+
+## Una corriente lo arrastra en este paso a `push` m/s (un remolino de un
+## jefe): se suma a lo que pide el jugador, que puede nadar en contra.
+## Derrapando no lo arrastra (es su forma de escapar) y enraizado tampoco.
+func add_drift(push: Vector3) -> void:
+	_drift.x += push.x
+	_drift.z += push.z
 
 
 func is_rooted() -> bool:
@@ -259,6 +276,38 @@ func view_camera() -> Camera3D:
 ## Capa visual del cuerpo propio de este slot (ver PlayerCamera.RIG_LAYER_BASE).
 func rig_visual_layer() -> int:
 	return _camera.rig_visual_layer()
+
+
+# --- Fuerzas de los climas (PlayerFlow) --------------------------------------
+# Los climas (WeatherDirector y sus ayudantes, AcidPool) llaman a estos
+# métodos por nombre. Cada fuente quita la suya con clear_external_flow.
+
+## Empuje horizontal (m/s) que se suma a lo que pide el jugador. `grip`
+## (m/s²) fuerza la aceleración mínima; `takes_control` le quita el input.
+## Caduca solo en PlayerFlow.DEFAULT_TTL: quien empuja lo renueva cada frame.
+func set_external_flow(id: StringName, push: Vector3, grip: float = 0.0,
+		takes_control: bool = false) -> void:
+	if _is_dead or is_downed():
+		return
+	if takes_control and _is_sliding:
+		_end_slide()
+	_flow.set_push(id, push, grip, takes_control)
+
+
+## Velocidad vertical (m/s) impuesta cada frame; caduca igual que el empuje.
+func set_external_lift(id: StringName, vertical_speed: float) -> void:
+	if _is_dead or is_downed():
+		return
+	_flow.set_lift(id, vertical_speed)
+
+
+## Multiplica la velocidad de caminar por `factor` durante `seconds`.
+func set_external_slow(id: StringName, factor: float, seconds: float) -> void:
+	_flow.set_speed_factor(id, factor, seconds)
+
+
+func clear_external_flow(id: StringName) -> void:
+	_flow.clear(id)
 
 
 # --- Puntos (nodo Wallet) ---------------------------------------------------
@@ -303,6 +352,7 @@ func _cache_slot_actions() -> void:
 func _tick_timers(delta: float) -> void:
 	_root_timer = maxf(_root_timer - delta, 0.0)
 	_slide_cooldown_timer = maxf(_slide_cooldown_timer - delta, 0.0)
+	_flow.tick(delta)
 
 
 ## Rescate del vacío, además de los muros del perímetro: un cuerpo que se
@@ -329,7 +379,7 @@ func _rescue_from_void() -> void:
 ## Dirección deseada de este tick, plana y normalizada, relativa a la base
 ## que da la cámara (el cuerpo, o la cámara en órbita libre).
 func _read_wish_dir() -> Vector3:
-	if is_rooted() or _choosing_card:
+	if is_rooted() or _choosing_card or _flow.takes_control():
 		return Vector3.ZERO
 	var input_dir: Vector2 = Input.get_vector(slot_action(&"move_left"), slot_action(&"move_right"),
 			slot_action(&"move_forward"), slot_action(&"move_back"))
@@ -341,7 +391,7 @@ func _read_wish_dir() -> Vector3:
 func _update_slide(delta: float, wish_dir: Vector3, effective_speed: float) -> void:
 	if _is_sliding:
 		# No se levanta solo: el derrape dura mientras se mantenga la tecla.
-		if not Input.is_action_pressed(slot_action(&"sprint")):
+		if not Input.is_action_pressed(slot_action(&"sprint")) or _flow.takes_control():
 			_end_slide()
 	elif _can_start_slide(wish_dir, effective_speed):
 		_start_slide(wish_dir, effective_speed)
@@ -356,10 +406,14 @@ func _apply_horizontal_velocity(delta: float, wish_dir: Vector3,
 	elif _is_sliding:
 		_apply_slide_velocity(delta, wish_dir, effective_speed)
 	else:
-		var target: Vector3 = wish_dir * effective_speed
+		# El empuje de un clima y el arrastre de un remolino de jefe se suman a
+		# lo que pide el jugador.
+		var target: Vector3 = wish_dir * effective_speed + _flow.push() + _drift
 		var accel: float = acceleration if is_on_floor() else air_acceleration
+		accel = maxf(accel, _flow.grip())
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	_drift = Vector3.ZERO
 
 
 func _try_jump() -> void:
@@ -449,6 +503,9 @@ func _on_wallet_points_changed(total: int) -> void:
 
 
 func _enter_downed() -> void:
+	# Un caído no sigue en el tornado ni arrastrado por la ola.
+	_flow.clear_all()
+	seal_rig.set_weather_pose(Vector2.ZERO, 0.0)
 	# Un Entomb que llegó con el golpe final (Sarcognato enraíza y daña a la
 	# vez) no dura más que la caída: el revivido vuelve pudiendo moverse.
 	_root_timer = 0.0

@@ -5,7 +5,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
 // (LobsterTide.tscn, nodo Caustics). Va sobre una copia de la malla del
 // terreno, apenas levantada, y solo SUMA luz: filamentos azules que se
 // mueven como la luz en el fondo del mar. `amount` lo escribe
-// lobster_tide.gd (0 = nada, 1 = marea alta).
+// lobster_tide.gd (0 = nada, 1 = marea alta). Laten con el pulso de la
+// canción de la langosta (uniform global boss_beat).
 
 group_uniforms Marea;
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
@@ -22,6 +23,10 @@ uniform float sharpness : hint_range(1.0, 16.0) = 5.0;
 uniform float fade_far = 70.0;
 // Metros que la copia va por encima del suelo, para que no parpadee contra él.
 uniform float lift = 0.04;
+// Cuánto más brillan en cada pulso de la canción (0 = nada).
+uniform float beat_glow : hint_range(0.0, 2.0) = 0.55;
+// 1 en cada pulso de la canción del jefe, se apaga hasta el siguiente (lo escribe BossSong).
+global uniform float boss_beat;
 
 varying vec3 world_pos;
 
@@ -44,5 +49,5 @@ void fragment() {
 	float lines = pow(1.0 - abs(ripples(p, t)), sharpness);
 	lines += 0.6 * pow(1.0 - abs(ripples(p * 1.9 + 7.3, t * 1.3)), sharpness);
 	float fade = 1.0 - smoothstep(fade_far * 0.5, fade_far, length(VERTEX));
-	ALBEDO = tint * lines * strength * amount * fade;
+	ALBEDO = tint * lines * strength * amount * fade * (1.0 + beat_glow * boss_beat);
 }

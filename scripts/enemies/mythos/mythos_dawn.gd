@@ -6,12 +6,13 @@ extends MythosMove
 ## que llegar a un círculo. Mientras carga, le lanza plumas a quien todavía
 ## no llegó. Dentro de un círculo no arde nada (las zonas de fuego que lo
 ## pisan se apagan) y un raider caído siempre queda dentro de uno, para que
-## se lo pueda reanimar.
+## se lo pueda reanimar. Estalla en un pulso de la canción (en un compás si
+## llega pronto) y cada abanico de plumas sale en un pulso.
 
 enum Step { CHARGE, REST }
 
 @export_group("Amanecer")
-## Segundos de carga antes del estallido, con agresividad 0.
+## Segundos de carga antes del estallido, con agresividad 0 (se estira hasta el pulso siguiente de la canción, ver downbeat_slack).
 @export var charge_seconds: float = 3.4
 ## Multiplicador de la carga con agresividad 1 (nunca carga menos que esto).
 @export var charge_at_full_aggression: float = 0.8
@@ -21,8 +22,10 @@ enum Step { CHARGE, REST }
 @export var damage: float = 75.0
 ## Radio de la bola de fuego con que se ve el estallido, en metros (el golpe llega hasta blast_radius).
 @export var burst_radius: float = 16.0
+## Segundos de más que puede esperar el estallido para caer en el primer pulso de un compás (si no, cae en el pulso siguiente).
+@export var downbeat_slack: float = 0.5
 ## Segundos quieto después del estallido.
-@export var recover: float = 1.4
+@export var recover: float = 1.2
 ## Aviso en el HUD al empezar a cargar.
 @export var announce_text: String = "¡Amanecer! Corre a un círculo a salvo"
 ## Grito al empezar a cargar (fila de Sfx.SOUND_LIBRARY).
@@ -49,8 +52,8 @@ enum Step { CHARGE, REST }
 @export_group("Plumas mientras carga")
 ## Escena de la pluma (un EnemyBolt; sale de Pools).
 @export var bolt_scene: PackedScene = preload("res://scenes/enemies/FireFeather.tscn")
-## Segundos entre un abanico y el siguiente mientras carga (0 = no lanza plumas).
-@export var harass_interval: float = 1.0
+## Segundos entre un abanico y el siguiente mientras carga, como mínimo (se estira hasta el pulso siguiente de la canción; 0 = no lanza plumas).
+@export var harass_interval: float = 0.95
 ## Plumas de cada abanico.
 @export var harass_bolts: int = 3
 ## Ancho de cada abanico, en grados.
@@ -73,9 +76,10 @@ func scale_damage(multiplier: float) -> void:
 
 func begin(_target: Node3D) -> void:
 	_step = Step.CHARGE
-	_charge_total = charge_seconds * aggression_lerp(1.0, charge_at_full_aggression)
+	_charge_total = on_downbeat(charge_seconds * aggression_lerp(1.0, charge_at_full_aggression),
+			downbeat_slack)
 	_timer = _charge_total
-	_harass_left = harass_interval
+	_harass_left = on_beat(harass_interval)
 	_place_circles()
 	boss.rig.set_pose(MythosRig.Pose.NOVA)
 	boss.rig.gesture(&"screech")
@@ -159,16 +163,21 @@ func _tick_harass(delta: float) -> void:
 	_harass_left -= delta
 	if _harass_left > 0.0:
 		return
-	_harass_left = harass_interval
+	_harass_left = on_beat(harass_interval)
+	var thrown := false
 	for raider: Node3D in Coop.alive_players(get_tree()):
 		if not _is_safe(raider.global_position):
 			MythosBolts.fan(boss, bolt_scene, boss.muzzle_point(), raider, harass_bolts,
 					deg_to_rad(harass_spread_degrees), harass_bolt_damage)
+			thrown = true
+	if thrown:
+		mark_strike()
 
 
 ## El estallido: daña a los raiders en pie dentro del radio y fuera de todo
 ## círculo. No mira la altura: saltar no lo esquiva.
 func _detonate() -> void:
+	mark_strike()
 	var hit := 0
 	var origin := boss.global_position
 	for raider: Node3D in Coop.alive_players(get_tree()):

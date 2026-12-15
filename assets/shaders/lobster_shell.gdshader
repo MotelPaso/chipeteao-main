@@ -6,7 +6,9 @@ shader_type spatial;
 // con los uniforms por instancia `tone` y `pale`. Tiene un degradado de lomo
 // a vientre, las motas del caparazón, un borde mojado que brilla para que la
 // silueta se lea dentro de la horda y un brillo extra mientras carga un
-// ataque (`anger`, lo escribe el rig).
+// ataque (`anger`, lo escribe el rig). Las minas del cementerio le abren
+// GRIETAS doradas (`crack`, lo escribe el rig cuando lo pide el nodo Shell)
+// y su borde late con el pulso de la canción (uniform global boss_beat).
 
 group_uniforms Color;
 // Azul profundo de las sombras y azul vivo del lomo.
@@ -38,6 +40,20 @@ group_uniforms Furia;
 uniform vec3 anger_color : source_color = vec3(1.0, 0.4, 0.26);
 uniform float anger_glow : hint_range(0.0, 6.0) = 1.25;
 
+group_uniforms Grietas;
+// Color de las grietas que le abren las minas (dorado: son del jugador) y cuánto brillan.
+uniform vec3 crack_color : source_color = vec3(1.0, 0.8, 0.3);
+uniform float crack_glow : hint_range(0.0, 8.0) = 2.2;
+// Tamaño de las placas entre grietas (más alto = placas más chicas) y ancho de cada grieta.
+uniform float crack_scale = 2.6;
+uniform float crack_width : hint_range(0.01, 0.4) = 0.09;
+
+group_uniforms Pulso;
+// Cuánto más brilla su borde mojado en cada pulso de la canción (0 = nada).
+uniform float beat_rim : hint_range(0.0, 3.0) = 0.9;
+// 1 en cada pulso de la canción del jefe, se apaga hasta el siguiente (lo escribe BossSong).
+global uniform float boss_beat;
+
 group_uniforms Camara;
 // Metros a la cámara por debajo de los cuales la pieza desaparece y por
 // encima de los cuales se ve entera. Entre medio se deshace en una trama de
@@ -54,6 +70,8 @@ instance uniform float anger = 0.0;
 // 1 = se deshace cerca de la cámara; 0 = se ve entera aunque la cámara se le
 // pegue (lo apaga la entrada, que la filma de cerca).
 instance uniform float near_fade = 1.0;
+// 0-1: cuánto se agrietó el caparazón (lo escribe el rig en todas las piezas).
+instance uniform float crack = 0.0;
 
 varying vec3 local_pos;
 
@@ -84,6 +102,39 @@ float speckles(vec3 p) {
 	return 1.0 - smoothstep(size * 0.6, size, length(inside - offset * 0.4));
 }
 
+// Grietas: los bordes de celdas de Voronoi sobre la pieza (en un plano
+// inclinado de su espacio: 9 celdas por píxel en vez de 27, para las
+// gráficas integradas). Cada celda tiene su turno: con más `amount`
+// aparecen más.
+float hash21(vec2 p) {
+	return hash31(vec3(p, 17.3));
+}
+
+float crack_lines(vec3 p, float amount) {
+	vec2 q = vec2(p.x + 0.5 * p.y, p.z - 0.5 * p.y);
+	vec2 cell = floor(q);
+	vec2 inside = fract(q);
+	float first = 8.0;
+	float second = 8.0;
+	vec2 owner = cell;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			vec2 step_cell = vec2(float(x), float(y));
+			vec2 point = vec2(hash21(cell + step_cell), hash21(cell + step_cell + 11.3));
+			float d = length(step_cell + point - inside);
+			if (d < first) {
+				second = first;
+				first = d;
+				owner = cell + step_cell;
+			} else if (d < second) {
+				second = d;
+			}
+		}
+	}
+	float edge = 1.0 - smoothstep(0.0, crack_width, second - first);
+	return edge * step(hash21(owner + 41.0), amount);
+}
+
 void vertex() {
 	local_pos = VERTEX;
 }
@@ -106,8 +157,13 @@ void fragment() {
 	color = mix(color, pale_color, pale);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
 	ALBEDO = color * 0.6;
-	EMISSION = color * glow + rim_color * rim * rim_strength
+	EMISSION = color * glow + rim_color * rim * rim_strength * (1.0 + beat_rim * boss_beat)
 			+ anger_color * anger * anger_glow * (0.35 + rim);
+	if (crack > 0.0) {
+		float lines = crack_lines(local_pos * crack_scale, crack);
+		EMISSION += crack_color * lines * crack_glow;
+		ALBEDO = mix(ALBEDO, crack_color * 0.3, lines);
+	}
 	ROUGHNESS = 0.28;
 	SPECULAR = 0.6;
 }

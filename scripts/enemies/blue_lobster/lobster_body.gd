@@ -53,12 +53,20 @@ const LobsterFooting := preload("res://scripts/enemies/blue_lobster/lobster_foot
 
 ## Agresividad actual (0-1); la leen los ataques.
 var aggression: float = 0.0
+## El pulso de su canción (BossBeat): sus ataques lo leen para caer a tiempo.
+## Lo crea y lo avanza BlueLobster.
+var beat: BossBeat = null
+## Las minas del cementerio (nodo Mines): sus golpes las hacen estallar. Lo
+## pone BlueLobster.
+var mines: LobsterMines = null
 
 ## El rig (nodo Visual), lo que se siente de sus golpes (nodo Feel) y lo que
 ## se ve de ellos (nodo Fx): los mueven sus ataques.
 @onready var rig: LobsterRig = $Visual
 @onready var feel: LobsterFeel = $Feel
 @onready var fx: LobsterFx = $Fx
+## Lo que se ve de sus ataques de mar, de las minas y de su caparazón (nodo SeaFx).
+@onready var sea_fx: LobsterSeaFx = $SeaFx
 
 ## Hacia dónde mira mientras un ataque la lleva (ZERO = mira al raider).
 var _face_along: Vector3 = Vector3.ZERO
@@ -77,6 +85,11 @@ var _passed_raiders: Array[PhysicsBody3D] = []
 @onready var _walk_speed: float = move_speed
 
 
+## El campo de jefe de la arena (su claro y sus coberturas), o null en un mapa.
+func boss_field() -> BossField:
+	return get_tree().get_first_node_in_group(&"arena_bounds") as BossField
+
+
 ## True mientras pelea. BlueLobster lo redefine con sus fases.
 func is_fighting() -> bool:
 	return true
@@ -88,13 +101,19 @@ func is_attacking() -> bool:
 	return false
 
 
+## True mientras está panza arriba (el caparazón roto): no camina ni gira.
+## BlueLobster lo redefine con sus fases.
+func is_stunned() -> bool:
+	return false
+
+
 func _pick_target() -> Node3D:
 	return _stalk.pick_target(get_tree(), global_position)
 
 
 func _movement_intent(seek: Vector3, distance: float) -> Vector3:
 	_wanted_speed = 0.0
-	if not is_fighting():
+	if not is_fighting() or is_stunned():
 		return Vector3.ZERO
 	if is_attacking():
 		var steer := _move_steer
@@ -107,7 +126,7 @@ func _movement_intent(seek: Vector3, distance: float) -> Vector3:
 
 
 func _facing_direction(steer: Vector3, seek: Vector3) -> Vector3:
-	if not is_fighting():
+	if not is_fighting() or is_stunned():
 		return Vector3.ZERO
 	if _face_along.length_squared() > 0.0001:
 		return _face_along
@@ -289,6 +308,8 @@ func strike_ground(spots: Array[Vector3], radius: float, height_window: float,
 		damage: float) -> Array[Node3D]:
 	for spot: Vector3 in spots:
 		Telegraph.spawn_disc(self, spot, radius, impact_flash_time, impact_color)
+	if mines != null:
+		mines.struck(spots, radius)
 	return damage_players_in_discs(spots, radius, height_window, damage, self)
 
 
@@ -300,6 +321,8 @@ func strike_ground(spots: Array[Vector3], radius: float, height_window: float,
 func strike_along(from: Vector3, to: Vector3, half_width: float, height_window: float,
 		damage: float, hit: Dictionary[int, bool]) -> int:
 	var landed := 0
+	if mines != null:
+		mines.struck_along(from, to, half_width)
 	var span := to - from
 	var lane_height := (from.y + to.y) * 0.5
 	span.y = 0.0

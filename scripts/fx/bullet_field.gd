@@ -4,7 +4,9 @@ extends Node3D
 ## vuelan en línea recta, dibujados en UNA llamada (un MultiMesh cuyo shader
 ## mueve cada proyectil, assets/shaders/bullet_field.gdshader) y golpeados
 ## aquí con cuentas simples, sin un nodo ni un área de física por proyectil.
-## Lo usan los ataques de patrón de Mythos (anillos, cortinas, espirales).
+## Lo usan los ataques de patrón de Mythos (anillos, cortinas, espirales) y
+## los de burbujas de la Langosta Azul, con su propio aspecto: BulletField.of()
+## recibe la ruta del shader que los dibuja y los valores de sus uniforms.
 ##
 ## Cada proyectil sale de un punto a ras de suelo, vuela FLIGHT_HEIGHT metros
 ## sobre él y lleva debajo una marca en el suelo del tamaño de lo que golpea.
@@ -50,6 +52,9 @@ const STRIDE: int = 12
 
 ## Quién dispara: el atacante de cada golpe (Reflejo y las espinas se lo devuelven).
 var launcher: Node3D = null
+## Shader que lo dibuja y valores de sus uniforms (los pone of() al crearlo).
+var look: String = SHADER_PATH
+var look_settings: Dictionary = {}
 ## Lo marca EnemySpawner.freeze_enemies: todo queda quieto en el aire y nada golpea.
 var frozen: bool = false
 
@@ -76,21 +81,35 @@ var _cover_reach := PackedFloat32Array()
 var _cover_outlines: Array[PackedVector2Array] = []
 
 
-## El campo de `owner_boss` en la arena viva; lo crea la primera vez.
-static func of(owner_boss: Node3D) -> BulletField:
+## El campo de `owner_boss` en la arena viva; lo crea la primera vez, con
+## el shader `shader_path` y esos valores de sus uniforms (`settings`).
+static func of(owner_boss: Node3D, shader_path: String = SHADER_PATH,
+		settings: Dictionary = {}) -> BulletField:
+	var found := existing(owner_boss)
+	if found != null:
+		return found
 	var tree := owner_boss.get_tree()
-	for node: Node in tree.get_nodes_in_group(GROUP):
-		var found := node as BulletField
-		if found != null and found.launcher == owner_boss and not found.is_queued_for_deletion():
-			return found
 	var field := BulletField.new()
 	field.name = "BulletField"
 	field.launcher = owner_boss
+	field.look = shader_path
+	field.look_settings = settings
 	var parent := RunRoot.stage_parent(tree)
 	if parent == null:
 		parent = owner_boss.get_parent()
 	parent.add_child(field)
 	return field
+
+
+## El campo de `owner_boss` si ya existe, o null (sin crearlo).
+static func existing(owner_boss: Node3D) -> BulletField:
+	if owner_boss == null or not owner_boss.is_inside_tree():
+		return null
+	for node: Node in owner_boss.get_tree().get_nodes_in_group(GROUP):
+		var found := node as BulletField
+		if found != null and found.launcher == owner_boss and not found.is_queued_for_deletion():
+			return found
+	return null
 
 
 func _ready() -> void:
@@ -334,13 +353,15 @@ func _in_gap(angle: float, gaps: PackedVector2Array) -> bool:
 
 ## El MultiMesh: dos cuadrados por proyectil (él y su marca en el suelo).
 func _build_view() -> void:
-	var shader := load(SHADER_PATH) as Shader
+	var shader := load(look) as Shader
 	if shader == null:
-		push_warning("BulletField: missing shader %s" % SHADER_PATH)
+		push_warning("BulletField: missing shader %s" % look)
 		return
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_material.set_shader_parameter(&"flight_height", FLIGHT_HEIGHT)
+	for key: Variant in look_settings:
+		_material.set_shader_parameter(StringName(str(key)), look_settings[key])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	var vertices := PackedVector3Array()

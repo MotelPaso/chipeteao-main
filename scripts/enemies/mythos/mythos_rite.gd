@@ -8,23 +8,27 @@ extends MythosMove
 ## (MythosStagger.stun) y no hay supernova. Si no, la supernova estalla y le
 ## pega a cada raider en pie más fuerte cuantos más sellos quedaron apagados.
 ## Mientras carga le lanza abanicos de dardos a quien corre de un sello a otro.
-## Con más raiders hay más sellos; con agresividad carga más rápido.
+## Con más raiders hay más sellos; con agresividad carga más rápido. La
+## supernova estalla en un pulso de la canción (en un compás si llega pronto)
+## y cada abanico de dardos sale en un pulso.
 
 enum Step { GATHER, CHARGE, REST }
 
 @export_group("Rito")
 ## Segundos que tarda en volar al centro y alzarse.
 @export var gather_seconds: float = 0.9
-## Segundos de carga de la supernova, con agresividad 0.
+## Segundos de carga de la supernova, con agresividad 0 (se estira hasta el pulso siguiente de la canción, ver downbeat_slack).
 @export var charge_seconds: float = 11.0
 ## Multiplicador de la carga con agresividad 1 (nunca carga menos que esto).
 @export var charge_at_full_aggression: float = 0.8
 ## Metros que se alza mientras carga.
 @export var lift_metres: float = 3.4
 ## Segundos quieto después de una supernova.
-@export var recover: float = 1.2
+@export var recover: float = 0.8
 ## Segundos que queda aturdido si el equipo rompe el rito.
 @export var stun_seconds: float = 5.5
+## Segundos de más que puede esperar la supernova para estallar en el primer pulso de un compás (si no, estalla en el pulso siguiente).
+@export var downbeat_slack: float = 0.5
 ## Aviso del HUD al empezar (el %d son los sellos).
 @export var announce_text: String = "¡Rito del sol! Enciende los %d sellos: Mythos es intocable"
 ## Aviso del HUD cada vez que se enciende un sello (los dos %d son los que van y los que hay).
@@ -62,8 +66,8 @@ enum Step { GATHER, CHARGE, REST }
 @export var burst_radius: float = 18.0
 
 @export_group("Dardos mientras carga")
-## Segundos entre un abanico y el siguiente (0 = no lanza dardos).
-@export var dart_interval: float = 1.8
+## Segundos entre un abanico y el siguiente, como mínimo (se estira hasta el pulso siguiente de la canción; 0 = no lanza dardos).
+@export var dart_interval: float = 1.4
 ## Dardos de cada abanico.
 @export var darts: int = 3
 ## Ancho de cada abanico, en grados.
@@ -96,8 +100,10 @@ func begin(target: Node3D) -> void:
 	_timer = gather_seconds
 	_from = boss.global_position
 	_center = boss.safe_point(boss.fight_center(target.global_position))
-	_charge_total = charge_seconds * aggression_lerp(1.0, charge_at_full_aggression)
-	_dart_left = dart_interval
+	# La supernova estalla a tiempo: la carga se estira hasta ese pulso.
+	_charge_total = on_downbeat(gather_seconds
+			+ charge_seconds * aggression_lerp(1.0, charge_at_full_aggression),
+			downbeat_slack) - gather_seconds
 	_lit = 0
 	_place_seals()
 	_shield(true)
@@ -120,7 +126,9 @@ func tick(delta: float) -> bool:
 			boss.rig.lift = lift_metres * t
 			if _timer <= 0.0:
 				_step = Step.CHARGE
-				_timer = _charge_total
+				# Lo que se pasó este frame ya corre: la supernova no se atrasa.
+				_timer += _charge_total
+				_dart_left = on_beat(dart_interval)
 		Step.CHARGE:
 			var charge := 1.0 - clampf(_timer / maxf(_charge_total, 0.01), 0.0, 1.0)
 			boss.rig.set_nova(charge)
@@ -220,7 +228,8 @@ func _tick_darts(delta: float) -> void:
 	_dart_left -= delta
 	if _dart_left > 0.0:
 		return
-	_dart_left = dart_interval
+	_dart_left = on_beat(dart_interval)
+	mark_strike()
 	var origin := boss.floor_point(boss.global_position)
 	for raider: Node3D in Coop.alive_players(get_tree()):
 		var aim := MythosBolts.predicted(raider, 0.6, 4.5) - origin
@@ -243,6 +252,7 @@ func _break() -> void:
 ## Se acabó el tiempo: la supernova le pega a cada raider en pie, más fuerte
 ## cuantos más sellos quedaron apagados. No se salta ni se esquiva.
 func _detonate() -> void:
+	mark_strike()
 	var total := maxi(_marks.size(), 1)
 	var share := maxf(float(total - _lit) / float(total), nova_floor)
 	for raider: Node3D in Coop.alive_players(get_tree()):

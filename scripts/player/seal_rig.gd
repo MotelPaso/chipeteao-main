@@ -6,8 +6,11 @@ extends Node3D
 ## Maneja el tinte del personaje, oculta el piso horneado SUELO del modelo y
 ## suma movimiento procedural al hijo Model: respiración, inclinación y
 ## rebote al moverse, estiramiento al saltar, aplastado al derrapar y la
-## caída de cara al morir (ignora la pausa). Ningún modelo trae animaciones:
-## todo es matemática de transformaciones, sin reservar memoria por frame.
+## caída de cara al morir (ignora la pausa). Ese movimiento es matemática de
+## transformaciones, sin reservar memoria por frame. Varios cuerpos traen
+## además clips propios que mueve su *_character.gd (correr, quieto, atacar,
+## derrapar); el que trae derrape propio (set_sliding) se agacha con ese clip
+## en vez de aplastarse.
 
 ## Prefijo del resource_name del material que recibe el tinte (el exportador
 ## de GLB agrega sufijos, p. ej. "Azul personaje.001"). Cada modelo nombra
@@ -51,11 +54,11 @@ const HIDDEN_NODE_NAME := "SUELO"
 @export var slope_damp_rate: float = 5.0
 
 @export_group("Derrape")
-## Escala Y durante el derrape (más plana que la cápsula: se lee mejor en la foca ancha).
+## Escala Y durante el derrape, solo en cuerpos sin clip de derrape propio (más plana que la cápsula: se lee mejor en la foca ancha).
 @export var slide_squash: float = 0.55
 ## Ensanchamiento en X/Z durante el aplastado (multiplicador).
 @export var slide_spread: float = 1.15
-## Inclinación de la nariz hacia abajo durante el derrape, en radianes.
+## Inclinación de la nariz hacia abajo durante el aplastado, en radianes.
 @export var slide_pitch: float = 0.22
 
 @export_group("Suavizado")
@@ -94,6 +97,14 @@ var _slope: Vector2 = Vector2.ZERO
 var _bob: float = 0.0
 var _stretch: float = 0.0
 var _squash_blend: float = 0.0
+## Pose que pone un clima encima de todo lo demás: bamboleo (x = nariz,
+## y = costado, radianes) y giro sobre su eje (radianes). Ver set_weather_pose.
+var _weather_wobble: Vector2 = Vector2.ZERO
+var _weather_spin: float = 0.0
+## Segundos que le quedan a esa pose si el clima deja de renovarla.
+var _weather_pose_left: float = 0.0
+## Cuerpo instanciado actual cuando trae animación propia de derrape (set_sliding).
+var _slide_body: Node3D = null
 ## Tween de la caída de cara (ignora la pausa), guardado para que revivir lo
 ## cancele: escribe las mismas propiedades de _model que _process.
 var _death_tween: Tween = null
@@ -136,6 +147,7 @@ func setup(model_scene: String, model_scale: float, tint_prefix: String) -> void
 	if model_scale > 0.0 and model_scale != 1.0:
 		body.scale = body.scale * model_scale
 	_model.add_child(body)
+	_slide_body = body if body.has_method("set_sliding") else null
 	for node: Node in _model.find_children(HIDDEN_NODE_NAME, "MeshInstance3D", true, false):
 		(node as MeshInstance3D).visible = false
 
@@ -176,6 +188,18 @@ func tint_color() -> Color:
 ## normal (1 = sin derrape). Se traduce en aplastado y nariz hacia abajo.
 func set_slide_ratio(ratio: float) -> void:
 	_slide_ratio = clampf(ratio, 0.1, 1.0)
+	if _slide_body != null and is_instance_valid(_slide_body):
+		_slide_body.call("set_sliding", _slide_ratio < 0.95)
+
+
+## Pose de clima: el terremoto bambolea el cuerpo (`wobble`, radianes de nariz
+## y de costado) y el tornado lo hace girar (`spin`, radianes sobre su eje).
+## Vector2.ZERO y 0 lo dejan como siempre. Solo es dibujo.
+## El clima la renueva cada frame; si deja de hacerlo, vuelve sola a cero.
+func set_weather_pose(wobble: Vector2, spin: float) -> void:
+	_weather_wobble = wobble
+	_weather_spin = spin
+	_weather_pose_left = 0.2
 
 
 func _process(delta: float) -> void:
@@ -183,6 +207,10 @@ func _process(delta: float) -> void:
 		return
 	_phase += delta
 	var smoothing := _damp(motion_damp_rate, delta)
+	_weather_pose_left -= delta
+	if _weather_pose_left <= 0.0:
+		_weather_wobble = Vector2.ZERO
+		_weather_spin = 0.0
 
 	# Objetivos según el movimiento (todos en cero quieto o fuera de un jugador).
 	var target_lean := Vector2.ZERO
@@ -202,8 +230,10 @@ func _process(delta: float) -> void:
 	_slope = _slope.lerp(_slope_target(), _damp(slope_damp_rate, delta))
 	_stretch = lerpf(_stretch, target_stretch, smoothing)
 	_bob = lerpf(_bob, bob_amount * speed_factor, smoothing)
-	# Ratio 0.5 (la cápsula agachada) da el aplastado completo.
-	_squash_blend = lerpf(_squash_blend, clampf((1.0 - _slide_ratio) * 2.0, 0.0, 1.0),
+	# Ratio 0.5 (la cápsula agachada) da el aplastado completo. Un cuerpo con
+	# derrape propio no se aplasta: su clip lo deja agachado hasta el final.
+	var target_squash := 0.0 if _slide_body != null else clampf((1.0 - _slide_ratio) * 2.0, 0.0, 1.0)
+	_squash_blend = lerpf(_squash_blend, target_squash,
 			_damp(squash_damp_rate, delta))
 
 	# Escala final: respiración * estiramiento * aplastado (conserva más o
@@ -218,8 +248,9 @@ func _process(delta: float) -> void:
 	# Signos: la nariz apunta a -Z, así que una inclinación NEGATIVA la baja
 	# (igual que el derrape), y avanzar da local_velocity.z < 0: _lean.y va
 	# directo. Moverse a la derecha da _lean.x > 0 y pide un giro negativo.
-	_model.rotation.x = _lean.y - slide_pitch * _squash_blend + _slope.x
-	_model.rotation.z = -_lean.x + _slope.y
+	_model.rotation.x = _lean.y - slide_pitch * _squash_blend + _slope.x + _weather_wobble.x
+	_model.rotation.z = -_lean.x + _slope.y + _weather_wobble.y
+	_model.rotation.y = _weather_spin
 	_model.position.y = absf(sin(_phase * bob_speed)) * _bob
 
 

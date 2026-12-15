@@ -252,6 +252,8 @@ sfx = &"lobster_hiss"
 script = ExtResource("5_boss_song")
 song = ExtResource("8_infestation")
 fade_seconds = 4.0
+bpm = 152.0
+first_beat_seconds = 0.08
 
 [node name="Yield" type="Node" parent="Music"]
 script = ExtResource("6_lobster_song_yield")

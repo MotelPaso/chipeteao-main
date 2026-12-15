@@ -41,6 +41,10 @@ const HAZARD_GROUPS: Array[StringName] = [&"shock_rings", &"telegraph_lanes", &"
 ## Frames tras el evento antes de imprimir "Probe mini stage:", para que el
 ## desmontaje de la entrada ya haya corrido.
 const STAGE_REPORT_FRAMES: int = 2
+## Ticks de física que esperan esos reportes después de que se cierra una capa
+## modal: el HUD vuelve a mostrarse en el _process de ModalWatch, que corre
+## después de la física del frame en que se cerró.
+const MODAL_SETTLE_TICKS: int = 3
 ## Frames desde que empieza la cinemática hasta la línea que muestra la pantalla en pleno rapto.
 const ENTRANCE_REPORT_FRAMES: int = 120
 ## Frames desde que el equipo llega al fondo del mar hasta la línea de esa parte.
@@ -71,6 +75,8 @@ var _fight_from: float = -1.0
 var _calm_on: bool = false
 var _seabed_reported: bool = false
 var _stage_reports: Array[Dictionary] = []
+## Ticks que faltan para que el HUD reaccione a la última capa modal cerrada.
+var _modal_settle: int = 0
 var _calm: MiniBossCalm = null
 ## Segundos del probe en cada estado y daño de cada arma por estado.
 var _state_seconds: Dictionary[String, float] = {}
@@ -296,6 +302,15 @@ func _on_raider_hit(attacker: Node3D, slot: int) -> void:
 # --- reportes --------------------------------------------------------------------
 
 func _tick_stage_reports() -> void:
+	# Una carta de subida de nivel abierta oculta el HUD a propósito: el
+	# reporte espera a que se cierre y a que el HUD reaccione, porque lo que
+	# revisa es lo que devolvió la entrada.
+	if BlockingUi.any_open(_tree):
+		_modal_settle = MODAL_SETTLE_TICKS
+		return
+	if _modal_settle > 0:
+		_modal_settle -= 1
+		return
 	for index: int in range(_stage_reports.size() - 1, -1, -1):
 		var report := _stage_reports[index]
 		report["left"] = int(report["left"]) - 1

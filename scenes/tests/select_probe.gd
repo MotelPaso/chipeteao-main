@@ -11,7 +11,8 @@ extends Node
 ##     pantallas meta por abajo y al lobby co-op por arriba;
 ##   - detail: al enfocar cada carta el panel de detalle muestra ese raider,
 ##     con su cuerpo 3D si su modelo existe y con la inicial si no;
-##   - unlock: la carta que pide confirmar baja a su «Sí» y de ahí se sale.
+##   - unlock: la carta que pide confirmar baja a su «Sí» y de ahí se sale
+##     (solo si algún raider tiene precio).
 ##
 ## Se corre solo con:
 ##   godot --headless --fixed-fps 60 --quit-after 3600 \
@@ -226,8 +227,13 @@ func _check_details(where: String, cards: Array[CharacterCard],
 
 ## La confirmación de desbloqueo dentro de la carta: aparece el «Sí», se baja
 ## a él desde la carta, de ahí se llega a Iniciar y su texto cabe. Un segundo
-## clic la cancela (la compra real la cubre UiProbe).
+## clic la cancela (la compra real la cubre UiProbe). Con el plantel entero
+## gratis (unlock_cost 0 en cada fila) esa cara no puede aparecer: lo dice el
+## log y UiProbe revisa que ninguna carta salga bloqueada.
 func _check_unlock(where: String, cards: Array[CharacterCard]) -> void:
+	if CharacterCatalog.starter_ids().size() == CharacterCatalog.CHARACTER_LIBRARY.size():
+		print("SelectProbe: %s: every raider is free, no confirm face to check" % where)
+		return
 	var locked: CharacterCard = null
 	for card: CharacterCard in cards:
 		var cost := int(CharacterCatalog.by_id(card.character_id).get("unlock_cost", 0))

@@ -4,7 +4,7 @@ extends LobsterBody
 ## minijefe (EnemySpawner.mini_boss_scene) y pelea SOLA, en una sola fase: al
 ## empezar se lleva de una vez a la horda (nodo Purge) y mientras vive no
 ## aparece nadie más, y el mapa queda bajo su marea azul (la trae el nodo
-## Arrival). Ronda al raider y cada tanto le suelta uno de sus cinco ataques
+## Arrival). Ronda al raider y cada tanto le suelta uno de sus ocho ataques
 ## en cadena (los hijos del nodo Moves; cada uno con sus propios valores).
 ## Su vida no es un número fijo: el nodo Life la calcula con el daño real de
 ## la party (nodo Scaling) para que la pelea dure lo mismo con cualquier
@@ -13,17 +13,22 @@ extends LobsterBody
 ## movilidad del raider al que apuntan (nodo Reach). Cómo ronda lo lleva el
 ## nodo Stalk, la llegada el nodo Arrival, su voz el nodo Voice y su modelo el
 ## rig (Visual).
+## Lo que el equipo puede HACERLE: hacerle estallar las minas del cementerio
+## encima (nodo Mines) para agrietarle y romperle el caparazón (nodo Shell):
+## roto, queda panza arriba unos compases y cada golpe le vale más.
+## Sus golpes caen a tiempo con su canción (beat, un BossBeat).
 ## El nombre de este archivo es su id de bestiario (kills_blue_lobster): no se
 ## renombra.
-## Contratos por nombre: bar_title / bar_color (BossBar), fight_state y
-## move_name (el harness), finish_entrance (el nodo Arrival, al terminar la
-## llegada) y las líneas "<título> scaling:", "fight started:", "move:" y
+## Contratos por nombre: bar_title / bar_color / charge_source (BossBar),
+## fight_state y move_name (el harness), finish_entrance (el nodo Arrival, al
+## terminar la llegada), fall_on_back / get_up (el nodo Shell) y las líneas
+## "<título> scaling:", "fight started:", "move:", "beat:" y
 ## "fight over:" que leen los soaks.
 
-enum Phase { ARRIVAL, STALK, MOVE, DEAD }
+enum Phase { ARRIVAL, STALK, MOVE, STUNNED, DEAD }
 
 ## Nombre de cada fase para el harness, en el orden de Phase.
-const PHASE_NAMES: Array[StringName] = [&"arrival", &"stalk", &"move", &"dead"]
+const PHASE_NAMES: Array[StringName] = [&"arrival", &"stalk", &"move", &"stunned", &"dead"]
 ## Metros sobre los pies del raider a los que le mira (su cabeza).
 const GAZE_HEIGHT: float = 1.2
 
@@ -34,10 +39,12 @@ const GAZE_HEIGHT: float = 1.2
 @export var burst_color: Color = Color(0.12, 0.45, 1.0)
 
 @export_group("Ritmo de la pelea")
-## Segundos que ronda antes del primer ataque.
-@export var first_attack_delay: float = 0.9
-## Segundos que ronda entre un ataque y el siguiente, con agresividad 0: el respiro del raider.
-@export var attack_pause: float = 2.2
+## Pulsos por minuto de sus ataques cuando no suena su canción (con canción manda la de la canción: el bpm de su nodo Music).
+@export var fallback_bpm: float = 152.0
+## Segundos que ronda antes del primer ataque (el ataque arranca en el pulso siguiente).
+@export var first_attack_delay: float = 0.5
+## Segundos que ronda entre un ataque y el siguiente, con agresividad 0: el respiro del raider (el ataque arranca en el pulso siguiente).
+@export var attack_pause: float = 1.1
 ## Multiplicador de esa pausa con agresividad 1 (0.6 = 40 % menos de pausa).
 @export var attack_pause_at_full_aggression: float = 0.6
 
@@ -67,10 +74,14 @@ var _escape_turn: int = 0
 @onready var _arrival: LobsterArrival = $Arrival
 @onready var _moveset: LobsterMoveset = $Moves
 @onready var _voice: LobsterVoice = $Voice
+## Su caparazón: las grietas que le abren las minas y la ruptura (nodo Shell).
+@onready var shell: LobsterShell = $Shell
 
 
 func _ready() -> void:
 	super()
+	beat = BossBeat.new(self, fallback_bpm)
+	mines = $Mines
 	_moveset.setup(self)
 	_health.invulnerable = true
 	_health.damaged.connect(_on_damaged)
@@ -81,6 +92,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	beat.tick(delta)
 	if _phase == Phase.ARRIVAL:
 		# Quieta mientras llega: no pelea ni recibe daño hasta que empieza.
 		_arrival.tick(delta)
@@ -100,7 +112,7 @@ func _notification(what: int) -> void:
 
 # --- contratos por nombre ---------------------------------------------------------
 
-## En qué anda: "arrival", "stalk", "move" o "dead" (lo lee el harness).
+## En qué anda: "arrival", "stalk", "move", "stunned" o "dead" (lo lee el harness).
 func fight_state() -> StringName:
 	return PHASE_NAMES[_phase]
 
@@ -111,11 +123,22 @@ func move_name() -> StringName:
 
 
 func is_fighting() -> bool:
-	return _phase == Phase.STALK or _phase == Phase.MOVE
+	return _phase == Phase.STALK or _phase == Phase.MOVE or _phase == Phase.STUNNED
 
 
 func is_attacking() -> bool:
 	return _phase == Phase.MOVE
+
+
+func is_stunned() -> bool:
+	return _phase == Phase.STUNNED
+
+
+## El nodo que lleva la cuenta de carga de la barra del jefe (BossChargePips):
+## las grietas de su caparazón. Sin campo de arena (en el bosque) no bajan
+## minas y nada lo puede agrietar, así que la barra no muestra placas.
+func charge_source() -> Node:
+	return shell if boss_field() != null else null
 
 
 ## Nombre para la barra de vida.
@@ -148,10 +171,11 @@ func finish_entrance(elapsed: float, skipped: bool) -> void:
 	_scale_attack_damage(1.0 + plan.damage_bonus)
 	_health.invulnerable = false
 	_phase = Phase.STALK
-	_pause_left = first_attack_delay
+	_pause_left = beat.to_grid(first_attack_delay)
 	show_presence()
 	# Pelea sola: se lleva ya a la horda que quedaba en la arena.
 	_purge.begin(self)
+	mines.begin(self)
 	_voice.fight_started()
 	rig.gesture(&"roar")
 	# Línea de log para los soaks: la pelea se mide desde aquí.
@@ -169,6 +193,10 @@ func _behavior_tick(delta: float) -> void:
 		# El desgaste acaba de terminar la pelea.
 		return
 	_voice.tick(delta)
+	mines.tick(delta)
+	if shell.tick(delta):
+		# Panza arriba: no ronda ni ataca.
+		return
 	_moveset.tick(delta)
 	if _move != null:
 		if _move.tick(delta):
@@ -182,7 +210,7 @@ func _behavior_tick(delta: float) -> void:
 ## le suelta el próximo ataque que esté listo para esa distancia. Trabada
 ## contra algo no espera: sale del paso con un ataque que la saca de ahí.
 func _combat_tick(player: Node3D, distance: float) -> void:
-	if not is_fighting():
+	if not is_fighting() or _phase == Phase.STUNNED:
 		return
 	rig.gaze_at(player.global_position + Vector3.UP * GAZE_HEIGHT)
 	if _phase != Phase.STALK:
@@ -206,6 +234,9 @@ func _death_tween() -> void:
 	_cancel_move()
 	# Lo que dejó en el suelo se va con ella: nadie recibe un golpe de un jefe muerto.
 	_clear_ground()
+	_clear_bubbles()
+	mines.clear()
+	shell.cancel()
 	feel.clear()
 	_voice.died()
 	rig.set_pose(LobsterRig.Pose.DEAD)
@@ -257,7 +288,7 @@ func _end_move() -> void:
 	_move.start_cooldown()
 	_move = null
 	_phase = Phase.STALK
-	_pause_left = attack_pause * lerpf(1.0, attack_pause_at_full_aggression, aggression)
+	_pause_left = _beat_pause()
 	set_pace(1.0)
 	face_along(Vector3.ZERO)
 	# Un ataque puede terminar con su última pose puesta (aplastada, clavada).
@@ -282,9 +313,48 @@ func _interrupt_move() -> void:
 	feel.clear()
 	fx.clear()
 	_phase = Phase.STALK
-	_pause_left = attack_pause * lerpf(1.0, attack_pause_at_full_aggression, aggression)
+	_pause_left = _beat_pause()
 	face_along(Vector3.ZERO)
 	rig.set_pose(LobsterRig.Pose.STALK)
+
+
+## La pausa entre dos ataques, acortada por la agresividad y estirada hasta el
+## pulso siguiente: el próximo ataque arranca a tiempo con la canción.
+func _beat_pause() -> float:
+	return beat.to_grid(attack_pause * lerpf(1.0, attack_pause_at_full_aggression, aggression))
+
+
+## El caparazón se rompió (nodo Shell): suelta lo que hacía y queda panza
+## arriba, sin atacar.
+func fall_on_back() -> void:
+	_cancel_move()
+	_clear_ground()
+	feel.clear()
+	_phase = Phase.STUNNED
+	set_pace(1.0)
+	face_along(Vector3.ZERO)
+	rig.set_anger(0.0)
+	rig.set_dust(false)
+	rig.set_pose(LobsterRig.Pose.DEAD)
+	rig.gesture(&"throes")
+
+
+## Se le endureció el caparazón (nodo Shell): se da vuelta y vuelve a rondar.
+func get_up() -> void:
+	if _phase != Phase.STUNNED:
+		return
+	_phase = Phase.STALK
+	rig.set_pose(LobsterRig.Pose.STALK)
+	rig.gesture(&"shake")
+	_pause_left = _beat_pause()
+	_stalk.flip()
+
+
+## Apaga las burbujas que dejó en el agua.
+func _clear_bubbles() -> void:
+	var field := BulletField.existing(self)
+	if field != null:
+		field.clear()
 
 
 ## Apaga las ondas de choque y los carriles de aviso que dejó en el suelo.
@@ -295,7 +365,11 @@ func _clear_ground() -> void:
 
 ## Lleva la cuenta del daño (nodo Life) y acusa los golpes fuertes.
 func _on_damaged(amount: float, _current: float) -> void:
+	# Lo que le hacen las minas y el caparazón roto es premio, no daño del equipo.
+	if shell.is_bonus_damage():
+		return
 	_life.on_damaged(amount)
+	shell.echo(amount)
 	if _voice.hurt(amount, _health.max_hp):
 		rig.gesture(&"flinch")
 
@@ -307,5 +381,7 @@ func _on_final_death() -> void:
 			boss_title, _life.fight_seconds, _life.party_damage,
 			_life.party_damage / maxf(_life.fight_seconds, 0.1), _life.burning,
 			RunState.stage_time])
+	# Línea de log para los soaks: cuántos golpes cayeron a tiempo con la canción.
+	print("%s beat: %s" % [boss_title, beat.summary()])
 	_phase = Phase.DEAD
 	_arrival.on_boss_dead()

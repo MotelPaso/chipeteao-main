@@ -71,8 +71,26 @@ const MAX_GRAPHICS_QUALITY := 2
 const DEFAULT_UPSCALER := 0
 const MAX_UPSCALER := 3
 ## HDR automático al empezar: encendido. Solo se usa si la pantalla lo admite
-## (ver la sección HDR de settings_apply.gd); en una pantalla SDR no cambia nada.
+## (ver DisplayOptions); en una pantalla SDR no cambia nada.
 const DEFAULT_HDR := true
+## Con pantalla completa, exclusiva al empezar (Ajustes → «Modo de pantalla»:
+## Completa); false = compartida (Sin bordes). Rige para un guardado nuevo: uno
+## que no trae la llave se lee como Sin bordes (ver _load_settings).
+const DEFAULT_FULLSCREEN_EXCLUSIVE := true
+## Sincronización al empezar: 0 = VSync (DisplayOptions.SyncMode: 1 VRR,
+## 2 sin tope). VRR no es el valor de partida porque en una pantalla sin
+## G-Sync ni FreeSync su tope bajo la tasa de refresco se ve a tirones.
+const DEFAULT_SYNC_MODE := 0
+const MAX_SYNC_MODE := 2
+## Brillo HDR en nits: el blanco normal («Brillo HDR») y el máximo de las luces
+## («Pico HDR»). 0 = Auto (lo que dicen Windows y la pantalla). Estos rangos
+## acotan lo guardado y los deslizadores de Ajustes.
+const MIN_HDR_PAPER_WHITE := 80.0
+const MAX_HDR_PAPER_WHITE := 400.0
+const MIN_HDR_PEAK := 400.0
+const MAX_HDR_PEAK := 2000.0
+## Cuidado OLED al empezar: apagado (se enciende en Ajustes).
+const DEFAULT_OLED_CARE := false
 
 ## Ids viejos de personaje -> id actual. load_from_disk traduce con esta tabla
 ## los personajes desbloqueados y comprados y los contadores runs_as_/wins_as_
@@ -137,6 +155,16 @@ var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
 var upscaler: int = DEFAULT_UPSCALER
 ## HDR automático: true = usarlo cuando la pantalla lo admita.
 var hdr: bool = DEFAULT_HDR
+## Con pantalla completa: true = exclusiva (Completa), false = compartida (Sin bordes).
+var fullscreen_exclusive: bool = DEFAULT_FULLSCREEN_EXCLUSIVE
+## Índice de la sincronización, 0..MAX_SYNC_MODE (DisplayOptions.SyncMode).
+var sync_mode: int = DEFAULT_SYNC_MODE
+## Blanco normal en HDR, en nits (0 = Auto, el de Windows).
+var hdr_paper_white: float = 0.0
+## Máximo HDR de las luces fuertes, en nits (0 = Auto, el de la pantalla).
+var hdr_peak: float = 0.0
+## Cuidado OLED: atenuar el HUD y la pantalla tras un rato sin tocar nada.
+var oled_care: bool = DEFAULT_OLED_CARE
 
 ## Búfer de la incursión: bump() suma aquí (como delta) y raise_to() en
 ## _run_highs (como máximo absoluto); los dos llegan a `counters` solo cuando
@@ -533,6 +561,11 @@ func save() -> void:
 		push_warning("SaveData: cannot commit %s (code %d)." % [save_path, rename_status])
 
 
+## Nits de un brillo HDR: bajo el mínimo es Auto (0); si no, dentro del rango.
+static func hdr_nits(value: float, min_nits: float, max_nits: float) -> float:
+	return 0.0 if value < min_nits else minf(value, max_nits)
+
+
 func _apply_defaults() -> void:
 	shards = 0
 	unlocked_character_ids = CharacterCatalog.starter_ids()
@@ -551,6 +584,11 @@ func _apply_defaults() -> void:
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
 	upscaler = DEFAULT_UPSCALER
 	hdr = DEFAULT_HDR
+	fullscreen_exclusive = DEFAULT_FULLSCREEN_EXCLUSIVE
+	sync_mode = DEFAULT_SYNC_MODE
+	hdr_paper_white = 0.0
+	hdr_peak = 0.0
+	oled_care = DEFAULT_OLED_CARE
 
 
 ## Si "settings" falta o viene mal formado se quedan los valores que
@@ -575,6 +613,14 @@ func _load_settings(value: Variant) -> void:
 			0, MAX_GRAPHICS_QUALITY)
 	upscaler = clampi(_as_int(settings.get("upscaler"), DEFAULT_UPSCALER), 0, MAX_UPSCALER)
 	hdr = _as_bool(settings.get("hdr"), DEFAULT_HDR)
+	# Un guardado sin la llave solo conoce la pantalla completa compartida: se
+	# lee como Sin bordes, así cargarlo no le cambia el modo al jugador.
+	fullscreen_exclusive = _as_bool(settings.get("fullscreen_exclusive"), false)
+	sync_mode = clampi(_as_int(settings.get("sync_mode"), DEFAULT_SYNC_MODE), 0, MAX_SYNC_MODE)
+	hdr_paper_white = hdr_nits(_as_float(settings.get("hdr_paper_white"), 0.0),
+			MIN_HDR_PAPER_WHITE, MAX_HDR_PAPER_WHITE)
+	hdr_peak = hdr_nits(_as_float(settings.get("hdr_peak"), 0.0), MIN_HDR_PEAK, MAX_HDR_PEAK)
+	oled_care = _as_bool(settings.get("oled_care"), DEFAULT_OLED_CARE)
 
 
 ## El libro que se guarda. Solo escribe `counters`: lo pendiente en el búfer
@@ -600,6 +646,11 @@ func _to_save_dict() -> Dictionary[String, Variant]:
 			"graphics_quality": graphics_quality,
 			"upscaler": upscaler,
 			"hdr": hdr,
+			"fullscreen_exclusive": fullscreen_exclusive,
+			"sync_mode": sync_mode,
+			"hdr_paper_white": hdr_paper_white,
+			"hdr_peak": hdr_peak,
+			"oled_care": oled_care,
 		},
 	}
 
