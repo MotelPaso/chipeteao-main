@@ -39,7 +39,7 @@ El acoplamiento cruzado va siempre por aquí. Lista actual:
 | `run_root`                                         | la raíz de la partida (`Run.tscn`)                                                                              | `arena_root()`, `current_arena()`, `advance_stage()`                                                                                                                                                                                                                                  |
 | `arena_root`                                       | la arena viva: la de la etapa o, durante un viaje, la del jefe (`BossArena`)                                    | la busca `RunRoot`; el scatter la usa para filtrar sus keepouts                                                                                                                                                                                                                       |
 | `arena_bounds`                                     | el nodo de scatter de la arena (en la arena de un jefe, su `BossField`)                                         | `is_walkable`, `random_walkable_point`, extensión de arena                                                                                                                                                                                                                            |
-| `hud`                                              | el HUD                                                                                                          | `announce(msg)`, `announce_major(msg)`, `show_loot(...)`, `show_stage_tag(stage, lap)`, `track_objective(node)`, `set_maps_away(away)`, `set_quake_offset(shift)`, `on_stage_started(arena)` (reenvía a minimapa y mapa). Son reenvíos al principio de `hud.gd` hacia sus componentes |
+| `hud`                                              | el HUD                                                                                                          | `announce(msg)`, `announce_major(msg)`, `show_loot(...)`, `show_stage_tag(stage, lap)`, `track_objective(node)`, `set_maps_away(away)`, `on_stage_started(arena)` (reenvía a minimapa y mapa). Son reenvíos al principio de `hud.gd` hacia sus componentes |
 | `fog`                                              | la niebla de guerra de la partida                                                                               | `reset_for_stage(arena)`, `reveal_at(xz)`, `is_explored(xz)`, `explored_fraction()`, `set_away(away)`                                                                                                                                                                                 |
 | `map_markers`                                      | todo lo que sale en el mapa (raiders, jefes, interactuables con `marker_kind`)                                  | `map_marker_kind()`, opcional `map_marker_color()`                                                                                                                                                                                                                                    |
 | `map_overlay`                                      | los mapas de Tab vivos                                                                                          | `marker_count()` (lo lee el harness)                                                                                                                                                                                                                                                  |
@@ -186,7 +186,7 @@ cartel y luz) son nodos de `scenes/world/Vendor.tscn`.
 - Desbloqueo: `unlock_cost` en esquirlas (0 = inicial). **Trampa**: toda fila con 0 es inicial y `load_from_disk` añade los iniciales a cada guardado que carga, así que poner 0 y después volver a ponerle precio **no** la vuelve a bloquear para quien ya jugó; opcional `unlock_boss` (id de minijefe secreto cuya muerte lo regala, resuelto por `SecretBossBase` vía `CharacterCatalog.by_unlock_boss`) + `unlock_hint`.
 - El grid del selector deriva sus columnas del ancho libre (`grid_min_columns`, `card_max_width`) y solo se desplaza si el plantel no cabe: añadir filas no descuadra la pantalla. La carta es compacta (inicial y nombre; candado y precio si está bloqueada); arma, pasiva y descripción se leen completas en el panel de detalle, que envuelve el texto en vez de recortarlo. Un nombre o una pasiva mucho más largos que los actuales los revisa `SelectProbe` (falla si un texto queda cortado). El retrato 3D del detalle arma el cuerpo con el mismo `SealRig` de la partida, así que un `model_scene` nuevo aparece ahí sin más; si la ruta no existe, queda la inicial.
 
-- **Triángulos del cuerpo**: un modelo generado por IA puede traer cientos de miles (los viejos de Caballerita y Chupacabras traían 501 340 y 411 044; los animados de hoy, 35 394 y 28 000, contra unos 2 000-53 000 del resto): carga lento (el retrato del selector no alcanzaba a mostrarlo) y se dibuja varias veces por frame (profundidad, sombras y opaco). Para un cuerpo estático (sin esqueleto), `scripts/tools/aligerar_modelo.gd` lo baja con el simplificador de la importación de Godot: guarda `<nombre>_ligero.res` junto al `.glb` (que queda como arte fuente) y reescribe la escena envoltorio para usarla. Uso al comienzo del script. Un cuerpo animado hay que aligerarlo en el programa 3D antes de exportarlo.
+- **Triángulos del cuerpo**: un modelo generado por IA puede traer cientos de miles (los viejos de Caballerita y Chupacabras traían 501 340 y 411 044; los animados de hoy, 35 394 y 28 000, contra unos 2 000-53 000 del resto): carga lento (el retrato del selector no alcanzaba a mostrarlo) y se dibuja varias veces por frame (profundidad, sombras y opaco). Para un cuerpo estático (sin esqueleto), `scripts/tools/aligerar_modelo.gd` lo baja con el simplificador de la importación de Godot: guarda `<nombre>_ligero.res` junto al `.glb` (que queda como arte fuente) y reescribe la escena envoltorio para usarla. Uso al comienzo del script. Si la escena trae script en la raíz, esqueleto o animaciones, no toca nada y avisa: un cuerpo animado hay que aligerarlo en el programa 3D antes de exportarlo.
 
 ## Añadir un tomo
 
@@ -203,7 +203,7 @@ cartel y luz) son nodos de `scenes/world/Vendor.tscn`.
 - Archivos: `scripts/enemies/enemy_base.gd` (`EnemyBase`), spawner: `scripts/systems/enemy_spawner.gd`, ejemplos: `grunt.gd` (melee), `skirmisher.gd` (a distancia), `tank.gd`, `sunspitter.gd` (láser), `duneburrower.gd` (emboscada).
 - Partes del chasis en `scripts/enemies/enemy/` (todas `RefCounted`, sin nodo propio): `enemy_separation.gd` (`EnemySeparation`, la grilla de separación), `enemy_overlays.gd` (`EnemyOverlays`, el material superpuesto: shiny, variante, veneno, poseído), `enemy_status.gd` (`EnemyStatus`, lentitud y veneno), `enemy_possession.gd` (`EnemyPossession`, los siervos del nigromante), `enemy_loot.gd` (`EnemyLoot`: puntos, cofre de recompensa, charco ácido, drop de power-up) y `enemy_look_palette.gd` (`EnemyLookPalette`). **El look compartido de toda la horda** (colores del shiny, del veneno y de los poseídos, animación de muerte) es un solo recurso: `assets/enemies/enemy_look.tres`, editable en el Inspector.
 - Escena: raíz `CharacterBody3D` en grupo `enemies`, hijos `Health` (`scripts/systems/health.gd`), `Visual`, `CollisionShape3D`; exporta `xp_gem_scene`.
-- **Sombra de la horda**: un enemigo común no proyecta la sombra del sol (`sun_shadow`, apagado; `EnemyBase._drop_sun_shadow` la apaga en todo su `Visual`). Bajo sus pies dibuja un disco la `MultiMeshInstance3D` `HordeShadows` (`scripts/systems/spawner/horde_shadows.gd`, escena `scenes/systems/HordeShadows.tscn`), que `EnemySpawner` cuelga de sí mismo y que lee `EnemyBase.round_shadow_size()` de cada cuerpo del grupo `enemies` en cada tick de física. Los jefes llevan sombra real (`BossBase.boss_sun_shadow`). Un dibujo nuevo que quiera su sombra real pone `sun_shadow` en su escena.
+- **Sombra de la horda**: un enemigo común no proyecta la sombra del sol (`sun_shadow`, apagado; `EnemyBase._drop_sun_shadow` la apaga en todo su `Visual`). Bajo sus pies dibuja un disco la `MultiMeshInstance3D` `HordeShadows` (`scripts/systems/spawner/horde_shadows.gd`, escena `scenes/systems/HordeShadows.tscn`), que `EnemySpawner` cuelga de sí mismo y que lee `EnemyBase.round_shadow_size()` de cada cuerpo del grupo `enemies` en cada tick de física. Los jefes llevan sombra real (`BossBase.boss_sun_shadow`). Un dibujo nuevo que quiera su sombra real pone `sun_shadow` en su escena. `view_bias` (export de HordeShadows) acerca el disco a la cámara para que no se hunda en las laderas, y `max_shadows` en 0 apaga los discos. Las poses de zombis y duendes las reparte un solo reloj (`ZombieRig.PoseClock`, cada cuerpo con su `ZombieRig.PoseTurn`); las herramientas de medición llaman `stop_animating()` por nombre para dejar la horda sin animar.
 - Hooks a sobreescribir: `_behavior_tick(delta)` (cooldowns), `_movement_intent(seek, distance)` (a dónde ir), `_combat_tick(player, distance)` (atacar), `_facing_direction(...)` y **`_apply_elite_damage(mult)`** (multiplica los números de daño propios — lo llaman los shiny y `apply_tier_scaling(hp, dmg, xp)`).
 - **AoE consciente de la party (iteración 45)**: un ataque de área telegrafiado se resuelve con `damage_players_in_disc(centro, radio, ventana_y, daño)` o `damage_players_in_discs(spots, radio, ventana_y, daño)`, **nunca** con «buscar al jugador más cercano». Ambos devuelven los cuerpos golpeados (el Entomb del Sarcognath enraiza exactamente a quien alcanzó) y respetan la regla de «un impacto máximo aunque los discos se solapen» **por jugador**. Nueve resolutores mono-objetivo se arreglaron con este helper; no reintroduzcas el bucle.
 - Overlay de material: hay **un solo** punto de verdad con precedencia poseído > shiny > variante > veneno (`current_overlay()`, que lee `EnemyOverlays`). Un efecto que pinte al enemigo pasa por ahí; escribir `material_overlay` a mano borra el tinte de otro sistema.
@@ -241,7 +241,7 @@ El **jefe de etapa** es el que abre la puerta de la etapa. Por defecto es la rev
 - `BossSchedule._spawn_stage_boss` mete al jefe en el grupo `stage_boss` y ata su `Health.died` a `RunState.stage_boss_dead`. El log es `Stage boss slain: <boss_title> at …`, con el título del que cayó. Si el jefe de etapa deja la arena sin morir (algo lo liberó), su hueco se abre otra vez: vuelve a llegar, así los spawns no quedan cortados y la puerta todavía puede abrirse (aviso `BossSchedule: stage boss left without dying at …`).
 - **Un jefe a la vez**: mientras viva el jefe de etapa propio de una arena, y durante el respiro de spawns tras su muerte, los rejefes de `boss_repeat_minutes` esperan (`_repeats_held`). Si la pelea se alargó más allá de varios turnos, los atrasados llegan de a uno, separados por `boss_repeat_minutes`, y no todos juntos. Las arenas sin `stage_boss_scene` conservan su horario de siempre. Cuando salen, salen de `boss_scene` con los títulos de siempre («Rey Pútrido Ancestral Ascendente N»): `elder_title` no se tocó.
 - **Pelea solo** (`EnemySpawner.stage_boss_fights_alone`, encendido). Mientras vive el jefe de etapa propio, y durante el respiro tras su muerte (`boss_relief_duration`), el spawner no saca nada: `BossSchedule.spawns_held()` corta el flujo, las hordas (`HordeSchedule.hold` da por pasada la que venza en la pelea) y todo lo que pase por `make_enemy_at` (jaurías, lluvia de enemigos). `EnemySpawner.is_holding(tree)` es la misma respuesta para quien solo tiene el árbol: el clima no empieza `enemy_rain` ni `enemy_tsunami`, y un disparador de jefe oculto (`SecretTrigger`) avisa con `held_text` sin gastarse. Los logs son `Spawns held: stage boss fights alone at …` y `Spawns resumed at …`.
-- El jefe del bioma (`boss_scene`, en `boss_spawn_minute`: minuto 5, y minuto 8 en el Bosque Hueco, que antes trae a su minijefe) no cambia; si le tocara llegar con el jefe de etapa peleando solo, espera a que termine.
+- El jefe del bioma (`boss_scene`, en `boss_spawn_minute`: minuto 5 en los tres mapas; en el Bosque Hueco, si su minijefe del minuto 3 sigue vivo, espera a que muera) no cambia; si le tocara llegar con el jefe de etapa peleando solo, espera a que termine.
 - **Con arena propia** (una fila en `BossArenaCatalog`; hoy la de Mythos) el jefe de etapa no llega al mapa: su hueco viaja como el del minijefe (ver «Arenas de jefe» y «El viaje al Templo del sol»). El presagio empieza `omen_seconds` (30) antes de su minuto, el viaje sale a su minuto y la pelea entera, con el renacer, pasa en su arena. Sin fila (o con `BONK_ARENA_OFF=mythos`) llega al mapa como siempre. Un viaje que no puede llegar a su arena se rinde y el jefe llega al mapa una sola vez, por el camino sin fila (`BossSchedule: stage boss trip gave up at …; it comes to the map`).
 - Para darle un jefe de etapa propio a otro mapa: una escena de jefe (ver «Añadir un jefe») en el `stage_boss_scene` de su spawner. Si debe pelear por vidas y escalar por duración, lleva un `Health` con `guarded_health.gd` y un hijo `Scaling` con `stage_boss_scaling.gd`, como Mythos; ninguno de los dos sabe qué jefe lo usa.
 
@@ -434,7 +434,7 @@ El Bosque Hueco tiene un **minijefe** con **campo de batalla propio**. A mitad d
 
 ### El hueco del minijefe
 
-- `EnemySpawner.mini_boss_scene` y `mini_boss_spawn_minute` (grupo «Jefes»). Vacío: la arena no tiene minijefe y nada cambia. Solo `HollowWoods.tscn` lo pone (`BlueLobster.tscn`, minuto 5) y por eso mueve su `boss_spawn_minute` a 8; las Dunas de Ceniza y la Ciénaga Lóbrega siguen con su jefe en el minuto 5.
+- `EnemySpawner.mini_boss_scene` y `mini_boss_spawn_minute` (grupo «Jefes»). Vacío: la arena no tiene minijefe y nada cambia. Solo `HollowWoods.tscn` lo pone (`BlueLobster.tscn`, minuto 3, antes de su jefe del bioma del minuto 5 y de Mythos en el 7); las Dunas de Ceniza y la Ciénaga Lóbrega tienen su jefe en el minuto 5.
 - `BossSchedule._tick_mini_boss` lo trae. Si su escena tiene fila en `BossArenaCatalog` (la langosta), no aparece en el mapa: `_tick_mini_boss_trip` empieza su presagio `omen_seconds` antes de su hora y a su hora pide el viaje; el hueco se gasta cuando el viaje arranca. Sin fila llega al mapa con `spawn_boss(..., warn = false)`: sin el aviso del HUD. En los dos casos entra al grupo `mini_boss`; **no** entra a `stage_boss` ni pasa por `_watch_stage_boss`.
 - **El jefe del bioma espera** (`_mini_boss_holds_boss`): desde que al minijefe le toca llegar (con arena propia, desde que empieza su presagio), mientras el equipo está en su arena, mientras vive y durante el respiro de spawns. **El jefe de etapa también espera** (`_mini_boss_holds_stage_boss`): desde ese mismo momento hasta que el cuerpo del minijefe deja la arena o, con arena propia, hasta que el equipo vuelve; sus llegadas nunca coinciden. Los rejefes (`boss_repeat_minutes`) no esperan.
 - **Pelea solo** (`EnemySpawner.mini_boss_fights_alone`, grupo «Jefes», `true` por defecto): desde que llega (con arena propia, desde que el viaje arranca; durante el presagio la horda sigue llegando), `BossSchedule.spawns_held()` corta todo spawn normal (flujo, hordas, jaurías y la lluvia de enemigos; log `Spawns held: mini boss fights alone at …`) y lo devuelve `boss_relief_duration` segundos después de su muerte o, con arena propia, de la vuelta al mapa: el spawner del mapa no corre mientras espera fuera del árbol (`Spawns resumed at …`). A la horda que ya estaba en el mapa se la lleva el propio minijefe al empezar a pelear (en la langosta, el nodo `Purge`). En `false`, sin arena propia pelea en medio de la horda; con arena propia pelea sola igual (en su arena no hay horda y la del mapa se barre igual) y solo se pierden el corte de spawns y el respiro al volver.
@@ -592,7 +592,7 @@ Corre dentro de `ScreenFade.transition_async(action)` — el hermano que **esper
 - Superarla abre el **portal de salida** (`WorldDirector._tick_exit_portal`, a `exit_portal_min_distance` 40 m o más de todo raider, con baliza hasta usarse; el aviso del HUD es el export `exit_portal_announce`) y la flecha de jefe lo apunta mientras no viva ningún jefe (`track_objective`). Logs `Exit portal opened at %.1fs` y `Portal used: exit`.
 - **Pseudo-infinito**: mientras la etapa está superada, cada minuto de `RunState.pseudo_infinite_time` suma HP +15%, daño +10% y velocidad +4% (con tope `endless_speed_cap` 1.8), comprime el intervalo de spawn ×0.85 y agranda las hordas ×1.5. Exports en el spawner (`endless_*`), aplicados en spawns frescos por `SpawnScaling.scale_fresh_spawn`; la velocidad es su canal propio porque `apply_tier_scaling` cubre HP/daño/pago solamente. Log `Pseudo-infinite: minute %d hp x%.2f dmg x%.2f speed x%.2f`, uno por minuto.
 - **Vueltas**: los grados de mapa desaparecieron; su lugar lo ocupa `lap_hp_mult` 1.5 / `lap_damage_mult` 1.3 / `lap_xp_mult` 1.3 por vuelta completa, aplicados por el mismo canal `apply_tier_scaling` / `apply_tier`.
-- El horario de jefes y las hordas leen **`RunState.stage_time`**, no `run_time`: cada mapa tiene su jefe en el minuto 5 y su jefe de etapa en el 11 (el Elder; en el Bosque Hueco, Mythos). Las rampas globales (intervalo, conteo, rampa tardía) siguen leyendo `run_time`.
+- El horario de jefes y las hordas leen **`RunState.stage_time`**, no `run_time`: cada mapa tiene su jefe en el minuto 5 y su jefe de etapa en el 10 (el Elder; en el Bosque Hueco, la Langosta llega en el 3 y Mythos en el 7). Las rampas globales (intervalo, conteo, rampa tardía) siguen leyendo `run_time`.
 
 ### Interruptores del harness
 
@@ -1557,7 +1557,7 @@ estructura de datos y no un acuerdo entre tres temporizadores.
 | `radioactive_rain`  | rain     | 40 s     | —       | gotas con aviso que dejan charcos (corroen y frenan a raiders y enemigos) y núcleos radiactivos |
 | `golden_rain`      | rain     | 40 s     | —       | ×2 puntos y mitad de precio                                                              |
 | `enemy_tsunami`     | disaster | 11 s     | —       | una ola de agua (`TsunamiWater`) con enemigos encima, arrastra al jugador; puede repetirse |
-| `earthquake`        | disaster | 25 s     | —       | toda la pantalla tiembla (`QuakeScreen`), el jugador tambalea, sacudones (`Earthquake`) |
+| `earthquake`        | disaster | 25 s     | —       | se abren grietas que dañan a raiders y enemigos (`Earthquake`, `QuakeFissure`) |
 | `tornado`           | disaster | 30 s     | —       | persigue, atrapa, hace girar y lanza por el aire (`TornadoStorm`, `TornadoFunnel`) |
 | `meteor_shower`    | disaster | 30 s     | —       | aviso en el suelo, la roca cae del cielo (`MeteorFall`) e impacta                        |
 
@@ -1672,21 +1672,25 @@ devuelve `price_discount` a 1.0.
   los enemigos de la ola y los sueltos cerca del frente salen despedidos en
   parábola (`EnemyToss`) y reciben un golpe al caer. Si el tope de vivos no deja sacar enemigos, el agua igual
   llega. Puede volver a salir más tarde.
-- **`earthquake`** (`Earthquake`, en `director/weather/`): **toda la imagen
-  del mundo** se corre y se inclina (`QuakeScreen`, una `CanvasLayer` en la
-  capa 4, debajo del HUD, con `quake_screen.gdshader`, que lee la pantalla y
-  la redibuja corrida, girada y un poco ampliada; en co-op mueve todas las
-  vistas a la vez), y el `offset` del HUD oscila aparte. El mapa de Tab vive
-  en otra capa y se queda quieto a propósito. El suelo **arrastra** a cada
-  raider hacia un rumbo que va girando (`earthquake_sway_speed`; tiene que
-  caminar en contra) y su cuerpo se **bambolea** (`SealRig.set_weather_pose`).
-  Cada 2.5-4.5 s llega un **sacudón**: la imagen salta (con separación de
-  colores y bordes oscuros), cada raider sale despedido a un lado con un
-  saltito y queda **tambaleando** (más lento) `earthquake_jolt_slow_seconds`,
-  se abre una grieta bajo sus pies y los enemigos cercanos también tropiezan.
-  Empieza y termina suave (`earthquake_ramp_seconds`). `stop` lo deja todo
-  quieto; si se corta de golpe (viaje a la arena de un jefe), la capa y las
-  fuerzas caducan solas.
+- **`earthquake`** (`Earthquake`, en `director/weather/`): el suelo se abre
+  en **grietas**. Cada `earthquake_crack_min/max_interval` segundos, cerca de
+  cada raider en pie se marca en el suelo una línea con rumbo al azar
+  (`TelegraphLane`, `earthquake_crack_warn_seconds`) y después se abre ahí una
+  grieta (`QuakeFissure`: tramos de 1 m sobre el suelo real de `AttackFloor`,
+  con `quake_fissure.gdshader`, colgada del mapa de la etapa). Al abrirse daña
+  a quien tenga los pies dentro (`earthquake_crack_damage`) y, mientras siga
+  abierta (`earthquake_crack_open_seconds`), cada `earthquake_crack_tick` a
+  quien la pise (`earthquake_crack_dps`). A los enemigos les hace
+  `earthquake_crack_enemy_scale` veces más (los jefes no se inmutan): se
+  esquiva saliendo de la línea o saltándola (un raider en el aire no se daña)
+  y la horda que viene detrás cae en ella. `QuakeFissure.covers()` responde
+  con la misma forma y la misma altura que se ven: una grieta en el cauce no
+  daña a quien cruza el puente de arriba. La interfaz no se mueve: al abrirse
+  las grietas tiembla un poco la cámara 3D (`earthquake_crack_shake`, 0 =
+  nada), y mientras dura el cuerpo del raider se bambolea
+  (`SealRig.set_weather_pose`) y se levanta polvo. Empieza y termina suave
+  (`earthquake_ramp_seconds`). `stop` borra los avisos, cierra las grietas y
+  quita el bamboleo; las grietas que quedan se van con el mapa.
 - **`tornado`** (`TornadoStorm` + `TornadoFunnel`, en `director/weather/`):
   un embudo de viento con corazón, nube de polvo y escombros
   (`tornado_funnel.gdshader`) que nace a 16-24 m de un raider y lo persigue
@@ -1925,7 +1929,7 @@ Cada casilla de la tira de equipamiento (`scenes/ui/hud/LoadoutTile.tscn`, `scri
 
 La existencia se comprueba con `ResourceLoader.exists(path, "Texture2D")`, **no** con `FileAccess.file_exists`: en una build exportada el PNG viaja empaquetado como `.ctex` y el chequeo de archivo daría falso. El único PNG del repo es el placeholder, generado por `scripts/tools/generate_placeholder_icon.gd` (`godot --headless -s ...`, sin autoloads, hermano de `generate_sfx.gd`) y commiteado junto a su `.import`.
 
-- HUD (`scenes/ui/HUD.tscn`, raíz `scripts/ui/game/hud.gd`): grupos `hud` y `boss_ui`. `hud.gd` se queda con la barra de XP, el nivel, el cronómetro (se repinta solo cuando cambia el segundo), las bajas, los puntos y la etapa, todos con sus colores, formatos y tiempos como exports agrupados («Experiencia», «Textos», «Animación»…). Al principio del archivo está la API por grupo (`announce`, `announce_major`, `show_loot`, `track_boss`, `track_objective`, `show_stage_tag`, `on_stage_started`, `set_quake_offset`, `show_seam_notice`, `hp_color`…), que reenvía a los componentes. Cada componente es un nodo de `HUD.tscn` con su script en `scripts/ui/game/hud/`, dueño de su propio look:
+- HUD (`scenes/ui/HUD.tscn`, raíz `scripts/ui/game/hud.gd`): grupos `hud` y `boss_ui`. `hud.gd` se queda con la barra de XP, el nivel, el cronómetro (se repinta solo cuando cambia el segundo), las bajas, los puntos y la etapa, todos con sus colores, formatos y tiempos como exports agrupados («Experiencia», «Textos», «Animación»…). Al principio del archivo está la API por grupo (`announce`, `announce_major`, `show_loot`, `track_boss`, `track_objective`, `show_stage_tag`, `on_stage_started`, `show_seam_notice`, `hp_color`…), que reenvía a los componentes. Cada componente es un nodo de `HUD.tscn` con su script en `scripts/ui/game/hud/`, dueño de su propio look:
   - `StreakLabel` → `streak_popup.gd` (`StreakPopup`): las rachas de bajas, sus palabras, colores y umbrales.
   - `AnnounceLabel` → `announce_banner.gd` (`AnnounceBanner`): los avisos y los banners mayores (`announce_major`: evoluciones, etapa superada).
   - `BossBar` → `boss_bar.gd` (`BossBar`), con su `BossNameLabel`.
@@ -2152,7 +2156,8 @@ componiendo como una ventana más; Completa es
 la trata como pantalla completa (menos latencia) y activa el G-Sync «solo
 pantalla completa», el que NVIDIA trae por defecto. En el G80SH a 4K dio más
 FPS que Sin bordes en cada par medido, aunque el calor del portátil mueve
-mucho las cifras. Un guardado nuevo usa Completa cuando pide pantalla completa, y
+mucho las cifras. Un guardado nuevo usa Completa cuando pide pantalla completa (uno
+viejo, sin `fullscreen_exclusive`, carga en Sin bordes, el modo que conocía), y
 el modo feria siempre va a pantalla completa (la exclusiva si el guardado dice
 ventana). Log: `Graphics: window mode=%d size=%s screen=%s`.
 
@@ -2167,7 +2172,10 @@ apaga VSync y tope. La revisión de la pantalla (`poll_seconds`) recalcula el
 tope si la ventana pasa a una pantalla con otra tasa. Log:
 `Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f`. `project.godot` sigue
 con `application/run/max_fps=240`, que solo rige sin ventana (las pruebas) o
-con la sincronización de la línea de comandos.
+con la sincronización de la línea de comandos. Un benchmark que apaga el VSync
+por su cuenta llama `DisplayOptions.hold_sync()` (log `Graphics: sync held
+vsync=%d max_fps=%d`): ni `apply_all()` ni la revisión de la pantalla le
+vuelven a poner la sincronización guardada hasta que el panel elija otra.
 
 **HDR automático** (Ajustes → «HDR automático», `SaveData.hdr`, guardado como
 `settings.hdr`, encendido por defecto): `DisplayOptions.refresh_hdr()` pide
@@ -2190,7 +2198,10 @@ Filmic (medido en el G80SH: mediana 0.165 contra 0.148 del blanco de
 referencia); el tonemap original queda en la meta `sdr_tonemap` y vuelve exacto
 al apagar. Las arenas que entran después lo reciben por `node_added`, y las
 vistas de pantalla dividida reciben `use_hdr_2d`. Los retratos 3D de los menús
-siguen en SDR. Al arrancar se imprime `Graphics: hdr_supported=%s driver=%s`
+siguen en SDR. En Windows Godot 4.7 saca HDR solo con Direct3D 12: con otro
+driver (`DisplayOptions.hdr_needs_d3d12()`) la ayuda de «HDR automático» lo
+dice (`hdr_driver_tooltip`) y al arrancar se imprime `Graphics: HDR on Windows
+needs D3D12`. Al arrancar se imprime también `Graphics: hdr_supported=%s driver=%s`
 y en cada cambio `Graphics: hdr=%s max_linear=%.2f` (y la señal `hdr_changed`,
 que usa el panel).
 
@@ -2203,7 +2214,8 @@ del contenido SDR» de Windows y el pico es el que informa la pantalla). El
 margen HDR es pico ÷ blanco (`output_max_linear_value`), y AgX multiplica su
 blanco por ese margen. En el G80SH con Auto, Windows informa 280 nits de
 blanco y 450 de pico: solo 1.61 de margen; bajar el blanco o subir el pico (si
-el monitor está en su modo de pico alto) lo agranda. Log:
+el monitor está en su modo de pico alto) lo agranda. Log, una vez por ajuste
+(`HDR_CALIBRATION_LOG_DELAY` después de la última muesca):
 `Graphics: hdr_luminance white=%.0f peak=%.0f max_linear=%.2f`.
 
 **Cuidado OLED** (Ajustes → «Cuidado OLED», `SaveData.oled_care`, apagado por
@@ -2214,8 +2226,8 @@ nada, `HudIdleDim` (nodo IdleDim de `HUD.tscn`, un `CanvasModulate` que solo
 tiñe la capa del HUD) baja el brillo del HUD a los 20 s, y `ScreenIdleDim`
 (nodo IdleDim de `DisplayOptions.tscn`, capa 110) oscurece toda la pantalla a
 los 90 s, menús y pausa incluidos; cualquier toque los devuelve. No hay
-desplazamiento de píxeles: el `offset` de la capa del HUD es del terremoto (y
-los soaks lo exigen en cero), y el monitor ya mueve los píxeles por su cuenta.
+desplazamiento de píxeles: los soaks exigen en cero el `offset` de la capa del HUD
+(ningún clima lo mueve), y el monitor ya mueve los píxeles por su cuenta.
 Log: `Display: idle dim=%s`.
 
 ## La horda en PCs modestos

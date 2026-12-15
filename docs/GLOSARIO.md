@@ -239,6 +239,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | `Shell crack! %d/%d` (aviso de cada grieta) | ¡Grieta en el caparazón! %d/%d |
 | Broken shell (la Langosta Azul panza arriba: cada golpe vale doble) | Caparazón roto |
 | `Shell broken! Hit it now` (aviso de la ruptura) | ¡Caparazón roto! Pégale ahora |
+| `Make her step on the mines: they crack her shell` (aviso al empezar la pelea de la Langosta Azul) | Haz que pise las minas: le rompen el caparazón |
 | %s runs out of strength (aviso de desgaste de la Langosta Azul) | %s se queda sin fuerzas |
 | Boss arena (el campo de batalla propio de un jefe, fuera del mapa de la etapa) | Arena de jefe |
 | Ship graveyard (la arena de la Langosta Azul, en el fondo del mar) | Cementerio de barcos |
@@ -439,6 +440,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | refresh rate | tasa de refresco, en Hz («240 Hz») |
 | paper white / HDR brightness | Brillo HDR (el blanco normal; en nits, «280 nits»; «nits» no se traduce) |
 | HDR peak brightness | Pico HDR (el máximo de las luces fuertes) |
+| Direct3D 12 (el modo de gráficos con que Windows saca HDR) | Direct3D 12 (no se traduce, como «VSync» o «HDR») |
 | OLED care / burn-in protection | Cuidado OLED (nunca «quemado» en un texto del jugador: se dice «quedar marcada») |
 | jump | salto (mid-air jump = salto en el aire) |
 | power-up | power-up (con guion, invariable en plural: «power-up»/«power-ups») |
@@ -586,6 +588,7 @@ el arcoíris, no en el nombre.
 | Golden rain | Lluvia dorada |
 | Enemy tsunami | Tsunami |
 | Earthquake | Terremoto |
+| Earthquake crack (la línea que se abre en el suelo y daña a quien la pisa) | Grieta |
 | Meteor shower | Lluvia de meteoritos |
 | Reroll (level-up button) | Rerolear |
 | Skip (level-up button) | Saltar |
@@ -603,7 +606,7 @@ el arcoíris, no en el nombre.
 | `GOLDEN RAIN — everything shines and costs half` | LLUVIA DORADA — todo brilla y todo vale la mitad |
 | `ENEMY TSUNAMI! %s` | ¡TSUNAMI DE ENEMIGOS! %s |
 | `from the north / south / east / west` | desde el norte / sur / este / oeste |
-| `EARTHQUAKE! The ground will not hold still` | ¡TERREMOTO! El suelo no se queda quieto |
+| `EARTHQUAKE! The ground splits open: dodge the cracks` | ¡TERREMOTO! Se abre el suelo: esquiva las grietas |
 | `METEOR SHOWER! Watch out for the giant one` | ¡LLUVIA DE METEORITOS! Ojo con el gigante |
 | `TORNADO! Whatever it catches goes flying` | ¡TORNADO! Todo lo que atrapa sale volando |
 | `Radioactive core!` / `+%d%% damage and +%d%% speed for %d s` | ¡Núcleo radiactivo! / +%d%% daño y +%d%% velocidad por %d s |
