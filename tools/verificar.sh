@@ -919,7 +919,7 @@ fi  # coop
 
 # --- Soak del jefe de etapa ------------------------------------------------
 # El sexto soak es el único que llega a un JEFE DE ETAPA y lo mata. Ningún
-# otro alcanza el minuto 10, y BONK_STAGE_FAST quita la mitad de jefe de la
+# otro llega a su hora (el minuto 7), y BONK_STAGE_FAST quita la mitad de jefe de la
 # puerta. Aquí BONK_STAGE_BOSS_AT trae a Mythos a los 60 s (con su presagio
 # desde los 30) y BONK_STAGE_GOAL acorta SOLO la mitad de tiempo. Mythos tiene
 # arena propia: el soak mide su VIAJE entero al Templo del sol en
@@ -1099,7 +1099,7 @@ fi  # mythos_bosque
 
 # --- Soak del minijefe ------------------------------------------------------
 # El séptimo soak es el único que ve al MINIJEFE del Bosque Hueco (la Langosta
-# Azul) y el VIAJE a su arena. Su minuto es el 5: BONK_MINI_BOSS_AT lo trae a
+# Azul) y revisa el VIAJE a su arena. Su minuto es el 3: BONK_MINI_BOSS_AT lo trae a
 # los 150 s, con el presagio desde los 120. Lo que tiene que mostrar está en
 # revisar_minijefe: el presagio, la cinemática, la ida, la pelea a solas, el
 # portal, la vuelta y el bosque intacto. Fuera de la cuenta de interactuables,
