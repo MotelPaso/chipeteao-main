@@ -6,11 +6,12 @@ extends MythosMove
 ## barren más rápido de lo que corre un raider: se esquiva yendo hacia
 ## adentro, donde giran más lento, pasando por el hueco entre dos tornados
 ## de un aspa, o saliendo de su alcance. Con agresividad salen más aspas.
+## Lo levanta en un pulso de la canción y sus tornados empiezan a dañar en otro.
 
 @export_group("Molino")
 ## Escena del tornado (FireTornado, sale de Pools).
 @export var tornado_scene: PackedScene = preload("res://scenes/fx/FireTornado.tscn")
-## Segundos de carga antes de levantarlo.
+## Segundos de carga antes de levantarlo (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 1.0
 ## Aspas con agresividad 0.
 @export var blades: int = 3
@@ -22,7 +23,7 @@ extends MythosMove
 @export var spacing: float = 7.0
 ## Radio de daño de cada tornado, en metros (menos que la mitad de spacing: queda un hueco entre dos).
 @export var radius: float = 2.6
-## Segundos que tarda en formarse (el aviso): mientras tanto no daña.
+## Segundos que tarda en formarse (el aviso): mientras tanto no daña (se estira hasta el pulso siguiente de la canción).
 @export var warn_seconds: float = 1.3
 ## Radianes por segundo a los que gira, con agresividad 0 (a 0,55 la punta de un aspa de 21 m va a 11,5 m/s).
 @export var spin_speed: float = 0.5
@@ -35,7 +36,7 @@ extends MythosMove
 ## Tope de tornados vivos a la vez, contando los de sus otros ataques.
 @export var max_live: int = 30
 ## Segundos quieto después de levantarlo.
-@export var recover: float = 0.7
+@export var recover: float = 0.5
 
 var _timer: float = 0.0
 var _cast: bool = false
@@ -48,7 +49,7 @@ func scale_damage(multiplier: float) -> void:
 
 
 func begin(_target: Node3D) -> void:
-	_timer = windup
+	_timer = on_beat(windup)
 	_cast = false
 	boss.rig.set_pose(MythosRig.Pose.CAST)
 	boss.rig.gesture(&"spin")
@@ -62,6 +63,7 @@ func tick(delta: float) -> bool:
 		return true
 	_cast = true
 	_raise()
+	mark_strike()
 	boss.rig.gesture(&"slam")
 	_timer = recover
 	boss.rig.set_pose(boss.rest_pose())
@@ -84,6 +86,8 @@ func _raise() -> void:
 	_turn = -_turn
 	var center := boss.floor_point(boss.global_position)
 	var spin := spin_speed * aggression_lerp(1.0, spin_at_full_aggression) * _turn
+	# Empiezan a dañar en un pulso.
+	var warn := on_beat(warn_seconds)
 	var start := randf() * TAU
 	for blade: int in count:
 		var angle := start + TAU * float(blade) / float(count)
@@ -94,6 +98,6 @@ func _raise() -> void:
 			var tornado := Pools.acquire_scene(tornado_scene) as FireTornado
 			if tornado == null:
 				return
-			Telegraph.spawn_disc(boss, at, radius, warn_seconds, boss.telegraph_color)
-			tornado.start(at, radius, warn_seconds, life_seconds, dps, 0.0, false)
+			Telegraph.spawn_disc(boss, at, radius, warn, boss.telegraph_color)
+			tornado.start(at, radius, warn, life_seconds, dps, 0.0, false)
 			tornado.orbit(center, spin, 0.0, reach)

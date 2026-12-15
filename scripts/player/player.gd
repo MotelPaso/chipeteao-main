@@ -119,6 +119,9 @@ var _default_snap_length: float = 0.1
 
 ## Tiempo restante de un enraizamiento externo (Entomb): sin moverse, saltar ni derrapar.
 var _root_timer: float = 0.0
+## Corriente que lo arrastra en este paso (m/s, horizontal): un remolino de un
+## jefe la pide con add_drift en cada paso y se gasta al usarla.
+var _drift: Vector3 = Vector3.ZERO
 ## Saltos que quedan antes de volver a pisar suelo: 1 más
 ## PlayerStats.extra_jumps, recargados cada frame en el suelo. Empieza en 1
 ## para que un raider que aparece en el aire pueda saltar una vez.
@@ -179,6 +182,7 @@ func _physics_process(delta: float) -> void:
 		# Caído: solo gravedad y la cuenta del rescate.
 		velocity.x = 0.0
 		velocity.z = 0.0
+		_drift = Vector3.ZERO
 		_camera.pin_orbit_arm()
 		move_and_slide()
 		_revive.tick(delta)
@@ -225,6 +229,14 @@ func apply_root(duration: float) -> void:
 	if _is_sliding:
 		_end_slide()
 	_root_timer = maxf(_root_timer, duration)
+
+
+## Una corriente lo arrastra en este paso a `push` m/s (un remolino de un
+## jefe): se suma a lo que pide el jugador, que puede nadar en contra.
+## Derrapando no lo arrastra (es su forma de escapar) y enraizado tampoco.
+func add_drift(push: Vector3) -> void:
+	_drift.x += push.x
+	_drift.z += push.z
 
 
 func is_rooted() -> bool:
@@ -394,12 +406,14 @@ func _apply_horizontal_velocity(delta: float, wish_dir: Vector3,
 	elif _is_sliding:
 		_apply_slide_velocity(delta, wish_dir, effective_speed)
 	else:
-		# El empuje de un clima se suma a lo que pide el jugador.
-		var target: Vector3 = wish_dir * effective_speed + _flow.push()
+		# El empuje de un clima y el arrastre de un remolino de jefe se suman a
+		# lo que pide el jugador.
+		var target: Vector3 = wish_dir * effective_speed + _flow.push() + _drift
 		var accel: float = acceleration if is_on_floor() else air_acceleration
 		accel = maxf(accel, _flow.grip())
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	_drift = Vector3.ZERO
 
 
 func _try_jump() -> void:

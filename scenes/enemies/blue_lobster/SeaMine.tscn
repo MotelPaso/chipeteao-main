@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/blue_lobster/sea_mine.gd" id="1_mine"]
+
+[node name="SeaMine" type="Node3D" unique_id=287352532]
+script = ExtResource("1_mine")

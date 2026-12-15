@@ -8,7 +8,8 @@ extends MythosMove
 ## saltándolo cuando pasa, saliendo de su alcance o metiéndose pegado a
 ## Mythos, donde no llega. Cada pasada quema una vez a cada raider que
 ## alcance en el suelo. Con passes mayor que 1 vuelve sobre lo barrido (el
-## nodo Scorch de la segunda fase).
+## nodo Scorch de la segunda fase). Cada pasada empieza y termina en un pulso
+## de la canción.
 
 enum Step { INHALE, SWEEP, TURN, REST }
 
@@ -17,13 +18,13 @@ const AttackFloor := preload("res://scripts/fx/attack_floor.gd")
 @export_group("Aliento")
 ## Escena del chorro (FireBeam): dibuja el aviso y las llamas.
 @export var beam_scene: PackedScene = preload("res://scenes/fx/FireBeam.tscn")
-## Segundos que toma aire antes de soltar el chorro, con agresividad 0.
+## Segundos que toma aire antes de soltar el chorro, con agresividad 0 (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 1.5
 ## Multiplicador de ese aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.75
 ## Grados que barre el chorro en cada pasada.
 @export var sweep_degrees: float = 120.0
-## Segundos que tarda cada pasada, con agresividad 0.
+## Segundos que tarda cada pasada, con agresividad 0 (se redondea a los pulsos enteros de la canción más cercanos).
 @export var sweep_seconds: float = 1.9
 ## Multiplicador de ese tiempo con agresividad 1.
 @export var sweep_at_full_aggression: float = 0.75
@@ -39,10 +40,10 @@ const AttackFloor := preload("res://scripts/fx/attack_floor.gd")
 @export var height_window: float = 1.1
 ## Pasadas: 1 barre una sola vez; con 2 vuelve sobre lo barrido.
 @export var passes: int = 1
-## Segundos de pausa entre una pasada y la siguiente.
+## Segundos de pausa entre una pasada y la siguiente (se estira hasta el pulso siguiente de la canción).
 @export var turn_seconds: float = 0.45
 ## Segundos quieto después de la última pasada.
-@export var recover: float = 0.9
+@export var recover: float = 0.7
 ## Metros que baja de su altura de vuelo mientras sopla, para que el chorro le salga del pico a ras de suelo.
 @export var stoop: float = 2.2
 ## Sonido mientras toma aire, durante el aviso (fila de Sfx.SOUND_LIBRARY).
@@ -81,7 +82,7 @@ func begin(target: Node3D) -> void:
 	_to_angle = bearing + half
 	_passes_left = maxi(passes, 1)
 	_step = Step.INHALE
-	_total = windup * aggression_lerp(1.0, windup_at_full_aggression)
+	_total = on_beat(windup * aggression_lerp(1.0, windup_at_full_aggression))
 	_timer = _total
 	boss.rig.set_pose(MythosRig.Pose.WINDUP)
 	Sfx.play(inhale_sfx)
@@ -121,11 +122,15 @@ func cancel() -> void:
 
 # --- privados ---------------------------------------------------------------------
 
+## Arranca en un pulso y dura los pulsos enteros más cercanos a lo pedido:
+## termina en otro pulso. Lo que se pasó este frame ya corre.
 func _begin_sweep() -> void:
 	_step = Step.SWEEP
-	_total = sweep_seconds * aggression_lerp(1.0, sweep_at_full_aggression)
-	_timer = _total
+	var wanted := sweep_seconds * aggression_lerp(1.0, sweep_at_full_aggression)
+	_total = beats(maxf(roundf(wanted / beats(1.0)), 1.0))
+	_timer += _total
 	_burned.clear()
+	mark_strike()
 	boss.rig.set_pose(MythosRig.Pose.CAST)
 	boss.rig.gesture(&"roar")
 	boss.feel.shock(MythosFeel.Shock.LIGHT, _origin)
@@ -152,7 +157,7 @@ func _tick_sweep() -> void:
 		_from_angle = _to_angle
 		_to_angle = swap
 		_step = Step.TURN
-		_timer = turn_seconds
+		_timer = on_beat(turn_seconds)
 		return
 	if _beam != null:
 		_beam.quench()

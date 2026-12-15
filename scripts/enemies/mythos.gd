@@ -44,7 +44,11 @@ const PHASE_NAMES: Array[StringName] = [&"arrival", &"flight", &"move", &"ashes"
 const GAZE_HEIGHT: float = 1.2
 
 @export_group("Ritmo de ataques")
-## Segundos de pausa entre un ataque y el siguiente, con agresividad 0.
+## Pulsos por minuto de sus ataques cuando no suena su canción (con canción manda la de cada fase: el bpm de Music y MusicReborn).
+@export var fallback_bpm: float = 105.0
+## Cada ataque arranca en un múltiplo de esta fracción de pulso de su canción (0.5 = también en el contratiempo).
+@export var start_step: float = 0.5
+## Segundos de pausa entre un ataque y el siguiente, con agresividad 0 (el ataque arranca en el pulso siguiente).
 @export var attack_pause: float = 0.65
 ## Multiplicador de esa pausa con agresividad 1.
 @export var attack_pause_at_full_aggression: float = 0.35
@@ -92,6 +96,7 @@ func _ready() -> void:
 	if _guard == null:
 		push_error("Mythos: the Health node must use guarded_health.gd")
 	rig = _visual as MythosRig
+	beat = BossBeat.new(self, fallback_bpm)
 	_moveset.setup(self)
 	_health.invulnerable = true
 	_health.damaged.connect(_on_damaged)
@@ -104,6 +109,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	beat.tick(delta)
 	if _phase == Phase.ARRIVAL:
 		# Quieto mientras llega: no pelea ni recibe daño hasta que la calma
 		# termina, y durante la cinemática el suelo está fuera de la física.
@@ -183,7 +189,7 @@ func finish_calm(elapsed: float, skipped: bool) -> void:
 	rig.gesture(&"roar")
 	_health.invulnerable = false
 	_phase = Phase.FLIGHT
-	_pause_left = attack_pause
+	_pause_left = beat.to_grid(attack_pause, start_step)
 	_voice.fight_started()
 	Juice.shake(impact_shake_strength, impact_shake_duration)
 	# Línea de log para los soaks: la pelea se mide desde aquí.
@@ -354,7 +360,7 @@ func _rebirth() -> void:
 	_ashes_staged = false
 	_health.invulnerable = false
 	_phase = Phase.FLIGHT
-	_pause_left = _reborn.post_rebirth_pause
+	_pause_left = beat.to_grid(_reborn.post_rebirth_pause, start_step)
 	_moveset.reset_cooldowns()
 	rise_again()
 	bar_visible_changed.emit(true)
@@ -364,6 +370,8 @@ func _rebirth() -> void:
 func _on_final_death() -> void:
 	print("%s life over: life=%d took=%.1fs" % [boss_title, _life, _life_clock])
 	print("%s fight over: took=%.1fs lives=%d" % [boss_title, _fight_clock, _lives_total])
+	# Línea de log para los soaks: cuántos golpes cayeron a tiempo con la canción.
+	print("%s beat: %s" % [boss_title, beat.summary()])
 	_cancel_move()
 	stagger.cancel()
 	_feathers.clear()
@@ -411,8 +419,10 @@ func _end_move() -> void:
 	_face_along = Vector3.ZERO
 	rig.lift = 0.0
 	_phase = Phase.FLIGHT
-	_pause_left = attack_pause * lerpf(1.0, attack_pause_at_full_aggression, aggression) \
-			* (ground_pause_factor if _flight.is_grounded() else 1.0)
+	# El próximo ataque arranca a tiempo con la canción.
+	_pause_left = beat.to_grid(attack_pause
+			* lerpf(1.0, attack_pause_at_full_aggression, aggression)
+			* (ground_pause_factor if _flight.is_grounded() else 1.0), start_step)
 	# Combo: el ataque que este encadena sale ya, sin pausa. Uno solo por vez.
 	var next: MythosMove = null if _in_combo \
 			else _moveset.follow_up(done, _life, _flight.is_grounded())

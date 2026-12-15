@@ -207,3 +207,7 @@ fire_ascend={
 "type": "float",
 "value": 0.0
 }
+boss_beat={
+"type": "float",
+"value": 0.0
+}

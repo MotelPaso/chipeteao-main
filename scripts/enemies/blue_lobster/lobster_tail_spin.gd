@@ -16,11 +16,11 @@ enum Step { COIL, SPIN, REST }
 ## Giros extra con agresividad 1.
 @export var extra_spins_at_full_aggression: int = 1
 ## Segundos de aviso antes del primer giro, con agresividad 0.
-@export var windup: float = 0.8
+@export var windup: float = 0.65
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.85
 ## Segundos de aviso antes de cada giro después del primero: lo justo para caer de un salto y volver a saltar.
-@export var respin_windup: float = 0.7
+@export var respin_windup: float = 0.5
 ## Fracción de su velocidad con que se acerca al raider mientras avisa (0-1).
 @export_range(0.0, 1.0) var advance_factor: float = 0.9
 ## Metros a los que deja de acercarse (ya lo tiene dentro del disco).
@@ -36,7 +36,7 @@ enum Step { COIL, SPIN, REST }
 ## Metros sobre el suelo por encima de los cuales la cola no alcanza (se esquiva saltando).
 @export var height_window: float = 1.2
 ## Segundos quieta después del último giro: una ventana para pegarle.
-@export var recover: float = 0.95
+@export var recover: float = 0.6
 ## Sonido de cada giro (fila de Sfx.SOUND_LIBRARY).
 @export var spin_sfx: StringName = &"lobster_whoosh"
 ## Escena del anillo que dibuja el barrido (ShockRing sin daño, sale de Pools). Vacío = sin anillo.
@@ -101,7 +101,10 @@ func cancel() -> void:
 ## Enrosca la cola para el otro lado y el disco aparece a su alrededor.
 func _coil(seconds: float) -> void:
 	_step = Step.COIL
-	_timer = seconds
+	# El golpe de la cola (hit_fraction del giro) cae en un pulso.
+	var hit_after := spin_seconds * hit_fraction
+	_timer = on_beat(seconds + hit_after) - hit_after
+	seconds = _timer
 	boss.rig.side = -boss.rig.side
 	boss.rig.set_pose(LobsterRig.Pose.COIL)
 	boss.rig.set_anger(0.7)
@@ -137,6 +140,7 @@ func _tick_spin() -> void:
 	boss.rig.spin = 360.0 * smoothstep(0.0, 1.0, t) * boss.rig.side
 	if not _struck and t >= hit_fraction:
 		_struck = true
+		mark_strike()
 		var at := boss.core_point()
 		var hit := boss.strike_ground([at], scaled(radius), height_window, damage)
 		boss.fx.sweep_hit(at, scaled(radius))
@@ -155,6 +159,6 @@ func _tick_spin() -> void:
 		_coil(respin_windup)
 		return
 	_step = Step.REST
-	_timer = recover
+	_timer = on_beat(recover)
 	boss.rig.set_anger(0.0)
 	boss.rig.set_pose(LobsterRig.Pose.STALK)

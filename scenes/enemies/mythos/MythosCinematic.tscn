@@ -166,12 +166,17 @@ scale_amount_max = 1.5
 script = ExtResource("2_song")
 song = ExtResource("11_first")
 song_volume_db = 0.0
+bpm = 105.0
+first_beat_seconds = 0.377
+bar_start_beat = 2
 
 [node name="MusicReborn" type="AudioStreamPlayer" parent="."]
 script = ExtResource("2_song")
 song = ExtResource("3_track")
 song_volume_db = 0.0
 lead_seconds = 1.94
+bpm = 125.0
+first_beat_seconds = 0.112
 
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 9

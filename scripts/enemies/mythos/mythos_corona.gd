@@ -5,11 +5,13 @@ extends MythosMove
 ## huecos, y los huecos giran de un anillo al siguiente: se esquiva corriendo
 ## con el hueco o esperando al que viene. Los orbes no se saltan; una
 ## cobertura los frena. Con agresividad salen más anillos y más seguidos.
+## El primer anillo sale en un pulso de la canción y los demás en un paso
+## del pulso (ring_step).
 
 enum Step { CHARGE, RINGS, REST }
 
 @export_group("Corona")
-## Segundos de carga antes del primer anillo, con agresividad 0.
+## Segundos de carga antes del primer anillo, con agresividad 0 (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 1.1
 ## Multiplicador de la carga con agresividad 1.
 @export var windup_at_full_aggression: float = 0.7
@@ -17,8 +19,8 @@ enum Step { CHARGE, RINGS, REST }
 @export var rings: int = 5
 ## Anillos extra con agresividad 1.
 @export var extra_rings_at_full_aggression: int = 3
-## Segundos entre un anillo y el siguiente, con agresividad 0.
-@export var ring_interval: float = 1.0
+## Segundos entre un anillo y el siguiente, como mínimo, con agresividad 0 (se estira hasta el paso siguiente del pulso, ver ring_step).
+@export var ring_interval: float = 0.85
 ## Multiplicador de esa espera con agresividad 1.
 @export var ring_interval_at_full_aggression: float = 0.72
 ## Orbes de un anillo entero (los huecos le sacan algunos).
@@ -42,11 +44,13 @@ enum Step { CHARGE, RINGS, REST }
 ## Metros que se eleva mientras carga.
 @export var lift_metres: float = 2.2
 ## Segundos quieto después del último anillo.
-@export var recover: float = 0.7
+@export var recover: float = 0.5
 ## Sonido de la carga (fila de Sfx.SOUND_LIBRARY).
 @export var charge_sfx: StringName = &"corona_charge"
 ## Sonido de cada anillo (fila de Sfx.SOUND_LIBRARY).
 @export var ring_sfx: StringName = &"corona_ring"
+## Cada anillo después del primero sale en un múltiplo de esta fracción de pulso de la canción (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var ring_step: float = 0.5
 
 var _step: Step = Step.CHARGE
 var _timer: float = 0.0
@@ -63,7 +67,7 @@ func scale_damage(multiplier: float) -> void:
 
 func begin(target: Node3D) -> void:
 	_step = Step.CHARGE
-	_charge_total = windup * aggression_lerp(1.0, windup_at_full_aggression)
+	_charge_total = on_beat(windup * aggression_lerp(1.0, windup_at_full_aggression))
 	_timer = _charge_total
 	_rings_left = maxi(aggression_count(rings, extra_rings_at_full_aggression), 1)
 	_turn = -_turn
@@ -85,6 +89,7 @@ func tick(delta: float) -> bool:
 			boss.feel.dread(charge * 0.6)
 			if _timer <= 0.0:
 				_step = Step.RINGS
+				_release()
 		Step.RINGS:
 			boss.feel.dread(0.45)
 			if _timer <= 0.0:
@@ -109,13 +114,15 @@ func _release() -> void:
 	boss.bullets().ring(origin, orbs, orb_speed, orb_damage, orb_radius, reach, _gap_angle,
 			holes)
 	_gap_angle += deg_to_rad(gap_turn_degrees) * _turn
+	mark_strike(ring_step)
 	boss.rig.gesture(&"flap")
 	boss.rig.pop_nova(orb_radius * 6.0, 0.35)
 	boss.feel.shock(MythosFeel.Shock.LIGHT, origin)
 	Sfx.play(ring_sfx)
 	_rings_left -= 1
 	if _rings_left > 0:
-		_timer = ring_interval * aggression_lerp(1.0, ring_interval_at_full_aggression)
+		_timer = on_beat(ring_interval * aggression_lerp(1.0, ring_interval_at_full_aggression),
+				ring_step)
 		return
 	_step = Step.REST
 	_timer = recover

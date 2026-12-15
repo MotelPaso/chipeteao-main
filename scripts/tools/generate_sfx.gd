@@ -6,8 +6,9 @@ extends SceneTree
 ## su propia semilla fija, así volver a correrlo escribe bytes idénticos. Los
 ## bloques viven en SfxDsp, las recetas de los ataques de Mythos en SfxMythos
 ## (las de sus ataques de patrones, en SfxMythosPatterns; las de las plumas
-## solares y el Rito del sol, en SfxMythosRite) y las del viaje a
-## la arena de la langosta en SfxAbduction (todos en
+## solares y el Rito del sol, en SfxMythosRite), las del viaje a la arena de
+## la langosta en SfxAbduction y las de su pelea (burbujas, remolino,
+## géiseres, minas y caparazón) en SfxLobsterFight (todos en
 ## scripts/tools/generate_sfx/); las demás recetas están aquí.
 ## Córrelo desde la raíz del proyecto cada vez que cambies una receta:
 ##
@@ -30,6 +31,8 @@ const Wave := SfxDsp.Wave
 ## Recetas de las plumas solares y del Rito del sol. Se cargan por ruta para que
 ## la herramienta corra aunque el editor todavía no haya registrado la clase.
 const RiteRecipes := preload("res://scripts/tools/generate_sfx/sfx_mythos_rite.gd")
+## Recetas de la pelea con la Langosta Azul (mismo motivo: se cargan por ruta).
+const LobsterFightRecipes := preload("res://scripts/tools/generate_sfx/sfx_lobster_fight.gd")
 
 var _failed := false
 
@@ -57,12 +60,12 @@ func _init() -> void:
 	_save_wav(SFX_DIR, "boss_roar_2", _gen_boss_roar_2())
 	_save_wav(SFX_DIR, "lobster_roar", _gen_lobster_roar())
 	_save_wav(SFX_DIR, "lobster_chitter", _gen_lobster_chitter())
-	_save_wav(SFX_DIR, "lobster_snap", _gen_lobster_snap())
+	_save_wav(SFX_DIR, "lobster_snap", LobsterFightRecipes.claw_snap())
 	_save_wav(SFX_DIR, "lobster_hiss", _gen_lobster_hiss())
-	_save_wav(SFX_DIR, "lobster_slam", _gen_lobster_slam())
+	_save_wav(SFX_DIR, "lobster_slam", LobsterFightRecipes.ground_slam())
 	_save_wav(SFX_DIR, "lobster_dig", _gen_lobster_dig())
 	_save_wav(SFX_DIR, "lobster_rumble", _gen_lobster_rumble())
-	_save_wav(SFX_DIR, "lobster_whoosh", _gen_lobster_whoosh())
+	_save_wav(SFX_DIR, "lobster_whoosh", LobsterFightRecipes.water_rush())
 	_save_wav(SFX_DIR, "lobster_lock", _gen_lobster_lock())
 	_save_wav(SFX_DIR, "lobster_death", _gen_lobster_death())
 	_save_wav(SFX_DIR, "lobster_scare", _gen_lobster_scare())
@@ -72,6 +75,15 @@ func _init() -> void:
 	_save_wav(SFX_DIR, "abduction_flood", SfxAbduction.flood())
 	_save_wav(SFX_DIR, "seabed_landing", SfxAbduction.seabed_landing())
 	_save_wav(SFX_DIR, "return_portal", SfxAbduction.return_portal())
+	_save_wav(SFX_DIR, "lobster_sonic", LobsterFightRecipes.sonic_snap())
+	_save_wav(SFX_DIR, "lobster_sonic_big", LobsterFightRecipes.sonic_snap_big())
+	_save_wav(SFX_DIR, "lobster_vortex", LobsterFightRecipes.vortex())
+	_save_wav(SFX_DIR, "lobster_geyser", LobsterFightRecipes.geyser())
+	_save_wav(SFX_DIR, "sea_mine_blast", LobsterFightRecipes.mine_blast())
+	_save_wav(SFX_DIR, "sea_mine_drop", LobsterFightRecipes.mine_drop())
+	_save_wav(SFX_DIR, "shell_crack", LobsterFightRecipes.shell_crack())
+	_save_wav(SFX_DIR, "shell_break", LobsterFightRecipes.shell_break())
+	_save_wav(SFX_DIR, "shell_regrow", LobsterFightRecipes.shell_regrow())
 	_save_wav(SFX_DIR, "boss_die", _gen_boss_die())
 	_save_wav(SFX_DIR, "streak", _gen_streak())
 	_save_wav(SFX_DIR, "laser_hum", _gen_laser_hum())
@@ -353,18 +365,6 @@ func _gen_lobster_chitter() -> PackedFloat32Array:
 	return out
 
 
-## Pinzazo: dos clics pegados (abre y cierra) y un golpe grave.
-func _gen_lobster_snap() -> PackedFloat32Array:
-	var out := _silence(0.22)
-	_mix_at(out, _claw_click(1500.0, 501), 0.0, 0.7)
-	_mix_at(out, _claw_click(900.0, 502), 0.045, 1.0)
-	var thud := _tone(0.16, 190.0, 70.0, Wave.SINE, 0.6)
-	_exp_decay(thud, 0.04)
-	_mix_at(out, thud, 0.045, 0.8)
-	_normalize(out, 0.9)
-	return out
-
-
 ## Siseo cuando un golpe le duele: ruido que se aclara y se corta.
 func _gen_lobster_hiss() -> PackedFloat32Array:
 	var out := _lowpass(_noise(0.38, _rng(530)), 2500.0, 7500.0)
@@ -372,20 +372,6 @@ func _gen_lobster_hiss() -> PackedFloat32Array:
 	_tremolo(out, 55.0, 0.35)
 	_adsr(out, 0.02, 0.1, 0.6, 0.18)
 	_normalize(out, 0.7)
-	return out
-
-
-## Golpe del Salto y de la Emboscada: un bombazo grave, tierra que cae y el
-## crujido del caparazón.
-func _gen_lobster_slam() -> PackedFloat32Array:
-	var out := _tone(0.9, 120.0, 34.0, Wave.SINE, 0.5)
-	_mix_at(out, _tone(0.9, 62.0, 22.0, Wave.SQUARE, 0.5), 0.0, 0.2)
-	_mix_at(out, _lowpass(_noise(0.9, _rng(540)), 4200.0, 220.0), 0.0, 0.8)
-	_exp_decay(out, 0.2)
-	_mix_at(out, _claw_click(700.0, 541), 0.0, 0.8)
-	_fade_in(out, 0.002)
-	_fade_out(out, 0.1)
-	_normalize(out, 0.95)
 	return out
 
 
@@ -408,16 +394,6 @@ func _gen_lobster_rumble() -> PackedFloat32Array:
 	_fade_in(out, 0.4)
 	_fade_out(out, 0.05)
 	_normalize(out, 0.85)
-	return out
-
-
-## Embestida y Coletazo: un barrido de aire corto y grave.
-func _gen_lobster_whoosh() -> PackedFloat32Array:
-	var out := _lowpass(_noise(0.42, _rng(570)), 400.0, 3600.0)
-	out = _lowpass(out, 3600.0, 700.0)
-	_mix_at(out, _tone(0.42, 150.0, 60.0, Wave.SINE, 0.7), 0.0, 0.3)
-	_adsr(out, 0.08, 0.1, 0.8, 0.2)
-	_normalize(out, 0.75)
 	return out
 
 

@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/maelstrom.gd" id="1_script"]
+[ext_resource type="Shader" path="res://assets/shaders/maelstrom.gdshader" id="2_swirl"]
+[ext_resource type="Shader" path="res://assets/shaders/maelstrom_spout.gdshader" id="3_spout"]
+[ext_resource type="Shader" path="res://assets/shaders/sea_bubble.gdshader" id="4_bubble"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_swirl"]
+render_priority = 1
+shader = ExtResource("2_swirl")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_swirl"]
+material = SubResource("ShaderMaterial_swirl")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spout"]
+render_priority = 2
+shader = ExtResource("3_spout")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_spout"]
+material = SubResource("ShaderMaterial_spout")
+top_radius = 2.4
+bottom_radius = 0.9
+height = 7.5
+radial_segments = 20
+rings = 2
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bubble"]
+render_priority = 3
+shader = ExtResource("4_bubble")
+
+[sub_resource type="SphereMesh" id="SphereMesh_bubble"]
+material = SubResource("ShaderMaterial_bubble")
+radius = 0.12
+height = 0.24
+radial_segments = 8
+rings = 4
+
+[sub_resource type="Gradient" id="Gradient_bubble"]
+offsets = PackedFloat32Array(0, 0.15, 0.75, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0.8, 1, 1, 1, 0)
+
+[node name="Maelstrom" type="Node3D" unique_id=653205362]
+script = ExtResource("1_script")
+
+[node name="Swirl" type="MeshInstance3D" parent="." unique_id=512675477]
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_swirl")
+
+[node name="Spout" type="MeshInstance3D" parent="." unique_id=259065896]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_spout")
+
+[node name="Bubbles" type="CPUParticles3D" parent="." unique_id=407423891]
+emitting = false
+amount = 64
+lifetime = 2.2
+mesh = SubResource("SphereMesh_bubble")
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.4
+emission_ring_radius = 6.0
+emission_ring_inner_radius = 2.0
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 20.0
+gravity = Vector3(0, 2.2, 0)
+initial_velocity_min = 0.6
+initial_velocity_max = 1.6
+radial_accel_min = -4.0
+radial_accel_max = -2.0
+tangential_accel_min = 5.0
+tangential_accel_max = 8.0
+scale_amount_min = 0.5
+scale_amount_max = 1.4
+color_ramp = SubResource("Gradient_bubble")

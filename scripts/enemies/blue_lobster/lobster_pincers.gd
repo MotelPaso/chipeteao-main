@@ -18,7 +18,7 @@ enum Step { REAR, LUNGE, GAP, REST }
 ## Pinzazos extra con agresividad 1.
 @export var extra_snaps_at_full_aggression: int = 1
 ## Segundos de aviso antes de cada pinzazo, con agresividad 0.
-@export var windup: float = 0.62
+@export var windup: float = 0.5
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.85
 ## Cuánto cambia al azar el aviso de cada pinzazo (0.3 = hasta 30 % más corto o más largo): con un ritmo irregular no se esquiva de memoria.
@@ -42,7 +42,7 @@ enum Step { REAR, LUNGE, GAP, REST }
 ## Segundos entre un golpe y el aviso del siguiente.
 @export var gap: float = 0.18
 ## Segundos quieta después del último golpe: una ventana para pegarle.
-@export var recover: float = 1.1
+@export var recover: float = 0.7
 ## Segundos que se adelanta al raider para ubicar el disco (0 = lo marca donde está). Con lock_seconds + lunge_time acierta justo a quien corre derecho.
 @export var lead_seconds: float = 0.48
 ## Tope de ese adelanto, en metros, para un raider a velocidad base.
@@ -51,6 +51,8 @@ enum Step { REAR, LUNGE, GAP, REST }
 @export var snap_sfx: StringName = &"lobster_snap"
 ## Sonido cuando el disco se clava (fila de Sfx.SOUND_LIBRARY).
 @export var lock_sfx: StringName = &"lobster_lock"
+## Cada pinzazo cae en un múltiplo de esta fracción de pulso (0.5 = también en el contratiempo, 1 = solo en el pulso).
+@export var snap_step: float = 0.5
 
 @export_group("Remate")
 ## Si la ráfaga termina con el remate de las dos pinzas.
@@ -132,7 +134,11 @@ func _rear() -> void:
 	var seconds := slam_windup if _finishing \
 			else windup * aggression_lerp(1.0, windup_at_full_aggression) \
 			* randf_range(1.0 - windup_jitter, 1.0 + windup_jitter)
-	_timer = maxf(seconds, _lock_window() + 0.05)
+	# El golpe (el aviso más el avance) cae en un pulso; los pinzazos también
+	# en un contratiempo, el remate siempre en un pulso entero.
+	var strike_in := on_beat(maxf(seconds, _lock_window() + 0.05) + lunge_time,
+			1.0 if _finishing else snap_step)
+	_timer = strike_in - lunge_time
 	_mark = _aim_point()
 	_drop_discs()
 	for spot: Vector3 in _spots_now():
@@ -233,6 +239,7 @@ func _drop_discs() -> void:
 
 func _strike() -> void:
 	boss.glide_to(_to)
+	mark_strike()
 	var hit := boss.strike_ground(_spots, _radius_now(), height_window,
 			slam_damage if _finishing else damage)
 	boss.rig.set_anger(0.0)
@@ -263,12 +270,12 @@ func _finish_strike() -> void:
 	Sfx.play(slam_sfx)
 	_finishing = false
 	_step = Step.REST
-	_timer = recover
+	_timer = on_beat(recover)
 	boss.face_along(Vector3.ZERO)
 
 
 func _rest() -> void:
 	_step = Step.REST
-	_timer = recover
+	_timer = on_beat(recover)
 	boss.face_along(Vector3.ZERO)
 	boss.rig.set_pose(LobsterRig.Pose.STALK)

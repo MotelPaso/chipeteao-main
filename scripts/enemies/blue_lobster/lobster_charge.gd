@@ -18,11 +18,11 @@ enum Step { AIM, LOCKED, DASH, SKID, REST }
 ## Pasadas extra con agresividad 1.
 @export var extra_passes_at_full_aggression: int = 1
 ## Segundos de aviso entre que aparece el carril y la primera embestida, con agresividad 0.
-@export var windup: float = 0.95
+@export var windup: float = 0.8
 ## Multiplicador del aviso con agresividad 1 (nunca avisa menos que esto).
 @export var windup_at_full_aggression: float = 0.85
 ## Segundos de aviso de cada pasada después de la primera.
-@export var repass_windup: float = 0.62
+@export var repass_windup: float = 0.5
 ## Segundos antes de la embestida en los que el carril deja de girar: la ventana para salir.
 @export var lock_seconds: float = 0.3
 ## Metros que recorre como mucho en cada pasada.
@@ -52,7 +52,7 @@ enum Step { AIM, LOCKED, DASH, SKID, REST }
 ## Metros que recorre derrapando.
 @export var skid_distance: float = 2.6
 ## Segundos quieta después del último derrape: una ventana para pegarle.
-@export var recover: float = 1.1
+@export var recover: float = 0.7
 ## Sonido de cada embestida (fila de Sfx.SOUND_LIBRARY).
 @export var dash_sfx: StringName = &"lobster_whoosh"
 ## Sonido cuando el carril se clava (fila de Sfx.SOUND_LIBRARY).
@@ -124,7 +124,8 @@ func cancel() -> void:
 ## al raider y dura todo el aviso (al clavarse queda lleno hasta el golpe).
 func _aim_pass(seconds: float, step_back: float) -> void:
 	_step = Step.AIM
-	_windup = maxf(seconds, lock_seconds + 0.1)
+	# La embestida arranca en un pulso.
+	_windup = on_beat(maxf(seconds, lock_seconds + 0.1))
 	_timer = _windup
 	_backstep = step_back
 	_from = boss.global_position
@@ -191,6 +192,7 @@ func _wind_back() -> void:
 
 func _dash() -> void:
 	_step = Step.DASH
+	mark_strike()
 	_travelled = -_backstep
 	_passes_left -= 1
 	boss.rig.set_pose(LobsterRig.Pose.DASH)

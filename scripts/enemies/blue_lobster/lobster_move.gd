@@ -12,6 +12,10 @@ extends Node
 ## mejoras de velocidad: en cada uso pasan por scaled(), que las lleva a la
 ## medida del raider al que apunta (lo mide el nodo Reach de la langosta
 ## antes de begin()).
+## A TIEMPO con la canción: los golpes caen en un pulso. Donde un ataque
+## esperaría `s` segundos antes de golpear, espera on_beat(s): lo que falta
+## hasta el primer pulso que llega después de esos segundos (nunca menos, así
+## los avisos no se acortan). Cada golpe se anota con mark_strike().
 
 @export_group("Ritmo")
 ## Segundos de espera entre un uso y el siguiente, con agresividad 0.
@@ -88,6 +92,37 @@ func has_target(target: Node3D) -> bool:
 func release_disc(disc: TelegraphDisc) -> void:
 	if disc != null and is_instance_valid(disc) and disc.is_inside_tree():
 		Pools.release(disc)
+
+
+## Segundos hasta el primer pulso de la canción a `seconds` o más: así el
+## golpe que llega pasado ese tiempo cae a tiempo. Con `step` 0.5 vale
+## también el medio pulso (un contratiempo).
+func on_beat(seconds: float, step: float = 1.0) -> float:
+	if boss == null or boss.beat == null:
+		return seconds
+	return boss.beat.to_grid(seconds, step)
+
+
+## Para un golpe grande: el primer comienzo de compás a `seconds` o más si
+## llega dentro de `max_extra` segundos de más; si no, el primer pulso.
+func on_downbeat(seconds: float, max_extra: float) -> float:
+	if boss == null or boss.beat == null:
+		return seconds
+	return boss.beat.landing(seconds, max_extra)
+
+
+## Segundos que duran `count` pulsos de la canción de ahora (para repartir lo
+## que un ataque hace en tandas: una cada pulso, una cada medio pulso).
+func beats(count: float) -> float:
+	if boss == null or boss.beat == null:
+		return count * 60.0 / 152.0
+	return boss.beat.beats(count)
+
+
+## Anota que un golpe cae ahora (la línea "beat:" del final de la pelea).
+func mark_strike() -> void:
+	if boss != null and boss.beat != null:
+		boss.beat.mark()
 
 
 ## Virtual: empieza el ataque contra `target`.

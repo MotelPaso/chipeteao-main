@@ -25,6 +25,8 @@ const CATCH_UP: float = 2.0
 @export var air_at_full_aggression: float = 0.85
 ## Segundos antes de caer en los que el disco deja de perseguir al raider: la ventana para salir.
 @export var lock_seconds: float = 0.5
+## Segundos de más que puede quedarse en el aire para caer en el primer pulso de un compás (si no, cae en el pulso siguiente).
+@export var downbeat_slack: float = 0.45
 ## Metros que sube en lo más alto del salto.
 @export var leap_height: float = 9.0
 ## Metros que puede cruzar de un salto, como mucho.
@@ -42,7 +44,7 @@ const CATCH_UP: float = 2.0
 ## Metros antes del raider donde cae el cuerpo: no le cae encima, lo alcanza con las pinzas. El disco de aviso marca dónde cae.
 @export var stand_off: float = 2.4
 ## Segundos aplastada después de caer, con agresividad 0: la ventana para pegarle.
-@export var recover: float = 1.6
+@export var recover: float = 1.1
 ## Multiplicador de ese descanso con agresividad 1.
 @export var recover_at_full_aggression: float = 0.8
 ## Sonido al saltar (fila de Sfx.SOUND_LIBRARY).
@@ -104,7 +106,9 @@ func begin(target: Node3D) -> void:
 	_locked = false
 	_progress = 0.0
 	_air = maxf(air_seconds * aggression_lerp(1.0, air_at_full_aggression), lock_seconds + 0.1)
-	_timer = crouch_seconds + _air
+	# Cae en el primer pulso de un compás si llega pronto; si no, en un pulso.
+	_timer = on_downbeat(crouch_seconds + _air, downbeat_slack)
+	_air = _timer - crouch_seconds
 	_from = boss.global_position
 	_mark = _from
 	_mark = _aim_point()
@@ -203,6 +207,7 @@ func _fly(delta: float) -> void:
 
 func _impact() -> void:
 	boss.fly_to(_mark)
+	mark_strike()
 	boss.rig.lift = 0.0
 	_send_ring(boss.strike_ground([_mark], scaled(radius), height_window, damage))
 	boss.fx.landing(_mark, scaled(radius))
@@ -213,11 +218,12 @@ func _impact() -> void:
 	boss.face_along(Vector3.ZERO)
 	_step = Step.REST
 	_rings_left = maxi(rings - 1, 0)
-	_ring_timer = ring_gap_seconds
+	_ring_timer = on_beat(ring_gap_seconds)
 	_ring_cued = false
-	# El descanso alcanza siempre para todas las réplicas.
+	# El descanso alcanza siempre para todas las réplicas (cada una espera
+	# hasta su pulso: como mucho uno más).
 	_timer = maxf(recover * aggression_lerp(1.0, recover_at_full_aggression),
-			ring_gap_seconds * float(_rings_left) + 0.2)
+			(ring_gap_seconds + boss.beat.period()) * float(_rings_left) + 0.2)
 
 
 ## Una onda de choque desde donde cayó. Nace bajo su cuerpo y se abre: quien
@@ -246,8 +252,9 @@ func _tick_aftershocks(delta: float) -> void:
 	if _ring_timer > 0.0:
 		return
 	_rings_left -= 1
-	_ring_timer = ring_gap_seconds
+	_ring_timer = on_beat(ring_gap_seconds)
 	_ring_cued = false
+	mark_strike()
 	_send_ring()
 	boss.rig.set_anger(0.0)
 	boss.fx.aftershock(_mark, scaled(radius))

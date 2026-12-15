@@ -6,7 +6,10 @@ extends Control
 ## jefe que sigue (bind). Contrato por nombre con el jefe, opcional:
 ## charge_source() devuelve el nodo que lleva la cuenta, con
 ##   charge_changed(have, need), charge_have(), charge_need()
-## Hoy la lleva Mythos: sus plumas solares, que cargan el golpe solar.
+## y, opcional, charge_style(): la forma de cada marca (&"feather", plumas,
+## si no la dice; &"shell", placas de caparazón).
+## Hoy la llevan Mythos (sus plumas solares, que cargan el golpe solar) y la
+## Langosta Azul (las grietas de su caparazón, que le abren las minas).
 ## En solitario va bajo la barra, o bajo los rombos de fase si el jefe los
 ## tiene (BossBar llama a place_below). En co-op SeamStrip la pone al lado de
 ## la barra, dentro de la franja, y allí es una sola pluma con la cuenta
@@ -46,6 +49,8 @@ extends Control
 @export var compact_text_gap: float = 5.0
 
 var _source: Node = null
+## Forma de las marcas del jefe que sigue: &"feather" o &"shell".
+var _style: StringName = &"feather"
 var _have: int = 0
 var _need: int = 0
 var _pop_left: float = 0.0
@@ -82,8 +87,10 @@ func _draw() -> void:
 		if index == _have - 1 and _pop_left > 0.0:
 			grow = lerpf(1.0, pop_scale, _pop_left / maxf(pop_seconds, 0.01))
 		var half := pip_size * 0.5 * grow
-		draw_colored_polygon(_plume(center, half + Vector2.ONE * outline), UiTheme.INK)
-		draw_colored_polygon(_plume(center, half), filled_color if index < _have else empty_color)
+		draw_colored_polygon(_shape(center, half + Vector2.ONE * outline), UiTheme.INK)
+		draw_colored_polygon(_shape(center, half), filled_color if index < _have else empty_color)
+		if _style == &"shell" and index < _have:
+			_draw_crack(center, half)
 
 
 ## Pasa a la forma de la franja de co-op. La llama BossBar.set_compact con
@@ -123,6 +130,8 @@ func bind(boss: Node3D) -> void:
 		source.connect(&"charge_changed", _on_charge_changed)
 		_have = int(source.call(&"charge_have"))
 		_need = int(source.call(&"charge_need"))
+		_style = StringName(str(source.call(&"charge_style"))) \
+				if source.has_method(&"charge_style") else &"feather"
 	_refresh_visible()
 	_fit_row()
 	queue_redraw()
@@ -167,8 +176,8 @@ func _draw_count() -> void:
 		grow = lerpf(1.0, pop_scale, _pop_left / maxf(pop_seconds, 0.01))
 	var center := Vector2(outline + pip_size.x * 0.5, size.y * 0.5)
 	var half := pip_size * 0.5 * grow
-	draw_colored_polygon(_plume(center, half + Vector2.ONE * outline), UiTheme.INK)
-	draw_colored_polygon(_plume(center, half), filled_color)
+	draw_colored_polygon(_shape(center, half + Vector2.ONE * outline), UiTheme.INK)
+	draw_colored_polygon(_shape(center, half), filled_color)
 	var font := UiTheme.display_font()
 	var text := compact_count_format % [_have, _need]
 	var spot := Vector2(pip_size.x + outline * 2.0 + compact_text_gap + compact_text_outline * 0.5,
@@ -177,6 +186,30 @@ func _draw_count() -> void:
 			compact_text_outline, UiTheme.INK)
 	draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, compact_font_size,
 			compact_text_color)
+
+
+## La forma de una marca según el jefe: pluma o placa de caparazón.
+func _shape(center: Vector2, half: Vector2) -> PackedVector2Array:
+	return _plate(center, half) if _style == &"shell" else _plume(center, half)
+
+
+## Una placa de caparazón: un hexágono echado, más ancho que alto.
+func _plate(center: Vector2, half: Vector2) -> PackedVector2Array:
+	var wide := half.y * 0.95
+	var tall := half.y * 0.7
+	return PackedVector2Array([center + Vector2(-wide, 0.0),
+			center + Vector2(-wide * 0.5, -tall), center + Vector2(wide * 0.5, -tall),
+			center + Vector2(wide, 0.0), center + Vector2(wide * 0.5, tall),
+			center + Vector2(-wide * 0.5, tall)])
+
+
+## La grieta de una placa ya agrietada: un zigzag de tinta que la cruza.
+func _draw_crack(center: Vector2, half: Vector2) -> void:
+	var wide := half.y * 0.95
+	var tall := half.y * 0.7
+	draw_polyline(PackedVector2Array([center + Vector2(-wide * 0.2, -tall),
+			center + Vector2(wide * 0.1, -tall * 0.3), center + Vector2(-wide * 0.15, tall * 0.2),
+			center + Vector2(wide * 0.15, tall)]), UiTheme.INK, maxf(outline * 0.6, 1.5))
 
 
 ## Una pluma de pie: punta arriba, panza al medio y cañón abajo.

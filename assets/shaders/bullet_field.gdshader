@@ -14,6 +14,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_tr
 // Clase: 0 orbe, 1 dardo (se estira hacia donde va); +2 = se ve desde antes de
 // arrancar, latiendo donde espera. Tono: 0 el color del fuego, 1 el alterno.
 // Con el uniform global fire_ascend todo pasa a los colores «Renacido».
+// El vuelo y la marca del suelo son de bullet_flight.gdshaderinc (los comparte
+// con las burbujas de la Langosta Azul, bubble_field.gdshader).
 
 group_uniforms Color;
 // Centro, cuerpo y borde del proyectil.
@@ -38,68 +40,11 @@ uniform vec3 ascended_marker_color : source_color = vec3(0.3, 0.7, 1.0);
 global uniform float fire_ascend;
 
 group_uniforms Forma;
-// Largo del dardo, en veces su ancho.
-uniform float dart_stretch = 2.6;
-// Metros sobre el suelo a los que vuelan (BulletField lo escribe: de ahí baja la marca).
-uniform float flight_height = 1.15;
 // Opacidad del aro y del relleno de la marca del suelo (0-1).
 uniform float marker_ring : hint_range(0.0, 1.0) = 0.8;
 uniform float marker_fill : hint_range(0.0, 1.0) = 0.22;
-// Reloj del campo, en segundos (BulletField lo escribe en cada frame).
-uniform float field_time = 0.0;
 
-varying vec2 quad_uv;
-varying float part;
-varying float shown;
-varying float dart;
-varying float tone;
-varying float waiting;
-
-void vertex() {
-	vec3 origin = MODEL_MATRIX[3].xyz;
-	vec3 flight = MODEL_MATRIX[0].xyz;
-	vec3 timing = MODEL_MATRIX[1].xyz;
-	vec3 look = MODEL_MATRIX[2].xyz;
-	vec3 heading = vec3(flight.x, 0.0, flight.y);
-	float age = field_time - timing.x;
-	float moving = max(age, 0.0);
-	vec3 center = origin + heading * (flight.z + 0.5 * timing.y * moving) * moving;
-	float early = step(1.5, look.y);
-	dart = step(0.5, mod(look.y, 2.0));
-	tone = look.z;
-	waiting = 1.0 - step(0.0, age);
-	float grow = mix(smoothstep(0.0, 0.12, age), 1.0, early);
-	float shrink = 1.0 - smoothstep(timing.z - 0.22, timing.z, age);
-	float pulse = mix(1.0, 0.72 + 0.28 * sin(field_time * 17.0 + origin.x * 3.1 + origin.z),
-			waiting);
-	float scale = look.x * grow * shrink * pulse;
-	shown = grow * shrink;
-	part = UV2.x;
-	quad_uv = UV;
-	vec2 corner = VERTEX.xy * 2.0;
-	if (UV2.x < 0.5) {
-		// El proyectil mira a la cámara; el dardo se estira hacia donde va.
-		vec3 view_center = (VIEW_MATRIX * vec4(center, 1.0)).xyz;
-		vec2 along = vec2(1.0, 0.0);
-		float stretch = 1.0;
-		if (dart > 0.5) {
-			vec2 view_heading = (VIEW_MATRIX * vec4(heading, 0.0)).xy;
-			if (dot(view_heading, view_heading) > 0.00001) {
-				along = normalize(view_heading);
-			}
-			stretch = dart_stretch;
-		}
-		vec2 across = vec2(-along.y, along.x);
-		VERTEX = view_center
-				+ vec3((along * corner.x * stretch + across * corner.y) * scale, 0.0);
-	} else {
-		// La marca: plana en el suelo, del tamaño de lo que golpea.
-		vec3 flat_spot = vec3(center.x + corner.x * scale,
-				origin.y - flight_height + 0.07, center.z + corner.y * scale);
-		VERTEX = (VIEW_MATRIX * vec4(flat_spot, 1.0)).xyz;
-	}
-	NORMAL = vec3(0.0, 0.0, 1.0);
-}
+#include "res://assets/shaders/bullet_flight.gdshaderinc"
 
 void fragment() {
 	vec2 p = quad_uv * 2.0 - 1.0;

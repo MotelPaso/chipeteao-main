@@ -20,6 +20,9 @@ const OPEN_FIELD_RADIUS: float = 34.0
 var aggression: float = 0.0
 ## El rig que vuela (nodo Visual); los ataques le piden poses y gestos.
 var rig: MythosRig = null
+## El pulso de su canción (BossBeat): sus ataques lo leen para caer a tiempo.
+## Lo crea y lo avanza Mythos.
+var beat: BossBeat = null
 
 ## Hacia dónde mira mientras un ataque lo lleva (ZERO = mira al raider).
 var _face_along: Vector3 = Vector3.ZERO

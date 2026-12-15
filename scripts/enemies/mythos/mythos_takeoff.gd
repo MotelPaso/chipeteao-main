@@ -3,11 +3,14 @@ extends MythosMove
 ## Aletazo: el despegue. Posado en tierra se alza con las alas en alto (el
 ## aviso), las bate y levanta vuelo: el golpe quema a quien siga a su lado y
 ## manda una onda de fuego que hay que saltar. No entra en la rotación: Mythos lo
-## usa solo, cuando se le acaba el tiempo en tierra (MythosFlight).
+## usa solo, cuando se le acaba el tiempo en tierra (MythosFlight). El golpe
+## cae en un pulso de la canción (en un compás si llega pronto).
 
 @export_group("Aletazo")
-## Segundos de aviso antes del golpe.
+## Segundos de aviso antes del golpe (se estira hasta el pulso siguiente de la canción, ver downbeat_slack).
 @export var windup: float = 0.7
+## Segundos de más que puede esperar el golpe para caer en el primer pulso de un compás (si no, cae en el pulso siguiente).
+@export var downbeat_slack: float = 0.5
 ## Radio del golpe y de su disco de aviso, en metros.
 @export var radius: float = 6.0
 ## Daño del golpe a cada raider dentro del disco (valor base).
@@ -15,7 +18,7 @@ extends MythosMove
 ## Metros sobre el suelo por encima de los cuales el golpe no alcanza.
 @export var height_window: float = 1.8
 ## Segundos quieto en el aire después de despegar.
-@export var recover: float = 0.5
+@export var recover: float = 0.35
 ## Sonido del golpe (fila de Sfx.SOUND_LIBRARY).
 @export var blast_sfx: StringName = &"wing_blast"
 
@@ -51,9 +54,9 @@ func scale_damage(multiplier: float) -> void:
 
 
 func begin(_target: Node3D) -> void:
-	_timer = windup
+	_timer = on_downbeat(windup, downbeat_slack)
 	_blasted = false
-	boss.warn_disc(boss.floor_point(boss.global_position), radius, windup)
+	boss.warn_disc(boss.floor_point(boss.global_position), radius, _timer)
 	boss.rig.set_pose(MythosRig.Pose.REAR)
 
 
@@ -64,6 +67,7 @@ func tick(delta: float) -> bool:
 	if _blasted:
 		return true
 	_blasted = true
+	mark_strike()
 	var at := boss.global_position
 	boss.strike_ground([at], radius, height_window, damage)
 	if wave_scene != null:

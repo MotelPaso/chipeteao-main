@@ -4,10 +4,11 @@ extends MythosMove
 ## Mientras vuela alrededor del raider le escupe, cada tanto, un abanico de
 ## dardos adonde va a estar: nunca hay un momento muerto. Los dardos se
 ## saltan y una cobertura los frena. No entra en la rotación (nunca es «el
-## ataque» en curso): corre de fondo desde la vida `unlock_life`.
+## ataque» en curso): corre de fondo desde la vida `unlock_life`. Cada
+## abanico sale en un pulso de la canción.
 
 @export_group("Hostigamiento")
-## Segundos entre un abanico y el siguiente, con agresividad 0.
+## Segundos entre un abanico y el siguiente, como mínimo, con agresividad 0 (sale en el pulso siguiente de la canción).
 @export var interval: float = 2.4
 ## Multiplicador de esa espera con agresividad 1.
 @export var interval_at_full_aggression: float = 0.6
@@ -56,7 +57,8 @@ func tick_always(delta: float, life: int) -> void:
 	if boss.fight_state() != &"flight":
 		return
 	_left -= delta
-	if _left > 0.0:
+	# Cumplida la espera, sale en el primer pulso que llega.
+	if _left > 0.0 or on_beat(0.0) > 0.0:
 		return
 	_left = interval * aggression_lerp(1.0, interval_at_full_aggression)
 	var target := _nearest_raider()
@@ -69,6 +71,7 @@ func tick_always(delta: float, life: int) -> void:
 		return
 	boss.bullets().fan(origin, aim, aggression_count(darts, extra_darts_at_full_aggression),
 			deg_to_rad(spread_degrees), dart_speed, dart_damage, dart_radius, reach)
+	mark_strike()
 	boss.rig.gesture(&"spit")
 	Sfx.play(launch_sfx)
 

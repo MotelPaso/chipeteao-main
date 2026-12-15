@@ -6,7 +6,8 @@ extends MythosMove
 ## una vez a quien toquen en el suelo. Se esquiva SALTANDO el haz cuando pasa
 ## o poniendo una cobertura en medio: el haz termina donde choca. A mitad del
 ## barrido se detiene un instante y vuelve en sentido contrario. Con
-## agresividad sale un haz más y barre más rápido.
+## agresividad sale un haz más y barre más rápido. Dispara y vuelve en un
+## pulso de la canción.
 
 enum Step { WARN, SWEEP, TURN, REST }
 
@@ -14,7 +15,7 @@ enum Step { WARN, SWEEP, TURN, REST }
 const WORLD_MASK: int = 1
 
 @export_group("Rayo")
-## Segundos de aviso antes de disparar, con agresividad 0.
+## Segundos de aviso antes de disparar, con agresividad 0 (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 1.3
 ## Multiplicador del aviso con agresividad 1.
 @export var windup_at_full_aggression: float = 0.8
@@ -30,7 +31,7 @@ const WORLD_MASK: int = 1
 @export var sweep_at_full_aggression: float = 0.8
 ## Fracción del barrido (0-1) en la que se detiene y cambia de sentido (0 = no cambia).
 @export_range(0.0, 1.0) var reverse_at: float = 0.55
-## Segundos que se detiene antes de cambiar de sentido.
+## Segundos que se detiene antes de cambiar de sentido (se estira hasta el pulso siguiente de la canción).
 @export var reverse_pause: float = 0.45
 ## Ancho de cada haz, en metros.
 @export var beam_width: float = 2.6
@@ -47,7 +48,7 @@ const WORLD_MASK: int = 1
 ## Segundos hasta que un haz puede volver a quemar al mismo raider.
 @export var rehit_seconds: float = 0.8
 ## Segundos quieto después del barrido.
-@export var recover: float = 1.0
+@export var recover: float = 0.6
 ## Cuánto se enciende la bola de luz de su pecho mientras dispara (0-1; alto encandila).
 @export_range(0.0, 1.0) var nova_charge: float = 0.4
 ## Sonido del aviso (fila de Sfx.SOUND_LIBRARY).
@@ -75,7 +76,7 @@ func scale_damage(multiplier: float) -> void:
 
 func begin(target: Node3D) -> void:
 	_step = Step.WARN
-	_warn_total = windup * aggression_lerp(1.0, windup_at_full_aggression)
+	_warn_total = on_beat(windup * aggression_lerp(1.0, windup_at_full_aggression))
 	_timer = _warn_total
 	_count = maxi(aggression_count(beams, extra_beams_at_full_aggression), 1)
 	_speed = sweep_degrees / maxf(sweep_seconds * aggression_lerp(1.0, sweep_at_full_aggression),
@@ -120,7 +121,7 @@ func tick(delta: float) -> bool:
 			if not _reversed and reverse_at > 0.0 and _turned >= sweep_degrees * reverse_at:
 				_reversed = true
 				_step = Step.TURN
-				_timer = reverse_pause
+				_timer = on_beat(reverse_pause)
 			elif _turned >= sweep_degrees:
 				_finish()
 		Step.TURN:
@@ -128,6 +129,7 @@ func tick(delta: float) -> bool:
 			if _timer <= 0.0:
 				_sign = -_sign
 				_step = Step.SWEEP
+				mark_strike()
 				boss.rig.gesture(&"flap")
 				Sfx.play(fire_sfx)
 		Step.REST:
@@ -146,6 +148,7 @@ func cancel() -> void:
 
 func _fire() -> void:
 	_step = Step.SWEEP
+	mark_strike()
 	boss.rig.set_nova(nova_charge)
 	boss.rig.gesture(&"roar")
 	boss.feel.shock(MythosFeel.Shock.HEAVY, boss.global_position)

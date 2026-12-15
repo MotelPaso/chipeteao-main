@@ -5,12 +5,13 @@ extends MythosMove
 ## dibujan espirales que se abren: cerca de él no hay por dónde pasar, lejos
 ## los huecos entre pluma y pluma se agrandan. Se esquiva tomando distancia y
 ## pasando por los huecos, o saltando el brazo que viene. Con agresividad
-## salen más brazos.
+## salen más brazos. A tiempo con la canción: la primera pluma sale en un
+## pulso y cada tanda en un paso del pulso (shot_step).
 
 @export_group("Tormenta")
 ## Escena de la pluma (un EnemyBolt; sale de Pools). Su velocidad y alcance están en esa escena.
 @export var bolt_scene: PackedScene = preload("res://scenes/enemies/FireFeather.tscn")
-## Segundos de carga antes de la primera pluma.
+## Segundos de carga antes de la primera pluma (se estira hasta el pulso siguiente de la canción).
 @export var windup: float = 0.8
 ## Brazos de la espiral con agresividad 0.
 @export var arms: int = 3
@@ -18,20 +19,22 @@ extends MythosMove
 @export var extra_arms_at_full_aggression: int = 2
 ## Segundos que dura la tormenta.
 @export var seconds: float = 3.4
-## Segundos entre una pluma y la siguiente de cada brazo.
+## Segundos entre una pluma y la siguiente de cada brazo, como mínimo (se estira hasta el paso siguiente del pulso, ver shot_step).
 @export var step_seconds: float = 0.1
+## Cada tanda de plumas sale en un múltiplo de esta fracción de pulso de la canción (0.25 = en cada cuarto de pulso).
+@export var shot_step: float = 0.25
 ## Grados que giran los brazos entre una pluma y la siguiente.
-@export var turn_degrees: float = 12.0
+@export var turn_degrees: float = 14.4
 ## Daño de cada pluma (valor base).
 @export var bolt_damage: float = 12.0
 ## Altura en metros sobre el suelo a la que vuelan las plumas (baja: se pueden saltar).
 @export var bolt_height: float = 1.0
 ## Segundos quieto después de la última pluma.
-@export var recover: float = 0.8
+@export var recover: float = 0.6
 ## Sonido de la tormenta, cada tanto (fila de Sfx.SOUND_LIBRARY).
 @export var launch_sfx: StringName = &"fire_feathers"
-## Cada cuántas plumas suena.
-@export var sfx_every: int = 5
+## Cada cuántas tandas suena (con shot_step 0.25, 4 = una vez por pulso).
+@export var sfx_every: int = 4
 
 var _timer: float = 0.0
 var _left: float = 0.0
@@ -48,7 +51,7 @@ func scale_damage(multiplier: float) -> void:
 
 
 func begin(_target: Node3D) -> void:
-	_timer = windup
+	_timer = on_beat(windup)
 	_left = seconds
 	_step_left = 0.0
 	_angle = randf() * TAU
@@ -67,9 +70,9 @@ func tick(delta: float) -> bool:
 		return true
 	_left -= delta
 	_step_left -= delta
-	while _step_left <= 0.0:
-		_step_left += maxf(step_seconds, 0.02)
+	if _step_left <= 0.0:
 		_volley()
+		_step_left = on_beat(step_seconds, shot_step)
 	if _left <= 0.0:
 		_recovering = true
 		_timer = recover
@@ -89,6 +92,7 @@ func _volley() -> void:
 		var angle := _angle + TAU * float(index) / float(count)
 		MythosBolts.shot(boss, bolt_scene, origin, Vector3(cos(angle), 0.0, sin(angle)),
 				bolt_damage)
+	mark_strike(shot_step)
 	_angle += deg_to_rad(turn_degrees) * _turn
 	_shots += 1
 	if _shots % maxi(sfx_every, 1) == 1:
