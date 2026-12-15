@@ -1,5 +1,9 @@
 extends Node3D
 
+@export_group("Derrape")
+## Momento del clip slide en que se queda quieto mientras dura el derrape, como fracción del clip (0-1); 0.38 es su pose más baja.
+@export_range(0.0, 1.0) var slide_hold_ratio: float = 0.38
+
 var _ap: AnimationPlayer = null
 var _anim_name: String = ""
 var _player: CharacterBody3D = null
@@ -32,6 +36,9 @@ func _ready() -> void:
 		p = p.get_parent()
 
 
+## Llamado por SealRig.set_slide_ratio() al empezar o terminar el derrape. Al
+## empezar baja con el clip slide (_hold_slide_pose lo deja en su pose más
+## baja); al terminar, _process vuelve a caminar o a quedarse quieto.
 func set_sliding(sliding: bool) -> void:
 	if _is_sliding == sliding:
 		return
@@ -70,6 +77,7 @@ func _process(delta: float) -> void:
 
 	if _slide_playing:
 		if _ap.is_playing() and _ap.current_animation == "slide":
+			_hold_slide_pose()
 			return
 		_slide_playing = false
 
@@ -81,3 +89,12 @@ func _process(delta: float) -> void:
 		if _ap.is_playing():
 			_ap.stop()
 			_ap.seek(0.0, true)
+
+
+## Mientras dura el derrape la cápsula sigue agachada: el clip slide queda quieto
+## (speed_scale 0) en slide_hold_ratio hasta que set_sliding(false) lo suelta.
+func _hold_slide_pose() -> void:
+	var hold_time := _ap.current_animation_length * slide_hold_ratio
+	if _ap.speed_scale != 0.0 and _ap.current_animation_position >= hold_time:
+		_ap.seek(hold_time, true)
+		_ap.speed_scale = 0.0

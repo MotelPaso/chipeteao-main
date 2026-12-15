@@ -8,6 +8,10 @@ const LOWER_BODY_KEYS: Array[String] = [
 	"Hips", "UpLeg", "Leg", "Foot", "Toe"
 ]
 
+@export_group("Derrape")
+## Momento del clip slide en que se queda quieto mientras dura el derrape, como fracción del clip (0-1); 0.65 es sentado tras la voltereta, su pose más baja.
+@export_range(0.0, 1.0) var slide_hold_ratio: float = 0.65
+
 var _ap: AnimationPlayer = null
 var _tree: AnimationTree = null
 var _player: CharacterBody3D = null
@@ -18,6 +22,8 @@ var _next_left: bool = true
 var _jab_duration: float = 1.1
 var _hook_duration: float = 0.85
 var _is_sliding: bool = false
+## Duración del clip slide en segundos; 0 si el modelo no lo trae.
+var _slide_length: float = 0.0
 
 
 func _ready() -> void:
@@ -128,6 +134,7 @@ func _setup_animation_tree() -> void:
 	_tree.set("parameters/pr_scale/scale", HOOK_SPEED_SCALE)
 	if _ap.has_animation("slide"):
 		_tree.set("parameters/slide_scale/scale", SLIDE_SPEED_SCALE)
+		_slide_length = _ap.get_animation("slide").length
 	_jab_duration = (pl_len if pl_len > 0.01 else 1.6) / JAB_SPEED_SCALE
 	_hook_duration = (pr_len if pr_len > 0.01 else 1.2) / HOOK_SPEED_SCALE
 
@@ -152,18 +159,23 @@ func _make_upper_body_oneshot(anim: Animation) -> AnimationNodeOneShot:
 
 
 ## Llamado por SealRig.set_slide_ratio() al empezar o terminar el dash/slide.
+## Al empezar dispara el clip slide (_hold_slide_pose lo deja quieto en su pose
+## más baja); al terminar le devuelve su velocidad: se levanta y vuelve a correr/idle.
 func set_sliding(sliding: bool) -> void:
 	if _is_sliding == sliding:
 		return
 	_is_sliding = sliding
 	if _tree == null or not _ap.has_animation("slide"):
 		return
+	_tree.set("parameters/slide_scale/scale", SLIDE_SPEED_SCALE)
 	if _is_sliding:
 		_tree.set("parameters/oneshot_slide/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 ## Llamado por TwinDaggers._stab() alternando Jab Cross y Hook.
 ## No interrumpe un golpe a mitad de ejecución para que cada animación se distinga completa.
+## La mano la elige _next_left, que cambia solo cuando el golpe sale (no _is_left):
+## así los golpes que se ven siempre alternan aunque se salten algunos.
 func trigger_punch(world_dir: Vector3 = Vector3.ZERO, _is_left: bool = true) -> void:
 	if _tree == null or _attack_timer > 0.08:
 		return
@@ -177,10 +189,10 @@ func trigger_punch(world_dir: Vector3 = Vector3.ZERO, _is_left: bool = true) -> 
 	_next_left = not _next_left
 
 
-## Respaldo si equipa Shortsword u otra arma que llame trigger_attack().
+## Respaldo si equipa Shortsword u otra arma que llame trigger_attack(): el mismo
+## golpe alternado de trigger_punch, que ya cambia de mano cuando el golpe sale.
 func trigger_attack(world_dir: Vector3 = Vector3.ZERO) -> void:
 	trigger_punch(world_dir, _next_left)
-	_next_left = not _next_left
 
 
 func _process(delta: float) -> void:
@@ -212,3 +224,20 @@ func _process(delta: float) -> void:
 		if is_moving:
 			# Trote pesado y robusto de boxeador peso pesado
 			_tree.set("parameters/run_scale/scale", clampf(speed / 12.0, 0.45, 0.72))
+	if _is_sliding and _slide_length > 0.0:
+		_hold_slide_pose(delta)
+
+
+## Mientras dura el derrape la cápsula sigue agachada: el clip slide avanza hasta
+## slide_hold_ratio y queda quieto ahí (escala de tiempo 0). El último paso usa
+## la escala justa para caer en ese cuadro con cualquier framerate.
+func _hold_slide_pose(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	# Sin ese parámetro (un AnimationTree sin el nodo slide) no hay nada que sostener.
+	var clip_at: Variant = _tree.get("parameters/slide/current_position")
+	if typeof(clip_at) != TYPE_FLOAT:
+		return
+	var played := float(clip_at)
+	var left := _slide_length * slide_hold_ratio - played
+	_tree.set("parameters/slide_scale/scale", clampf(left / delta, 0.0, SLIDE_SPEED_SCALE))

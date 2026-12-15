@@ -6,8 +6,11 @@ extends Node3D
 ## Maneja el tinte del personaje, oculta el piso horneado SUELO del modelo y
 ## suma movimiento procedural al hijo Model: respiración, inclinación y
 ## rebote al moverse, estiramiento al saltar, aplastado al derrapar y la
-## caída de cara al morir (ignora la pausa). Ningún modelo trae animaciones:
-## todo es matemática de transformaciones, sin reservar memoria por frame.
+## caída de cara al morir (ignora la pausa). Ese movimiento es matemática de
+## transformaciones, sin reservar memoria por frame. Varios cuerpos traen
+## además clips propios que mueve su *_character.gd (correr, quieto, atacar,
+## derrapar); el que trae derrape propio (set_sliding) se agacha con ese clip
+## en vez de aplastarse.
 
 ## Prefijo del resource_name del material que recibe el tinte (el exportador
 ## de GLB agrega sufijos, p. ej. "Azul personaje.001"). Cada modelo nombra
@@ -51,11 +54,11 @@ const HIDDEN_NODE_NAME := "SUELO"
 @export var slope_damp_rate: float = 5.0
 
 @export_group("Derrape")
-## Escala Y durante el derrape (más plana que la cápsula: se lee mejor en la foca ancha).
+## Escala Y durante el derrape, solo en cuerpos sin clip de derrape propio (más plana que la cápsula: se lee mejor en la foca ancha).
 @export var slide_squash: float = 0.55
 ## Ensanchamiento en X/Z durante el aplastado (multiplicador).
 @export var slide_spread: float = 1.15
-## Inclinación de la nariz hacia abajo durante el derrape, en radianes.
+## Inclinación de la nariz hacia abajo durante el aplastado, en radianes.
 @export var slide_pitch: float = 0.22
 
 @export_group("Suavizado")
@@ -227,8 +230,8 @@ func _process(delta: float) -> void:
 	_slope = _slope.lerp(_slope_target(), _damp(slope_damp_rate, delta))
 	_stretch = lerpf(_stretch, target_stretch, smoothing)
 	_bob = lerpf(_bob, bob_amount * speed_factor, smoothing)
-	# Ratio 0.5 (la cápsula agachada) da el aplastado completo; si el personaje
-	# trae su propia animación de derrape, no lo aplastamos.
+	# Ratio 0.5 (la cápsula agachada) da el aplastado completo. Un cuerpo con
+	# derrape propio no se aplasta: su clip lo deja agachado hasta el final.
 	var target_squash := 0.0 if _slide_body != null else clampf((1.0 - _slide_ratio) * 2.0, 0.0, 1.0)
 	_squash_blend = lerpf(_squash_blend, target_squash,
 			_damp(squash_damp_rate, delta))
