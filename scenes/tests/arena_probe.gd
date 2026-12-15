@@ -255,7 +255,15 @@ const RUN_END_QUIT_FRAMES: int = 2
 var _run_end_left: int = -1
 var _run_ended_at: float = -1.0
 
+## Cada cuántos frames dibujados sale la línea `frame N ...` (2 s con
+## --fixed-fps 60). Son los frames que cuenta --quit-after, no ticks de
+## física: así verificar.sh espera frames / 120 líneas a cualquier ritmo de física.
+const REPORT_EVERY_FRAMES: int = 120
+
+## Ticks de física desde el arranque.
 var _frames: int = 0
+## Frames dibujados desde el arranque: los mismos que cuenta --quit-after.
+var _drawn_frames: int = 0
 var _walking: bool = true
 ## Adónde camina el recorrido. INF = todavía no eligió ninguno (y no ZERO: el
 ## origen es un punto válido, y ahí se abre el portal de la arena de un jefe).
@@ -915,6 +923,21 @@ func _exit_tree() -> void:
 
 
 
+## La línea `frame N ...`: verificar.sh las cuenta para saber que la corrida
+## llegó al final y lee level= de la última. Solo se le AGREGAN campos al
+## final, nunca se reordena.
+func _report_progress() -> void:
+	print(("frame %d paused=%s run_time=%.1f active=%s enemies=%d level=%d"
+			+ " airborne=%d explored=%.2f possessed=%d/%d") % [
+			_drawn_frames, get_tree().paused, RunState.run_time, RunState.run_active,
+			get_tree().get_node_count_in_group("enemies"), RunState.level,
+			_airborne_total, _explored_fraction(),
+			get_tree().get_node_count_in_group(&"possessed"), _possession_cap()])
+	_sample_blocked_hits()
+	_bounty_chests_max = maxi(_bounty_chests_max,
+			EnemyBase.unopened_bounty_chests(get_tree()))
+
+
 func _sample_blocked_hits() -> void:
 	var lead := _lead_player()
 	if lead == null:
@@ -1049,6 +1072,9 @@ func _process(_delta: float) -> void:
 	_perf.tick()
 	if _mini_probe != null:
 		_mini_probe.frame()
+	_drawn_frames += 1
+	if _drawn_frames % REPORT_EVERY_FRAMES == 0:
+		_report_progress()
 
 
 func _physics_process(delta: float) -> void:
@@ -1083,18 +1109,6 @@ func _physics_process(delta: float) -> void:
 	_boss_probe.tick(delta, _frames)
 	_mini_probe.tick(delta, _frames)
 	_trip.tick(_frames)
-	if _frames % 120 == 0:
-		# Solo se le AGREGAN campos al final, nunca se reordena: verificar.sh lee
-		# level= de la última de estas líneas.
-		print(("frame %d paused=%s run_time=%.1f active=%s enemies=%d level=%d"
-				+ " airborne=%d explored=%.2f possessed=%d/%d") % [
-				_frames, get_tree().paused, RunState.run_time, RunState.run_active,
-				get_tree().get_node_count_in_group("enemies"), RunState.level,
-				_airborne_total, _explored_fraction(),
-				get_tree().get_node_count_in_group(&"possessed"), _possession_cap()])
-		_sample_blocked_hits()
-		_bounty_chests_max = maxi(_bounty_chests_max,
-				EnemyBase.unopened_bounty_chests(get_tree()))
 	var card_ui_open := false
 	for node: Node in get_tree().get_nodes_in_group("upgrade_ui"):
 		var ui := node as CanvasLayer

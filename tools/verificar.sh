@@ -622,8 +622,9 @@ for ARENA in HollowWoods AshDunes Gloomfen; do
 		continue
 	fi
 
-	# El harness imprime "frame N ..." cada 120 frames; la última debe
-	# alcanzar el total pedido, si no la corrida murió o se colgó antes.
+	# El harness imprime "frame N ..." cada 120 frames dibujados, los mismos
+	# que cuenta --quit-after (no ticks de física); la última debe alcanzar el
+	# total pedido, si no la corrida murió o se colgó antes.
 	REPORTES=$(grep -c '^frame ' "$LOG")
 	ESPERADO=$(( FRAMES / 120 ))
 	if [ "$REPORTES" -lt "$ESPERADO" ]; then
