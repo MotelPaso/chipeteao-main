@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel.gd" id="1_settings"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/focus_rows.gd" id="focus_rows"]
+[ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/display_rows.gd" id="display_rows"]
 
 [sub_resource type="FontVariation" id="FontVariation_section"]
 base_font = ExtResource("font_display")
@@ -25,40 +26,58 @@ anchor_bottom = 1.0
 [node name="Panel" type="PanelContainer" parent="Center"]
 unique_name_in_owner = true
 
-[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
-script = ExtResource("focus_rows")
+[node name="Layout" type="VBoxContainer" parent="Center/Panel"]
 theme_override_constants/separation = 12
 
-[node name="TitleLabel" type="Label" parent="Center/Panel/VBox"]
+[node name="TitleLabel" type="Label" parent="Center/Panel/Layout"]
 editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
 horizontal_alignment = 1
 text = "AJUSTES"
 
-[node name="SoundHeader" type="VBoxContainer" parent="Center/Panel/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Layout"]
+unique_name_in_owner = true
+editor_description = "El alto lo fija settings_panel.gd (max_height_ratio del Inspector de la raíz): todas las filas si caben en la pantalla; si no, se desplazan siguiendo el foco."
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="RowsPad" type="MarginContainer" parent="Center/Panel/Layout/Scroll"]
+unique_name_in_owner = true
+editor_description = "Aire para la banda de foco de FocusRows, que sobresale de la fila (band_padding de VBox); el ScrollContainer recortaría lo que salga de su borde."
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad"]
+script = ExtResource("focus_rows")
+theme_override_constants/separation = 12
+
+[node name="SoundHeader" type="VBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 4
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/SoundHeader"]
+[node name="Label" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SoundHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
 theme_override_font_sizes/font_size = 16
 text = "SONIDO"
 
-[node name="Rule" type="ColorRect" parent="Center/Panel/VBox/SoundHeader"]
+[node name="Rule" type="ColorRect" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SoundHeader"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
 color = Color(0.082, 0.075, 0.102, 0.6)
 
-[node name="SfxRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="SfxRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="SfxLabel" type="Label" parent="Center/Panel/VBox/SfxRow"]
+[node name="SfxLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SfxRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Volumen de efectos"
 
-[node name="SfxSlider" type="HSlider" parent="Center/Panel/VBox/SfxRow"]
+[node name="SfxSlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SfxRow"]
 unique_name_in_owner = true
 editor_description = "min_value y max_value los fija settings_panel.gd con VOLUME_MIN / VOLUME_MAX (0-100); cambiarlos aquí no tiene efecto."
 custom_minimum_size = Vector2(240, 0)
@@ -66,7 +85,7 @@ size_flags_vertical = 4
 max_value = 100.0
 value = 100.0
 
-[node name="SfxValue" type="Label" parent="Center/Panel/VBox/SfxRow"]
+[node name="SfxValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SfxRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
@@ -74,16 +93,16 @@ theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
 
-[node name="AmbientRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="AmbientRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="AmbientLabel" type="Label" parent="Center/Panel/VBox/AmbientRow"]
+[node name="AmbientLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/AmbientRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Volumen ambiente"
 
-[node name="AmbientSlider" type="HSlider" parent="Center/Panel/VBox/AmbientRow"]
+[node name="AmbientSlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/AmbientRow"]
 unique_name_in_owner = true
 editor_description = "min_value y max_value los fija settings_panel.gd con VOLUME_MIN / VOLUME_MAX (0-100); cambiarlos aquí no tiene efecto."
 custom_minimum_size = Vector2(240, 0)
@@ -91,7 +110,7 @@ size_flags_vertical = 4
 max_value = 100.0
 value = 100.0
 
-[node name="AmbientValue" type="Label" parent="Center/Panel/VBox/AmbientRow"]
+[node name="AmbientValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/AmbientRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
@@ -99,16 +118,16 @@ theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
 
-[node name="MusicRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="MusicRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="MusicLabel" type="Label" parent="Center/Panel/VBox/MusicRow"]
+[node name="MusicLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/MusicRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Volumen de música"
 
-[node name="MusicSlider" type="HSlider" parent="Center/Panel/VBox/MusicRow"]
+[node name="MusicSlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/MusicRow"]
 unique_name_in_owner = true
 editor_description = "min_value y max_value los fija settings_panel.gd con VOLUME_MIN / VOLUME_MAX (0-100); cambiarlos aquí no tiene efecto."
 custom_minimum_size = Vector2(240, 0)
@@ -116,7 +135,7 @@ size_flags_vertical = 4
 max_value = 100.0
 value = 100.0
 
-[node name="MusicValue" type="Label" parent="Center/Panel/VBox/MusicRow"]
+[node name="MusicValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/MusicRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
@@ -124,30 +143,30 @@ theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "100%"
 
-[node name="ControlsHeader" type="VBoxContainer" parent="Center/Panel/VBox"]
+[node name="ControlsHeader" type="VBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 4
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/ControlsHeader"]
+[node name="Label" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/ControlsHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
 theme_override_font_sizes/font_size = 16
 text = "CONTROLES"
 
-[node name="Rule" type="ColorRect" parent="Center/Panel/VBox/ControlsHeader"]
+[node name="Rule" type="ColorRect" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/ControlsHeader"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
 color = Color(0.082, 0.075, 0.102, 0.6)
 
-[node name="SensitivityRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="SensitivityRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="SensitivityLabel" type="Label" parent="Center/Panel/VBox/SensitivityRow"]
+[node name="SensitivityLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SensitivityRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Sensibilidad del mouse"
 
-[node name="SensitivitySlider" type="HSlider" parent="Center/Panel/VBox/SensitivityRow"]
+[node name="SensitivitySlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SensitivityRow"]
 unique_name_in_owner = true
 editor_description = "min_value y max_value los fija settings_panel.gd desde SaveData.MIN_MOUSE_SENSITIVITY / MAX_MOUSE_SENSITIVITY (0.3-2.0), que también acotan el valor guardado; cambiarlos aquí no tiene efecto."
 custom_minimum_size = Vector2(240, 0)
@@ -157,7 +176,7 @@ max_value = 2.0
 step = 0.05
 value = 1.0
 
-[node name="SensitivityValue" type="Label" parent="Center/Panel/VBox/SensitivityRow"]
+[node name="SensitivityValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SensitivityRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(56, 0)
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
@@ -165,147 +184,281 @@ theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 text = "1.00x"
 
-[node name="ScreenHeader" type="VBoxContainer" parent="Center/Panel/VBox"]
+[node name="ScreenHeader" type="VBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 4
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/ScreenHeader"]
+[node name="Label" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/ScreenHeader"]
 theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
 theme_override_fonts/font = SubResource("FontVariation_section")
 theme_override_font_sizes/font_size = 16
 text = "PANTALLA"
 
-[node name="Rule" type="ColorRect" parent="Center/Panel/VBox/ScreenHeader"]
+[node name="Rule" type="ColorRect" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/ScreenHeader"]
 custom_minimum_size = Vector2(0, 1)
 mouse_filter = 2
 color = Color(0.082, 0.075, 0.102, 0.6)
 
-[node name="FullscreenRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="WindowRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="FullscreenLabel" type="Label" parent="Center/Panel/VBox/FullscreenRow"]
-custom_minimum_size = Vector2(200, 0)
+[node name="WindowLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/WindowRow"]
+custom_minimum_size = Vector2(180, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
-text = "Pantalla completa"
+text = "Modo de pantalla"
 
-[node name="FullscreenCheck" type="CheckButton" parent="Center/Panel/VBox/FullscreenRow"]
+[node name="WindowButtons" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/WindowRow"]
+theme_override_constants/separation = 8
+
+[node name="WindowWindowed" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/WindowRow/WindowButtons"]
 unique_name_in_owner = true
-size_flags_horizontal = 10
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "Ventana"
 
-[node name="HdrRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="WindowBorderless" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/WindowRow/WindowButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "Sin bordes"
+
+[node name="WindowExclusive" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/WindowRow/WindowButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "Completa"
+
+[node name="SyncRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="HdrLabel" type="Label" parent="Center/Panel/VBox/HdrRow"]
+[node name="SyncLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SyncRow"]
+custom_minimum_size = Vector2(180, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "Sincronización"
+
+[node name="SyncButtons" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SyncRow"]
+theme_override_constants/separation = 8
+
+[node name="SyncVsync" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SyncRow/SyncButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "VSync"
+
+[node name="SyncVrr" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SyncRow/SyncButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "VRR"
+
+[node name="SyncUncapped" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/SyncRow/SyncButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "Sin tope"
+
+[node name="HdrRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+theme_override_constants/separation = 16
+
+[node name="HdrLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "HDR automático"
 
-[node name="HdrCheck" type="CheckButton" parent="Center/Panel/VBox/HdrRow"]
+[node name="HdrCheck" type="CheckButton" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrRow"]
 unique_name_in_owner = true
 size_flags_horizontal = 10
 
-[node name="FpsRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="HdrWhiteRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+unique_name_in_owner = true
+editor_description = "Solo se ve mientras el juego se ve en HDR (display_rows.gd)."
 theme_override_constants/separation = 16
 
-[node name="FpsLabel" type="Label" parent="Center/Panel/VBox/FpsRow"]
+[node name="HdrWhiteLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrWhiteRow"]
+custom_minimum_size = Vector2(200, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "Brillo HDR"
+
+[node name="HdrWhiteSlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrWhiteRow"]
+unique_name_in_owner = true
+editor_description = "Rango y paso los fija display_rows.gd (SaveData.MIN/MAX_HDR_PAPER_WHITE y white_step); la primera muesca es Auto. Cambiarlos aquí no tiene efecto."
+custom_minimum_size = Vector2(224, 0)
+size_flags_vertical = 4
+
+[node name="HdrWhiteValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrWhiteRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
+text = "Auto"
+
+[node name="HdrPeakRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+unique_name_in_owner = true
+editor_description = "Solo se ve mientras el juego se ve en HDR (display_rows.gd)."
+theme_override_constants/separation = 16
+
+[node name="HdrPeakLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrPeakRow"]
+custom_minimum_size = Vector2(200, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "Pico HDR"
+
+[node name="HdrPeakSlider" type="HSlider" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrPeakRow"]
+unique_name_in_owner = true
+editor_description = "Rango y paso los fija display_rows.gd (SaveData.MIN/MAX_HDR_PEAK y peak_step); la primera muesca es Auto. Cambiarlos aquí no tiene efecto."
+custom_minimum_size = Vector2(224, 0)
+size_flags_vertical = 4
+
+[node name="HdrPeakValue" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/HdrPeakRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
+text = "Auto"
+
+[node name="OledRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+theme_override_constants/separation = 16
+
+[node name="OledLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/OledRow"]
+custom_minimum_size = Vector2(200, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "Cuidado OLED"
+
+[node name="OledCheck" type="CheckButton" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/OledRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 10
+
+[node name="FpsRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+theme_override_constants/separation = 16
+
+[node name="FpsLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/FpsRow"]
 custom_minimum_size = Vector2(200, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Mostrar FPS"
 
-[node name="FpsCheck" type="CheckButton" parent="Center/Panel/VBox/FpsRow"]
+[node name="FpsCheck" type="CheckButton" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/FpsRow"]
 unique_name_in_owner = true
 size_flags_horizontal = 10
 
-[node name="GroundRow" type="HBoxContainer" parent="Center/Panel/VBox"]
-theme_override_constants/separation = 16
+[node name="GraphicsHeader" type="VBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+theme_override_constants/separation = 4
 
-[node name="GroundLabel" type="Label" parent="Center/Panel/VBox/GroundRow"]
-custom_minimum_size = Vector2(200, 0)
-theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+[node name="Label" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/GraphicsHeader"]
+theme_override_colors/font_color = Color(0.576, 0.69, 0.671, 1)
+theme_override_fonts/font = SubResource("FontVariation_section")
 theme_override_font_sizes/font_size = 16
-text = "Pasto y piedras"
+text = "GRÁFICOS"
 
-[node name="GroundCheck" type="CheckButton" parent="Center/Panel/VBox/GroundRow"]
-unique_name_in_owner = true
-size_flags_horizontal = 10
+[node name="Rule" type="ColorRect" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/GraphicsHeader"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(0.082, 0.075, 0.102, 0.6)
 
-[node name="QualityRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="QualityRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="QualityLabel" type="Label" parent="Center/Panel/VBox/QualityRow"]
+[node name="QualityLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/QualityRow"]
 custom_minimum_size = Vector2(180, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Calidad gráfica"
 
-[node name="QualityButtons" type="HBoxContainer" parent="Center/Panel/VBox/QualityRow"]
+[node name="QualityButtons" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/QualityRow"]
 theme_override_constants/separation = 8
 
-[node name="QualityHigh" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
+[node name="QualityHigh" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Alta"
 
-[node name="QualityMedium" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
+[node name="QualityMedium" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Media"
 
-[node name="QualityLow" type="Button" parent="Center/Panel/VBox/QualityRow/QualityButtons"]
+[node name="QualityLow" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/QualityRow/QualityButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 17
 toggle_mode = true
 text = "Baja"
 
-[node name="UpscaleRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="UpscaleRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
 theme_override_constants/separation = 16
 
-[node name="UpscaleLabel" type="Label" parent="Center/Panel/VBox/UpscaleRow"]
+[node name="UpscaleLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow"]
 custom_minimum_size = Vector2(180, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
 theme_override_font_sizes/font_size = 16
 text = "Reescalado"
 
-[node name="UpscaleButtons" type="HBoxContainer" parent="Center/Panel/VBox/UpscaleRow"]
+[node name="UpscaleButtons" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow"]
 theme_override_constants/separation = 8
 
-[node name="UpscaleAuto" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
+[node name="UpscaleAuto" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Auto"
 
-[node name="UpscaleQuality" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
+[node name="UpscaleQuality" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Calidad"
 
-[node name="UpscaleBalanced" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
+[node name="UpscaleBalanced" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Equilibrado"
 
-[node name="UpscalePerformance" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
+[node name="UpscalePerformance" type="Button" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Rendimiento"
 
-[node name="BackButton" type="Button" parent="Center/Panel/VBox"]
+[node name="GroundRow" type="HBoxContainer" parent="Center/Panel/Layout/Scroll/RowsPad/VBox"]
+theme_override_constants/separation = 16
+
+[node name="GroundLabel" type="Label" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/GroundRow"]
+custom_minimum_size = Vector2(200, 0)
+theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
+theme_override_font_sizes/font_size = 16
+text = "Pasto y piedras"
+
+[node name="GroundCheck" type="CheckButton" parent="Center/Panel/Layout/Scroll/RowsPad/VBox/GroundRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 10
+
+[node name="BackButton" type="Button" parent="Center/Panel/Layout"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 theme_override_font_sizes/font_size = 20
 text = "Volver"
+
+[node name="DisplayRows" type="Node" parent="."]
+editor_description = "Filas de PANTALLA (modo, sincronización, HDR, Brillo y Pico HDR, Cuidado OLED): sus textos y ayudas están en el Inspector de este nodo."
+script = ExtResource("display_rows")

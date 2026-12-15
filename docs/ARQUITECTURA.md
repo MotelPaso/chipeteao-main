@@ -2062,26 +2062,92 @@ con otro renderizador el juego queda en Auto y el panel muestra esas opciones
 apagadas. La línea `Graphics:` imprime la escala real del raíz, así que con
 reescalado temporal dice 0.67, 0.59 o 0.50.
 
+**Pantalla** (el nodo Display del autoload Settings: `DisplayOptions`,
+`scripts/systems/autoloads/settings_apply/display_options.gd`, creado desde
+`scenes/systems/DisplayOptions.tscn`; `Settings` guarda cada ajuste en
+`SaveData` y le pide aplicarlo, y conserva `hdr_available()`, `hdr_active()`,
+`viewport_image()` y la señal `hdr_changed` con los mismos nombres). Lo que la
+línea de comandos fija gana al arrancar: si VSync o `Engine.max_fps` no son los
+de `project.godot` (`--disable-vsync`, `--max-fps`) no se aplica la
+sincronización guardada, y si el modo de ventana no es el del proyecto
+(`--fullscreen`) no se toca; cambiar el ajuste en el panel sí lo aplica. Sin
+ventana (headless) no se toca nada de esto.
+
+**Modo de pantalla** (Ajustes → «Modo de pantalla»: Ventana, Sin bordes,
+Completa; `SaveData.fullscreen` y `SaveData.fullscreen_exclusive`, guardados
+como `settings.fullscreen` y `settings.fullscreen_exclusive`): Sin bordes es
+`WINDOW_MODE_FULLSCREEN`, que en Windows Godot hace 2 px más alta que la
+pantalla (medido: 3840x2162 en una de 3840x2160) para que Windows la siga
+componiendo como una ventana más; Completa es
+`WINDOW_MODE_EXCLUSIVE_FULLSCREEN`, que calza exacto con la pantalla: Windows
+la trata como pantalla completa (menos latencia) y activa el G-Sync «solo
+pantalla completa», el que NVIDIA trae por defecto. En el G80SH a 4K dio más
+FPS que Sin bordes en cada par medido, aunque el calor del portátil mueve
+mucho las cifras. Un guardado nuevo usa Completa cuando pide pantalla completa, y
+el modo feria siempre va a pantalla completa (la exclusiva si el guardado dice
+ventana). Log: `Graphics: window mode=%d size=%s screen=%s`.
+
+**Sincronización** (Ajustes → «Sincronización»: VSync, VRR, Sin tope;
+`SaveData.sync_mode`, guardado como `settings.sync_mode`, VSync por defecto):
+VSync deja `VSYNC_ENABLED` y sin tope (`Engine.max_fps = 0`); VRR, para
+pantallas G-Sync o FreeSync, deja VSync y topa los FPS un poco bajo la tasa de
+refresco de la pantalla de la ventana (`screen_get_refresh_rate`), con
+`vrr_frame_margin_ms` más por imagen que un refresco (240 Hz → 223 FPS), así
+el VRR nunca toca el techo donde el VSync frena y suma latencia; Sin tope
+apaga VSync y tope. La revisión de la pantalla (`poll_seconds`) recalcula el
+tope si la ventana pasa a una pantalla con otra tasa. Log:
+`Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f`. `project.godot` sigue
+con `application/run/max_fps=240`, que solo rige sin ventana (las pruebas) o
+con la sincronización de la línea de comandos.
+
 **HDR automático** (Ajustes → «HDR automático», `SaveData.hdr`, guardado como
-`settings.hdr`, encendido por defecto): `SettingsApply._refresh_hdr()` pide
+`settings.hdr`, encendido por defecto): `DisplayOptions.refresh_hdr()` pide
 salida HDR (`Window.hdr_output_requested` del raíz) solo si
 `hdr_available()`: la plataforma la trae (`FEATURE_HDR_OUTPUT`) y la pantalla
 de la ventana la admite ahora (`window_is_hdr_output_supported()`). En Windows
-eso exige el HDR de Windows activado y el driver D3D12 (Godot 4.7 no saca HDR
-con Vulkan en Windows; el proyecto usa Vulkan por defecto, así que hay que
-lanzar con `--rendering-driver d3d12` o poner
-`rendering/rendering_device/driver.windows="d3d12"`); en Mac, Metal en una
-pantalla EDR. En una pantalla SDR no se pide nada, porque pedir HDR obliga al
-raíz a dibujar el 2D en lineal. Se revisa cada `HDR_POLL_SECONDS` (2 s) y con
-`output_max_linear_value_changed`. Mientras la ventana saca HDR de verdad
-(`_hdr_look`), cada `WorldEnvironment` que dibuja el raíz pasa de Filmic (que
-no aprovecha HDR) a AgX con `HDR_AGX_EXPOSURE_SCALE`, `HDR_AGX_CONTRAST` y
-`HDR_AGX_WHITE`, que dejan los medios tonos como con Filmic; el tonemap
-original queda en la meta `sdr_tonemap` y vuelve exacto al apagar. Las
-arenas que entran después lo reciben por `node_added`, y las vistas de
-pantalla dividida reciben `use_hdr_2d`. Los retratos 3D de los menús siguen en
-SDR. Al arrancar se imprime `Graphics: hdr_supported=%s driver=%s` y en cada
-cambio `Graphics: hdr=%s max_linear=%.2f` (y la señal `hdr_changed`, que usa el panel).
+eso exige el HDR de Windows activado y el driver D3D12, que es el del proyecto
+en Windows (`rendering/rendering_device/driver.windows="d3d12"`; Godot 4.7 no
+saca HDR con Vulkan en Windows, y si D3D12 falla Godot cae a Vulkan solo). Mac
+sigue con Metal (pantallas EDR) y Linux con Vulkan. Medido en el G80SH a 4K:
+D3D12 cuesta ~13 % por imagen con 4 jugadores y nada medible en solitario; el
+HDR en sí no cuesta nada medible. Para medir con Vulkan:
+`--rendering-driver vulkan`. En una pantalla SDR no se pide nada, porque pedir
+HDR obliga al raíz a dibujar el 2D en lineal. Se revisa cada `poll_seconds`
+(2 s) y con `output_max_linear_value_changed`. Mientras la ventana saca HDR de
+verdad (`hdr_active()`), cada `WorldEnvironment` que dibuja el raíz pasa de
+Filmic (que no aprovecha HDR) a AgX con `hdr_agx_exposure_scale`,
+`hdr_agx_contrast` y `hdr_agx_white`, que dejan los medios tonos como con
+Filmic (medido en el G80SH: mediana 0.165 contra 0.148 del blanco de
+referencia); el tonemap original queda en la meta `sdr_tonemap` y vuelve exacto
+al apagar. Las arenas que entran después lo reciben por `node_added`, y las
+vistas de pantalla dividida reciben `use_hdr_2d`. Los retratos 3D de los menús
+siguen en SDR. Al arrancar se imprime `Graphics: hdr_supported=%s driver=%s`
+y en cada cambio `Graphics: hdr=%s max_linear=%.2f` (y la señal `hdr_changed`,
+que usa el panel).
+
+**Brillo HDR** (Ajustes → «Brillo HDR» y «Pico HDR», visibles solo con HDR en
+uso; `SaveData.hdr_paper_white` y `SaveData.hdr_peak` en nits, 0 = Auto):
+`apply_hdr_calibration()` los pasa a
+`window_set_hdr_output_reference_luminance` y
+`window_set_hdr_output_max_luminance` (-1 = Auto: el blanco sigue el «brillo
+del contenido SDR» de Windows y el pico es el que informa la pantalla). El
+margen HDR es pico ÷ blanco (`output_max_linear_value`), y AgX multiplica su
+blanco por ese margen. En el G80SH con Auto, Windows informa 280 nits de
+blanco y 450 de pico: solo 1.61 de margen; bajar el blanco o subir el pico (si
+el monitor está en su modo de pico alto) lo agranda. Log:
+`Graphics: hdr_luminance white=%.0f peak=%.0f max_linear=%.2f`.
+
+**Cuidado OLED** (Ajustes → «Cuidado OLED», `SaveData.oled_care`, apagado por
+defecto): `DisplayOptions` anota el último toque del jugador (tecla, botón,
+mouse que se mueve más de `mouse_wake_pixels`, palanca sobre
+`stick_wake_deadzone`) y lo da en `DisplayOptions.idle_seconds()`. Sin tocar
+nada, `HudIdleDim` (nodo IdleDim de `HUD.tscn`, un `CanvasModulate` que solo
+tiñe la capa del HUD) baja el brillo del HUD a los 20 s, y `ScreenIdleDim`
+(nodo IdleDim de `DisplayOptions.tscn`, capa 110) oscurece toda la pantalla a
+los 90 s, menús y pausa incluidos; cualquier toque los devuelve. No hay
+desplazamiento de píxeles: el `offset` de la capa del HUD es del terremoto (y
+los soaks lo exigen en cero), y el monitor ya mueve los píxeles por su cuenta.
+Log: `Display: idle dim=%s`.
 
 ## La horda en PCs modestos
 
@@ -2666,5 +2732,5 @@ hold: at=… window=A-Bs arrivals=N` por ventana de 20 s desde el segundo 10
 - **Una sola fuente de verdad por valor.** Un script usado por una sola escena no lleva overrides en esa escena: el valor vive en el default del script, así editar el script siempre funciona. Los valores por instancia (la vida de cada enemigo, el scatter de cada mapa, el horario de jefes por arena, las escenas del spawner) viven en cada escena. **Nunca dejes que `_ready` pise un valor del Inspector**: si el código lo sobreescribe, editarlo en la escena no hace nada. Antes de mover un `@export` de sitio, comprueba qué `.tscn` lo overridea: las tres arenas overridean el `EnemySpawner`.
 - **Cada catálogo dice en su cabecera qué campos son llaves** («NUNCA las cambies») y cuáles se pueden cambiar libremente. Los ids de personaje son `snake_case` (el lint `id_format` lo exige en todo catálogo); renombrar uno exige una fila en `SaveData.ID_ALIASES` para que los guardados viejos no lo pierdan.
 - **Nada de números sueltos.** Un `0.5` repetido en dos archivos es la forma en que dos copias del mismo cálculo se separan: si es diseño, es un `@export` (regla de arriba); si no, una `const` con nombre.
-- **Logs de una línea** en eventos clave — son la interfaz de verificación de los soaks headless, van **en inglés** y se conservan. Inventario actual: `Run ended:`, `Meta saved:`, `Save recovered from backup:`, `Boss spawned:`, `Boss omen:`, `Boss arena:`, `Boss lucky blocks dropped:`, `Elite chest dropped:`, `Horde:`, `Sky event:`, `Chest opened:`, `Altar charged:`, `Altar left:`, `Altar placed:`, `Demonic altar used:`, `Demonic pact:`, `Spawn skipped:`, `Stage advanced:`, `Stage sweep:`, `Stage carry:`, `Stage gate:`, `Stage boss slain:`, `Exit portal opened`, `Portal used: exit`, `Pseudo-infinite:`, `Run stages:`, `Terrain built:`, `Probe legs:`, `Greed shrine:`, `Roulette spun:`, `Spring used:`, `Portal used:`, `Portals placed:`, `Weapon evolved:`, `Weapon ascended:`, `Pet joined:`, `Secret miniboss awakened:`, `Secret boss slain:`, `Arena mask:`, `Rock formations:`, `Ground cover:`, `Start layout:`, `Daily run scored:`, `Void rescue:`, `Power-up picked:`, `Power-up dropped:`, `Star roam:`, `Flight landing:`, `Pet box opened:`, `Vendor arrived:`, `Vendor sold:`, `Time stop:`, `Immortal blocked:`, `Weather started:`, `Weather ended:`, `Disaster:`, `Event altar used:`, `Possessed spawned:`, `Possessed expired:`, `Belt bolt:`, `Saiyan aura:`, `Zenkai triggered:`, `Lucky block:`, `Relief layout:`, `Relief dressing:`, `Save path overridden:`, `Save migrated:`, `Player revived:`, `Vendor buyer:`, `Elite chest capped:`, `Graphics:`, `Skirmisher degenerate aim:`. Al crear un evento mayor, añade el tuyo con el mismo formato. Las líneas de los harness van aparte y también se conservan (`tools/verificar.sh` greppea `Probe fog:`, `Probe bounty chests:`, `Catalog lint:` y `UiProbe:`; las otras se leen a mano al revisar un soak): `Probe legs:`, `Probe fog:` (incluida su forma `Probe fog: skipped`), `Probe: run ended`, `Mask sweep:`, `Map overlay:`, `Time stop:`, `Immortal blocked:`, `HUD offset:`, `Party:`, `Party pets:`, `Points sources:`, `Catalog lint:`, `UiProbe:`, `Swap menu:`, `Saiyan boons:`, `Time stop worms:`, `Probe bounty chests:`, `Perf` (y `Perf summary:`, del `PerfMeter`), `World digest:`, `Hell skip:`, `Ground slope:`, `Relief graph:`, `Relief sweep:` (y `Relief sweep detail:`), `Probe relief:`, `Probe hold:`. `tools/verificar.sh` también greppea `Relief sweep:` y `Probe relief:`. Del viaje sin vuelta de un jefe de etapa (los lee `revisar_mythos`): `Boss cinematic: shot=… blocking=… view=…` (y `blocked_by=`), `Boss cinematic: journey over`, `BossSchedule: stage boss trip gave up`, `Probe trip loot:`, `Probe trip loot paid:`, `Probe trip seeded loot:`, `Probe trip party:`, `Probe trip world:`, `Probe trip field:` (y `Probe trip field detail:`), `Probe trip dawn:`, `Probe trip hell:` (y `detail`), `Probe trip braziers:`, `Probe trip frames:`, `Probe trip drops:`, `Probe trip portal:`, `Probe trip credit:`, `Probe trip leftovers:`, `Probe portal wait:`, `Probe sky: tag=reborn|charred`, `Probe field portal:`.
+- **Logs de una línea** en eventos clave — son la interfaz de verificación de los soaks headless, van **en inglés** y se conservan. Inventario actual: `Run ended:`, `Meta saved:`, `Save recovered from backup:`, `Boss spawned:`, `Boss omen:`, `Boss arena:`, `Boss lucky blocks dropped:`, `Elite chest dropped:`, `Horde:`, `Sky event:`, `Chest opened:`, `Altar charged:`, `Altar left:`, `Altar placed:`, `Demonic altar used:`, `Demonic pact:`, `Spawn skipped:`, `Stage advanced:`, `Stage sweep:`, `Stage carry:`, `Stage gate:`, `Stage boss slain:`, `Exit portal opened`, `Portal used: exit`, `Pseudo-infinite:`, `Run stages:`, `Terrain built:`, `Probe legs:`, `Greed shrine:`, `Roulette spun:`, `Spring used:`, `Portal used:`, `Portals placed:`, `Weapon evolved:`, `Weapon ascended:`, `Pet joined:`, `Secret miniboss awakened:`, `Secret boss slain:`, `Arena mask:`, `Rock formations:`, `Ground cover:`, `Start layout:`, `Daily run scored:`, `Void rescue:`, `Power-up picked:`, `Power-up dropped:`, `Star roam:`, `Flight landing:`, `Pet box opened:`, `Vendor arrived:`, `Vendor sold:`, `Time stop:`, `Immortal blocked:`, `Weather started:`, `Weather ended:`, `Disaster:`, `Event altar used:`, `Possessed spawned:`, `Possessed expired:`, `Belt bolt:`, `Saiyan aura:`, `Zenkai triggered:`, `Lucky block:`, `Relief layout:`, `Relief dressing:`, `Save path overridden:`, `Save migrated:`, `Player revived:`, `Vendor buyer:`, `Elite chest capped:`, `Graphics:` (calidad, HDR, ventana, sincronización y brillo HDR), `Display: idle dim=`, `Skirmisher degenerate aim:`. Al crear un evento mayor, añade el tuyo con el mismo formato. Las líneas de los harness van aparte y también se conservan (`tools/verificar.sh` greppea `Probe fog:`, `Probe bounty chests:`, `Catalog lint:` y `UiProbe:`; las otras se leen a mano al revisar un soak): `Probe legs:`, `Probe fog:` (incluida su forma `Probe fog: skipped`), `Probe: run ended`, `Mask sweep:`, `Map overlay:`, `Time stop:`, `Immortal blocked:`, `HUD offset:`, `Party:`, `Party pets:`, `Points sources:`, `Catalog lint:`, `UiProbe:`, `Swap menu:`, `Saiyan boons:`, `Time stop worms:`, `Probe bounty chests:`, `Perf` (y `Perf summary:`, del `PerfMeter`), `World digest:`, `Hell skip:`, `Ground slope:`, `Relief graph:`, `Relief sweep:` (y `Relief sweep detail:`), `Probe relief:`, `Probe hold:`. `tools/verificar.sh` también greppea `Relief sweep:` y `Probe relief:`. Del viaje sin vuelta de un jefe de etapa (los lee `revisar_mythos`): `Boss cinematic: shot=… blocking=… view=…` (y `blocked_by=`), `Boss cinematic: journey over`, `BossSchedule: stage boss trip gave up`, `Probe trip loot:`, `Probe trip loot paid:`, `Probe trip seeded loot:`, `Probe trip party:`, `Probe trip world:`, `Probe trip field:` (y `Probe trip field detail:`), `Probe trip dawn:`, `Probe trip hell:` (y `detail`), `Probe trip braziers:`, `Probe trip frames:`, `Probe trip drops:`, `Probe trip portal:`, `Probe trip credit:`, `Probe trip leftovers:`, `Probe portal wait:`, `Probe sky: tag=reborn|charred`, `Probe field portal:`.
 - **Verificar antes de dar por hecho un cambio**: `tools/verificar.sh`. Un cambio que no pasa el import o ensucia el log de un soak no está terminado.

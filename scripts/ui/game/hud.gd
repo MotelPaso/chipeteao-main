@@ -10,7 +10,8 @@ extends CanvasLayer
 ## (%ViewWidgets) y co-op (%CoopHud con un PlayerPanel por vista y %SeamStrip,
 ## la franja de la partida sobre la costura). En solitario cada parte queda
 ## donde la pone HUD.tscn. Mientras haya una capa modal abierta (%ModalWatch)
-## el HUD se oculta.
+## el HUD se oculta. Con «Cuidado OLED», IdleDim (un HudIdleDim) le baja el
+## brillo tras un rato sin tocar nada.
 ##
 ## API por grupo: los demás sistemas llegan aquí con call_group("hud" o
 ## "boss_ui", "<método>", ...), es decir, por el NOMBRE del método. No cambies
