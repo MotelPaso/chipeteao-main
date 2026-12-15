@@ -1017,7 +1017,18 @@ números del RNG de la partida.
   `RoadLamps`, con un poste por farol). Devuelve su franja como claros, así
   ni un prop ni el pasto ni un círculo de piedras caen encima.
 - **El agua (`ReliefWaters`)**: el río es una cinta a nivel por tramo hondo
-  del cañón, con nenúfares y juncos lejos del puente. La **cascada** nace en
+  del cañón, con nenúfares y juncos lejos del puente. Su nivel queda
+  `RIVER_DEPTH` sobre el punto más alto del fondo (`WaterSheet.surface_level`); donde el
+  eje cruza la isla del lago (sube más de `ISLAND_RISE` sobre el canal de al
+  lado) se mide en el canal, así el lago es agua baja al fondo del pozo y la
+  isla asoma. El agua es solo malla, sin colisión: se camina por el fondo.
+  La lámina (`WaterSheet`, `scripts/world/run/scatter/relief_waters/`) es
+  una cuadrícula de celdas de `WATER_CELL` con color por vértice, opaca:
+  más oscura en el eje (`WATER_DEEP`) que en las paredes (`WATER_SHALLOW`) y
+  con una franja de espuma (`SHORE_FOAM`) en todo vértice en seco o vecino
+  de uno (orillas, pie de las paredes, isla). `water.tres` es blanco y toma
+  esos colores; el infierno de Mythos lo quema como cualquier malla con
+  color de vértice. La **cascada** nace en
   un manantial sobre el macizo, cae por su acantilado a una poza, cruza el
   llano y vuelve a caer al cañón; se busca a unos 40 m del puente, donde
   el macizo queda cerca y no hay una rampa, y si no cabe en ningún lado no
@@ -2081,7 +2092,14 @@ Mientras rige, la escala y el MSAA ya no salen de la calidad: el MSAA va
 apagado (FSR 2 y MetalFX traen su propio antialiasing temporal) y la calidad
 solo mueve las sombras del sol. `apply_graphics()` apaga el MSAA antes de
 poner el modo temporal y lo prende después de salir, porque MetalFX avisa si
-ve los dos juntos. Solo corre con Forward+ (`temporal_upscaler_available()`);
+ve los dos juntos; lo hace igual en el raíz y en cada vista de pantalla
+dividida (`_apply_view_quality`), así el co-op no paga MSAA bajo el
+reescalador ni se queda con el de la calidad anterior. La **primera vez** que
+una máquina usa MetalFX temporal, macOS compila sus kernels y el juego se
+congela cerca de un minuto (medido en un M5: 56-64 s; después queda en la
+caché de Metal y cada cambio cuesta 65-150 ms, unos 300 ms con 4 vistas).
+FSR 2 en frío tarda unos 2 s. No depende de nuestro código: para una
+muestra, dejar Auto o activar el modo temporal una vez antes de abrir. Solo corre con Forward+ (`temporal_upscaler_available()`);
 con otro renderizador el juego queda en Auto y el panel muestra esas opciones
 apagadas. La línea `Graphics:` imprime la escala real del raíz, así que con
 reescalado temporal dice 0.67, 0.59 o 0.50.

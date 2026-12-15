@@ -59,7 +59,8 @@ const VOLUME_MAX := 100.0
 @export var slider_grabber_hover_lighten: float = 0.25
 ## Ayuda de Calidad, Equilibrado y Rendimiento: con ellos la escala del 3D la
 ## fija el reescalado, y la calidad gráfica solo cambia las sombras del sol.
-@export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en los Mac con Apple Silicon). Mientras esté activo, la calidad gráfica solo cambia las sombras."
+## El ancho máximo de la ayuda está en cada botón (WrappedTooltipButton).
+@export_multiline var upscale_temporal_tooltip: String = "Dibuja el 3D a menor resolución y lo reconstruye con FSR 2 (MetalFX en Mac). Así, la calidad gráfica solo cambia las sombras."
 ## Ayuda de esas tres opciones cuando el juego no corre con Forward+.
 @export_multiline var upscale_unavailable_tooltip: String = "No disponible: el reescalado temporal necesita el renderizador Forward+."
 ## Ayuda de «HDR automático» mientras el juego se ve en HDR.

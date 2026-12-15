@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/fps_limit_row.gd" id="fps_limit_row"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/fps_limit_note.gd" id="fps_limit_note"]
 [ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="20_fit"]
+[ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/wrapped_tooltip_button.gd" id="wrapped_tooltip"]
 
 [sub_resource type="FontVariation" id="FontVariation_section"]
 base_font = ExtResource("font_display")
@@ -304,6 +305,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Calidad"
+script = ExtResource("wrapped_tooltip")
 
 [node name="UpscaleBalanced" type="Button" parent="Center/Panel/VBox/Columns/Right/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
@@ -311,6 +313,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Equilibrado"
+script = ExtResource("wrapped_tooltip")
 
 [node name="UpscalePerformance" type="Button" parent="Center/Panel/VBox/Columns/Right/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
@@ -318,6 +321,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Rendimiento"
+script = ExtResource("wrapped_tooltip")
 
 [node name="GroundRow" type="HBoxContainer" parent="Center/Panel/VBox/Columns/Right"]
 theme_override_constants/separation = 16
