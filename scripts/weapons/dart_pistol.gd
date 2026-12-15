@@ -32,6 +32,12 @@ extends WeaponBase
 @onready var _hit_sound: AudioStreamPlayer = $HitSound
 
 
+## Parada explícita, como AmbientBed: salir del árbol solo pausa el sonido, y
+## uno pausado al cerrar el juego queda sin liberar (ver _exit_tree de sfx.gd).
+func _exit_tree() -> void:
+	_hit_sound.stop()
+
+
 func fire(target: Node3D) -> void:
 	if projectile_scene == null:
 		push_warning("%s: projectile_scene not set" % name)
