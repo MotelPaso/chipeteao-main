@@ -19,7 +19,8 @@ extends Node
 ##     presagio llega antes que el jefe y el portal cuando ya murió).
 ##     Por último, con dos climas en la franja, que la lista de eventos y un
 ##     cartel largo entren enteros en el centro (o cortados con «…», nunca
-##     recortados por los bordes).
+##     recortados por los bordes); que ningún mapa de Tab ni línea entre
+##     vistas pise la franja y que el cartel lleve su ficha.
 ## También mide el costo por frame del HUD lleno.
 ##
 ## No es parte de tools/verificar.sh. Se corre a mano:
@@ -174,6 +175,7 @@ func _probe_case(window: Vector2i, players: int) -> void:
 		_check(where, screen)
 	else:
 		_check_views(where, screen, players)
+		_check_strip_clear(where)
 	var frame_ms := await _measure()
 	await _shoot("hud_%dx%d_p%d" % [window.x, window.y, players])
 	if players > 1:
@@ -385,6 +387,23 @@ func _check_views(where: String, screen: Rect2, players: int) -> void:
 	_check_strip(where, strip)
 	if not (_node("DifficultyChip") as Control).visible:
 		_fail(where, "DifficultyChip hidden with difficulty set")
+
+
+## Co-op: la franja queda a la vista con el mapa de Tab abierto (ningún mapa
+## ni línea entre vistas la pisa) y el cartel lleva su propia ficha.
+func _check_strip_clear(where: String) -> void:
+	var strip := _rect("SeamStrip")
+	for node: Node in get_tree().get_nodes_in_group(&"map_overlay"):
+		var overlay := (node as Control).get_global_rect()
+		if _touch(overlay, strip):
+			_fail(where, "map overlay %s covers the strip %s" % [overlay, strip])
+	for node: Node in _coop().get_children():
+		var line := node as ColorRect
+		if line != null and _touch(line.get_global_rect(), strip):
+			_fail(where, "divider %s crosses the strip %s" % [line.get_global_rect(), strip])
+	var announce := _node("AnnounceLabel") as Label
+	if not announce.has_theme_stylebox_override(&"normal"):
+		_fail(where, "AnnounceLabel has no backing in the strip")
 
 
 ## Co-op, segundo estado de la franja: el jefe sin plumas y la tarjeta de

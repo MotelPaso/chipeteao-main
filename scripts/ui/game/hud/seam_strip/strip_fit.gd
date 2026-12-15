@@ -3,9 +3,8 @@ extends RefCounted
 ## Ayudante de los avisos de la franja de co-op (AnnounceBanner y EventBurst):
 ## un texto de una línea que no cabe en el centro de la franja achica su letra
 ## hasta un mínimo; si ni así cabe, queda solo su cabeza («ECLIPSE — …» pasa a
-## «ECLIPSE», «¡TERREMOTO! …» a «¡TERREMOTO!»: el chip de clima ya dice el
-## resto) y, como último recurso, se corta con «…». Así nunca lo recorta el
-## centro por los dos lados.
+## «ECLIPSE», «¡TERREMOTO! …» a «¡TERREMOTO!») y, como último recurso, se
+## corta con «…». Así nunca lo recorta el centro por los dos lados.
 
 ## Dónde se corta un aviso para quedarse con su cabeza, en orden.
 const HEAD_BREAKS: Array[String] = [" — ", "! "]
@@ -14,11 +13,15 @@ const HEAD_BREAKS: Array[String] = [" — ", "! "]
 const SLACK: float = 6.0
 
 
-## Ancho en píxeles del lienzo de `text` con esa letra, contorno incluido.
+## Ancho en píxeles del lienzo de `text` con esa letra, contorno y ficha
+## incluidos (la ficha es el estilo "normal" del Label, si tiene).
 static func text_width(label: Label, text: String, font_size: int) -> float:
 	var font := label.get_theme_font(&"font")
 	var outline := float(label.get_theme_constant(&"outline_size"))
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x + outline
+	var box := label.get_theme_stylebox(&"normal")
+	var margins := box.get_minimum_size().x if box != null else 0.0
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x \
+			+ outline + margins
 
 
 ## Pone en `label` la letra más grande, entre `min_size` y `max_size`, con la

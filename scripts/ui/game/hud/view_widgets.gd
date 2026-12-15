@@ -77,9 +77,9 @@ func build(player_count: int, layout: CoopHud = null) -> void:
 	for slot in count:
 		var cell := SplitScreenView.cell_rect(slot, count)
 		var area := layout.safe_area(cell) if layout != null else cell
-		var inset := layout.strip_insets(cell).x if layout != null else 0.0
-		var minimap := _add_minimap(slot, area, count > 1, inset)
-		var overlay := _add_overlay(slot, cell)
+		var insets := layout.strip_insets(cell) if layout != null else Vector2.ZERO
+		var minimap := _add_minimap(slot, area, count > 1, insets.x)
+		var overlay := _add_overlay(slot, cell, insets)
 		# Con su mapa de Tab abierto, el minimapa de ese jugador sobra y se
 		# transparenta bajo los paneles. Por `modulate` y no por `visible`,
 		# que es de quien oculta el HUD.
@@ -171,10 +171,12 @@ func _add_minimap(slot: int, area: Rect2, coop: bool, inset: float) -> Minimap:
 	return minimap
 
 
-## El mapa de Tab de `slot`, del tamaño de su celda. Va en su propia
-## CanvasLayer (UiLayers.MAP_OVERLAY): dibuja SOBRE el HUD y bajo el selector
-## de cartas, y un Control no cruza capas.
-func _add_overlay(slot: int, cell: Rect2) -> MapOverlay:
+## El mapa de Tab de `slot`, del tamaño de su celda menos la franja de la
+## partida (`insets`: píxeles arriba y abajo, como CoopHud.strip_insets), así
+## nunca tapa el nivel, el reloj ni el cartel. Va en su propia CanvasLayer
+## (UiLayers.MAP_OVERLAY): dibuja SOBRE el HUD y bajo el selector de cartas,
+## y un Control no cruza capas.
+func _add_overlay(slot: int, cell: Rect2, insets: Vector2) -> MapOverlay:
 	var layer := CanvasLayer.new()
 	layer.layer = UiLayers.MAP_OVERLAY
 	add_child(layer)
@@ -184,6 +186,8 @@ func _add_overlay(slot: int, cell: Rect2) -> MapOverlay:
 	overlay.bag_strip = bag_strip
 	overlay.set_map(_map)
 	_anchor_to_cell(overlay, cell)
+	overlay.offset_top = insets.x
+	overlay.offset_bottom = -insets.y
 	layer.add_child(overlay)
 	_overlays.append(overlay)
 	return overlay
