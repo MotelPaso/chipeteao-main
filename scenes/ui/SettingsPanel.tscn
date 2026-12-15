@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel.gd" id="1_settings"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/focus_rows.gd" id="focus_rows"]
+[ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/wrapped_tooltip_button.gd" id="wrapped_tooltip"]
 
 [sub_resource type="FontVariation" id="FontVariation_section"]
 base_font = ExtResource("font_display")
@@ -289,6 +290,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Calidad"
+script = ExtResource("wrapped_tooltip")
 
 [node name="UpscaleBalanced" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
@@ -296,6 +298,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Equilibrado"
+script = ExtResource("wrapped_tooltip")
 
 [node name="UpscalePerformance" type="Button" parent="Center/Panel/VBox/UpscaleRow/UpscaleButtons"]
 unique_name_in_owner = true
@@ -303,6 +306,7 @@ custom_minimum_size = Vector2(82, 34)
 theme_override_font_sizes/font_size = 15
 toggle_mode = true
 text = "Rendimiento"
+script = ExtResource("wrapped_tooltip")
 
 [node name="BackButton" type="Button" parent="Center/Panel/VBox"]
 unique_name_in_owner = true

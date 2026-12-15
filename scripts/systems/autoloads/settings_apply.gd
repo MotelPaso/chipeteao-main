@@ -321,20 +321,25 @@ static func _apply_bus_volume(bus_name: StringName, value: float) -> void:
 ## Pública para el harness de soak, que apunta SaveData a su propio guardado
 ## después de que este autoload ya aplicó el del jugador.
 func apply_graphics() -> void:
-	var root := get_tree().root
-	# El orden importa en Mac: cada setter reconfigura los búferes, y MetalFX
-	# temporal con MSAA encendido avisa por consola. Al entrar al modo
-	# temporal se apaga el MSAA antes de cambiar el modo; al salir, el modo
-	# cambia antes de volver a prender el MSAA.
-	if uses_temporal_upscaler():
-		root.msaa_3d = msaa_3d() as Viewport.MSAA
-		apply_render_scale(root)
-	else:
-		apply_render_scale(root)
-		root.msaa_3d = msaa_3d() as Viewport.MSAA
+	_apply_view_quality(get_tree().root)
+	# Las vistas de pantalla dividida llevan su propio MSAA: sin esto
+	# seguirían con el de la calidad anterior (o con MSAA bajo FSR 2/MetalFX).
 	for node: Node in get_tree().get_nodes_in_group(WORLD_VIEW_GROUP):
-		apply_render_scale(node as Viewport)
+		_apply_view_quality(node as Viewport)
 	_apply_sun_shadows()
+
+
+## Escala 3D, reescalador y MSAA de un viewport. El orden importa en Mac:
+## cada setter reconfigura los búferes, y MetalFX temporal con MSAA encendido
+## avisa por consola. Al entrar al modo temporal se apaga el MSAA antes de
+## cambiar el modo; al salir, el modo cambia antes de volver a prender el MSAA.
+static func _apply_view_quality(viewport: Viewport) -> void:
+	if uses_temporal_upscaler():
+		viewport.msaa_3d = msaa_3d() as Viewport.MSAA
+		apply_render_scale(viewport)
+	else:
+		apply_render_scale(viewport)
+		viewport.msaa_3d = msaa_3d() as Viewport.MSAA
 
 
 ## Cada DirectionalLight3D bajo la escena actual: el sol de la arena en una
