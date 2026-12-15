@@ -1,9 +1,10 @@
-[gd_scene format=3]
+[gd_scene load_steps=3 format=3]
 
-[ext_resource type="ArrayMesh" path="res://assets/models/characters/chupacabra/chupacabra_ligero.res" id="1_7276a"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/chupacabra/chupacabra.glb" id="1_model"]
+[ext_resource type="Script" path="res://assets/models/characters/chupacabra/chupacabra_character.gd" id="2_script"]
 
-[node name="ChupacabraCharacter" type="Node3D" unique_id=323116376]
+[node name="ChupacabraCharacter" type="Node3D"]
+script = ExtResource("2_script")
 
-[node name="Model" type="MeshInstance3D" parent="." unique_id=1308909690]
-transform = Transform3D(-1.7, 0, 0, 0, 1.7, 0, 0, 0, -1.7, 0, 0, 0)
-mesh = ExtResource("1_7276a")
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1.7, 0, 0, 0, 1.7, 0, 0, 0, -1.7, 0, 0.0, 0)

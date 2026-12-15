@@ -100,6 +100,8 @@ var _weather_wobble: Vector2 = Vector2.ZERO
 var _weather_spin: float = 0.0
 ## Segundos que le quedan a esa pose si el clima deja de renovarla.
 var _weather_pose_left: float = 0.0
+## Cuerpo instanciado actual cuando trae animación propia de derrape (set_sliding).
+var _slide_body: Node3D = null
 ## Tween de la caída de cara (ignora la pausa), guardado para que revivir lo
 ## cancele: escribe las mismas propiedades de _model que _process.
 var _death_tween: Tween = null
@@ -142,6 +144,7 @@ func setup(model_scene: String, model_scale: float, tint_prefix: String) -> void
 	if model_scale > 0.0 and model_scale != 1.0:
 		body.scale = body.scale * model_scale
 	_model.add_child(body)
+	_slide_body = body if body.has_method("set_sliding") else null
 	for node: Node in _model.find_children(HIDDEN_NODE_NAME, "MeshInstance3D", true, false):
 		(node as MeshInstance3D).visible = false
 
@@ -182,6 +185,8 @@ func tint_color() -> Color:
 ## normal (1 = sin derrape). Se traduce en aplastado y nariz hacia abajo.
 func set_slide_ratio(ratio: float) -> void:
 	_slide_ratio = clampf(ratio, 0.1, 1.0)
+	if _slide_body != null and is_instance_valid(_slide_body):
+		_slide_body.call("set_sliding", _slide_ratio < 0.95)
 
 
 ## Pose de clima: el terremoto bambolea el cuerpo (`wobble`, radianes de nariz
@@ -222,8 +227,10 @@ func _process(delta: float) -> void:
 	_slope = _slope.lerp(_slope_target(), _damp(slope_damp_rate, delta))
 	_stretch = lerpf(_stretch, target_stretch, smoothing)
 	_bob = lerpf(_bob, bob_amount * speed_factor, smoothing)
-	# Ratio 0.5 (la cápsula agachada) da el aplastado completo.
-	_squash_blend = lerpf(_squash_blend, clampf((1.0 - _slide_ratio) * 2.0, 0.0, 1.0),
+	# Ratio 0.5 (la cápsula agachada) da el aplastado completo; si el personaje
+	# trae su propia animación de derrape, no lo aplastamos.
+	var target_squash := 0.0 if _slide_body != null else clampf((1.0 - _slide_ratio) * 2.0, 0.0, 1.0)
+	_squash_blend = lerpf(_squash_blend, target_squash,
 			_damp(squash_damp_rate, delta))
 
 	# Escala final: respiración * estiramiento * aplastado (conserva más o
