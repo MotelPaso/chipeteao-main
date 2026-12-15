@@ -40,6 +40,10 @@ const SKY_REPORT_DELAY: float = 3.0
 ## Frames tras el evento antes de imprimir "Probe stage:", para que el
 ## desmontaje de la cinemática (que escucha la misma señal) ya haya corrido.
 const STAGE_REPORT_FRAMES: int = 2
+## Ticks de física que esperan esos reportes después de que se cierra una capa
+## modal: el HUD vuelve a mostrarse en el _process de ModalWatch, que corre
+## después de la física del frame en que se cerró.
+const MODAL_SETTLE_TICKS: int = 3
 ## Zonas de fuego ardiendo a partir de las cuales se toma la foto de pelea,
 ## y segundos de pelea tras los que se toma igual.
 const FIGHT_SHOT_ZONES: int = 3
@@ -71,6 +75,8 @@ var _fight_shot: bool = false
 var _before_shot: bool = false
 ## Reportes pendientes: {left (frames o segundos), reason o tag}.
 var _stage_reports: Array[Dictionary] = []
+## Ticks que faltan para que el HUD reaccione a la última capa modal cerrada.
+var _modal_settle: int = 0
 var _sky_reports: Array[Dictionary] = []
 var _weather_seen: String = ""
 ## Daño al jefe por arma: id -> {flight, other, hits}.
@@ -247,8 +253,13 @@ func _on_raider_hit(attacker: Node3D, slot: int) -> void:
 func _tick_stage_reports() -> void:
 	# Una carta de subida de nivel abierta oculta el HUD a propósito (la XP que
 	# guardó el viaje se paga al empezar la pelea): el reporte espera a que se
-	# cierre, porque lo que revisa es lo que devolvió la cinemática.
+	# cierre y a que el HUD reaccione, porque lo que revisa es lo que devolvió
+	# la cinemática.
 	if BlockingUi.any_open(_tree):
+		_modal_settle = MODAL_SETTLE_TICKS
+		return
+	if _modal_settle > 0:
+		_modal_settle -= 1
 		return
 	for index: int in range(_stage_reports.size() - 1, -1, -1):
 		var report := _stage_reports[index]
