@@ -222,6 +222,12 @@ const CAP_IF_PLAYER_HAS_NO_EXPORT: int = 5
 
 ## Historial de la incursión: último lado ofrecido y cuántas veces seguidas.
 ## Llama a reset_side_history() al empezar cada incursión.
+## Meta del raider con los ids que destruyó en las subidas de nivel (botón
+## Destruir de UpgradeCardUI): esas armas y tomos no vuelven a salir en esa
+## incursión. Vive en el cuerpo, así cada raider tiene la suya y se pierde
+## con él al terminar la partida.
+const BANISHED_META: StringName = &"banished_upgrades"
+
 static var _last_side: String = ""
 static var _streak: int = 0
 
@@ -239,13 +245,19 @@ const RARITIES: Array[Dictionary] = Rarity.TIERS
 ## min_rarity (nombre de la rareza mínima, que sube también las fijas). `side`
 ## limita el pool a SIDE_WEAPONS o SIDE_TOMES; "" (por defecto, lo que pasan
 ## las elecciones extra) mezcla.
+## `exclude`: ofertas ya en pantalla que no pueden repetirse (ni otra carta
+## de su misma arma); la usa el botón Destruir para reponer una sola carta.
 static func roll_offer(player: Node, count: int = 3, luck_bonus: float = 0.0,
-		min_rarity: String = "", side: String = "") -> Array[Dictionary]:
+		min_rarity: String = "", side: String = "",
+		exclude: Array[Dictionary] = []) -> Array[Dictionary]:
 	var offer: Array[Dictionary] = []
 	var stats := PlayerStats.find_in(player)
 	var luck := (stats.luck if stats != null else 0.0) + luck_bonus
 	var floor_index := Rarity.index_of(min_rarity)
-	for entry: Dictionary in _weighted_pick(build_pool(player, side), count):
+	var pool := build_pool(player, side)
+	if not exclude.is_empty():
+		pool = _without(pool, exclude)
+	for entry: Dictionary in _weighted_pick(pool, count):
 		# Lo NUEVO (primer tomo, arma nueva) no tiene rareza: lleva la base
 		# gris (Rarity.BASE). Toda mejora de lo que ya tienes sortea la suya.
 		var rarity := Rarity.BASE if bool(entry.get("is_new", false)) \
@@ -366,6 +378,34 @@ static func _pick_side(player: Node) -> String:
 	return SIDE_WEAPONS if randf() < WEAPON_SIDE_CHANCE else SIDE_TOMES
 
 
+## true si la carta se puede destruir: solo lo que el raider NO tiene (un
+## arma nueva o el primer stack de un tomo). Lo que ya agarraste no se toca.
+static func can_banish(offer: Dictionary) -> bool:
+	var entry: Dictionary = offer.get("entry", {})
+	var kind := String(entry.get("kind", "stat"))
+	return bool(entry.get("is_new", false)) and (kind == "new_weapon" or kind == "tome")
+
+
+## Destruye la carta para `player`: esa arma o ese tomo no vuelve a salirle en
+## esta incursión. Devuelve false si la carta no se puede destruir.
+static func banish(offer: Dictionary, player: Node) -> bool:
+	if player == null or not can_banish(offer):
+		return false
+	var banished := banished_ids(player)
+	var id := String((offer.entry as Dictionary).get("id", ""))
+	if not id.is_empty() and not banished.has(id):
+		banished.append(id)
+		player.set_meta(BANISHED_META, banished)
+	return true
+
+
+## Ids que `player` destruyó en esta incursión.
+static func banished_ids(player: Node) -> PackedStringArray:
+	if player == null or not player.has_meta(BANISHED_META):
+		return PackedStringArray()
+	return PackedStringArray(player.get_meta(BANISHED_META))
+
+
 ## Nombre de un lado para el título del selector de cartas.
 static func side_label(side: String) -> String:
 	return SIDE_LABELS.get(side, "")
@@ -484,9 +524,14 @@ static func _weapon_side(player: Node) -> Array[Dictionary]:
 			var weapon_entries := _entries_for_weapon(weapon, weapon_node, luck)
 			pool.append_array(weapon_entries)
 	if owned < _player_cap(player, "max_weapons"):
+		var banished := banished_ids(player)
 		for weapon: Dictionary in WeaponCatalog.WEAPON_LIBRARY:
-			if not mount.has_node(String(weapon.node_name)):
-				pool.append(_new_weapon_entry(weapon))
+			if mount.has_node(String(weapon.node_name)):
+				continue
+			var entry := _new_weapon_entry(weapon)
+			# Destruida en una subida de nivel: no vuelve a salir.
+			if not banished.has(String(entry.id)):
+				pool.append(entry)
 	return pool
 
 
@@ -672,10 +717,14 @@ static func _tome_entries(player: Node) -> Array[Dictionary]:
 	# ofrecen más stacks de esos.
 	var owned_distinct := stats.distinct_tome_count() if stats != null else 0
 	var at_cap := owned_distinct >= _player_cap(player, "max_tomes")
+	var banished := banished_ids(player)
 	for tome: Dictionary in Tome.TOME_LIBRARY:
 		var tome_id := String(tome.id)
 		var owned_stacks := stats.stack_count(tome_id) if stats != null else 0
 		if at_cap and owned_stacks == 0:
+			continue
+		# Destruido en una subida de nivel (solo pasa con tomos que no tiene).
+		if owned_stacks == 0 and banished.has(tome_id):
 			continue
 		# Sin tope de stacks: solo se limita la cantidad de tomos DISTINTOS,
 		# así un tomo favorito sigue creciendo toda la incursión.
@@ -842,6 +891,20 @@ static func _weighted_pick(entries: Array[Dictionary], count: int) -> Array[Dict
 			remaining = remaining.filter(
 					func(e: Dictionary) -> bool: return _weapon_group(e) != group)
 	return picked
+
+
+## `pool` sin las entradas de `offers` ni otras cartas de sus mismas armas.
+static func _without(pool: Array[Dictionary], offers: Array[Dictionary]) -> Array[Dictionary]:
+	var ids := {}
+	var groups := {}
+	for offer: Dictionary in offers:
+		var entry: Dictionary = offer.get("entry", {})
+		ids[String(entry.get("id", ""))] = true
+		var group := _weapon_group(entry)
+		if not group.is_empty():
+			groups[group] = true
+	return pool.filter(func(e: Dictionary) -> bool:
+		return not ids.has(String(e.get("id", ""))) and not groups.has(_weapon_group(e)))
 
 
 ## Arma a la que pertenece una carta de stats ("weapon/<Nodo>"), o "" si no

@@ -118,7 +118,10 @@ func pressure_burst(center: Vector3, count: int, force_elites: bool, horde: bool
 		# "aguanta aquí bajo presión".
 		var pos := _points.on_ground(_points.band_position(center,
 				spawner.surge_min_radius, spawner.surge_max_radius, angle))
-		if spawner.make_enemy_at(pos, force_elites) != null:
+		var enemy := spawner.make_enemy_at(pos, force_elites)
+		if enemy != null:
+			# Hordas y oleadas salen de la tierra, como los spawns normales.
+			enemy.rise_from_ground()
 			spawned += 1
 	return spawned
 

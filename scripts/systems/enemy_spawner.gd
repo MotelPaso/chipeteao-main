@@ -709,4 +709,7 @@ func _spawn_one() -> void:
 	var player := Coop.random_player(get_tree())
 	if player == null:
 		return
-	make_enemy_at(_points.ring_position(player))
+	var enemy := make_enemy_at(_points.ring_position(player))
+	if enemy != null:
+		# Los spawns normales salen de la tierra.
+		enemy.rise_from_ground()

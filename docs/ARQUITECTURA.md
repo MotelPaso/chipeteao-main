@@ -1539,10 +1539,11 @@ estructura de datos y no un acuerdo entre tres temporizadores.
 | `eclipse`          | moon     | 40 s     | —       | tinte violeta, variante `shade`                                                          |
 | `full_moon`        | moon     | 40 s     | —       | +50 % XP, +30 de suerte y ×1,3 (`luck_percent`), lluvia de XP (`XpRain`) de ~2,5 niveles |
 | `enemy_rain`       | rain     | 40 s     | —       | 2-5 enemigos cada 1.5 s a 18-32 m (~95)                                                  |
-| `radioactive_rain` | rain     | 40 s     | —       | charcos ácidos                                                                           |
+| `radioactive_rain`  | rain     | 40 s     | —       | gotas con aviso que dejan charcos (corroen y frenan a raiders y enemigos) y núcleos radiactivos |
 | `golden_rain`      | rain     | 40 s     | —       | ×2 puntos y mitad de precio                                                              |
-| `enemy_tsunami`    | disaster | 11 s     | —       | una ola, puede repetirse                                                                 |
-| `earthquake`       | disaster | 25 s     | —       | sacudida + HUD desplazado                                                                |
+| `enemy_tsunami`     | disaster | 11 s     | —       | una ola de agua (`TsunamiWater`) con enemigos encima, arrastra al jugador; puede repetirse |
+| `earthquake`        | disaster | 25 s     | —       | toda la pantalla tiembla (`QuakeScreen`), el jugador tambalea, sacudones (`Earthquake`) |
+| `tornado`           | disaster | 30 s     | —       | persigue, atrapa, hace girar y lanza por el aire (`TornadoStorm`, `TornadoFunnel`) |
 | `meteor_shower`    | disaster | 30 s     | —       | aviso en el suelo, la roca cae del cielo (`MeteorFall`) e impacta                        |
 
 Todas las lunas y lluvias duran 40 s. La suerte en porcentaje es el stat
@@ -1606,20 +1607,29 @@ devuelve `price_discount` a 1.0.
   del harness existe para atrapar — y ese detector es deliberadamente
   estrecho y no se ensancha por decorado. La «caída» es el disco más una
   ráfaga descendente.
-- **`radioactive_rain`**: cada muerte deja un charco ácido en el cadáver
-  (`EnemyLoot.drop_acid_pool` → `WorldDirector.spawn_acid_pool`, que reenvía
-  a `WeatherDirector.spawn_acid_pool`), más uno
-  extra cada 2 s cerca de un raider. `AcidPool` (`scripts/fx/acid_pool.gd`,
-  fila `acid_pool` en `Pools`, grupo `acid_pools`) **tiene su propio tick de
-  daño**, a diferencia de `BloodPoolFx`, que es solo cosmético porque
-  `blood_vial.gd` lleva sus ticks: aquí no hay arma detrás, y un charco que
-  necesitara un ticker externo obligaría al director a llevar una lista —
-  y esa lista sería lo que se filtra en un cambio de etapa. **Solo daña
-  raiders**: ácido que también derritiera a la horda haría del peor clima
-  del juego el mejor sitio donde estar. Tope duro `MAX_LIVE_ACID_POOLS` 24
-  y separación de 3 m; lo que pasa de ahí **se salta en silencio** (un
-  `WARNING:` haría fallar el soak por funcionar como está diseñado, y subir
-  el tope no es un arreglo).
+- **`radioactive_rain`**: cada `acid_pool_interval` (0.8 s) una **gota** avisa
+  en el suelo (disco verde, `acid_drop_telegraph` 1 s) a 0-16 m de un raider,
+  cae (`AcidDrop`, solo dibujo) y al tocar el suelo salpica
+  (`acid_drop_damage` a quien esté debajo) y deja un charco. Además cada
+  muerte deja un charco en el cadáver (`EnemyLoot.drop_acid_pool` →
+  `WorldDirector.spawn_acid_pool` → `WeatherDirector.spawn_acid_pool`).
+  `AcidPool` (`scripts/fx/acid_pool.gd`, fila `acid_pool` en `Pools`, grupo
+  `acid_pools`) **tiene su propio tick de daño**: aquí no hay arma detrás, y
+  un charco que necesitara un ticker externo obligaría al director a llevar
+  una lista que se filtraría en un cambio de etapa. A los raiders los
+  **corroe** (el daño sube `corrosion_per_tick` por cada golpe seguido
+  dentro, hasta `corrosion_max`, y vuelve a cero tras `corrosion_memory` s
+  fuera; la cuenta es por raider y la comparten todos los charcos) y los
+  **frena** (`Player.set_external_slow`). A los enemigos les pone veneno por
+  un % de su vida y los frena (los jefes no): llevar a la horda por los
+  charcos es la jugada, y quedarse dentro es caro. Cada `acid_core_every`
+  gotas, en su charco aparece un **núcleo radiactivo** (`RadioactiveCore`,
+  grupo `radioactive_cores`, que `end_stage` borra): el raider que entra a
+  buscarlo gana +30 % de daño y +15 % de velocidad por 10 s (boons con
+  etiqueta `radioactive_core`; otro núcleo los renueva). Tope duro
+  `MAX_LIVE_ACID_POOLS` 24 y separación de 3 m; lo que pasa de ahí **se
+  salta en silencio** (un `WARNING:` haría fallar el soak por funcionar como
+  está diseñado, y subir el tope no es un arreglo).
 - **`golden_rain`** (solo como secuela): `set_points_source("golden_rain", 2.0)`
   en los grupos `player` **y** `downed_players`, y `RunState.price_discount`
   0.5 leído por `chest_price()`, `roulette_price()` y el precio del
@@ -1628,21 +1638,66 @@ devuelve `price_discount` a 1.0.
 
 ### Los desastres
 
-- **`enemy_tsunami`**: una ola literal de enemigos (`TsunamiWave`, en
-  `director/weather/`). Anuncia el lado («desde el norte»…), arma un muro de
-  `tsunami_base` 55 + 6 × minuto de etapa enemigos en `tsunami_rows` filas a
-  40 m y lo lanza hacia el jugador a `tsunami_speed`, girando hasta
-  `tsunami_turn_speed` por segundo para perseguirlo. Los cuerpos van
-  apagados pegados al terreno y solo su dibujo sube (`EnemyBase.set_visual_lift`)
-  para formar la cresta; al jugador que alcanza lo lanza sin dañarlo
-  (`PlayerKnockback.launch_from`). 14 m después de arrollarlo (o a los
-  `tsunami_max_travel` m) los suelta y despiertan. Puede volver a salir más tarde.
-- **`earthquake`**: `Juice.shake` cada 0.5 s, polvo en cada raider cada 3 s
-  y **el `offset` del CanvasLayer del HUD** oscilando ±14 px a 20 Hz — una
-  sola escritura mueve barras, reloj, tiras de equipamiento y los minimapas
-  de cada vista, que es lo que significa «los sprites se mueven». El mapa
-  de Tab vive en otra capa y se queda quieto a propósito: un mapa temblando
-  sería ilegible. `stop` lo devuelve a cero.
+- **`enemy_tsunami`**: una ola de agua con enemigos surfeando en su cara
+  (`TsunamiWave`, en `director/weather/`; el agua es `TsunamiWater` con
+  `tsunami_wave.gdshader`: cresta, labio que se riza y espuma, que crece al
+  nacer y se hunde siguiendo de largo al terminar). Anuncia el lado («desde
+  el norte»…), arma un muro de `tsunami_base` 55 + 6 × minuto de etapa
+  enemigos en `tsunami_rows` filas a 40 m y lo lanza hacia el jugador a
+  `tsunami_speed`, girando hasta `tsunami_turn_speed` por segundo para
+  perseguirlo. Los cuerpos van apagados pegados al terreno y solo su dibujo
+  sube (`EnemyBase.set_visual_lift`) para formar la cresta. Al acercarse
+  **retumba** (sacudida según la distancia, `tsunami_rumble_*`); a los
+  enemigos sueltos que encuentra los **barre** por delante del agua
+  (`apply_hit_impact` cada `tsunami_sweep_interval`); al jugador que alcanza
+  lo **arrastra** sobre el agua sin control e invulnerable
+  (`Player.set_external_flow`, `Health.guard_for`) y `tsunami_pass_distance`
+  m después (o a los `tsunami_max_travel` m) **choca**: el raider sale volando
+  hacia adelante sin daño e invulnerable hasta aterrizar (`AirborneGuard`), y
+  los enemigos de la ola y los sueltos cerca del frente salen despedidos en
+  parábola (`EnemyToss`) y reciben un golpe al caer. Si el tope de vivos no deja sacar enemigos, el agua igual
+  llega. Puede volver a salir más tarde.
+- **`earthquake`** (`Earthquake`, en `director/weather/`): **toda la imagen
+  del mundo** se corre y se inclina (`QuakeScreen`, una `CanvasLayer` en la
+  capa 4, debajo del HUD, con `quake_screen.gdshader`, que lee la pantalla y
+  la redibuja corrida, girada y un poco ampliada; en co-op mueve todas las
+  vistas a la vez), y el `offset` del HUD oscila aparte. El mapa de Tab vive
+  en otra capa y se queda quieto a propósito. El suelo **arrastra** a cada
+  raider hacia un rumbo que va girando (`earthquake_sway_speed`; tiene que
+  caminar en contra) y su cuerpo se **bambolea** (`SealRig.set_weather_pose`).
+  Cada 2.5-4.5 s llega un **sacudón**: la imagen salta (con separación de
+  colores y bordes oscuros), cada raider sale despedido a un lado con un
+  saltito y queda **tambaleando** (más lento) `earthquake_jolt_slow_seconds`,
+  se abre una grieta bajo sus pies y los enemigos cercanos también tropiezan.
+  Empieza y termina suave (`earthquake_ramp_seconds`). `stop` lo deja todo
+  quieto; si se corta de golpe (viaje a la arena de un jefe), la capa y las
+  fuerzas caducan solas.
+- **`tornado`** (`TornadoStorm` + `TornadoFunnel`, en `director/weather/`):
+  un embudo de viento con corazón, nube de polvo y escombros
+  (`tornado_funnel.gdshader`) que nace a 16-24 m de un raider y lo persigue
+  a `tornado_speed` (5.5 m/s: se le escapa corriendo). Dentro de
+  `tornado_pull_radius` arrastra en espiral a raiders (`set_external_flow`),
+  enemigos (`apply_hit_impact` cada 0.1 s) y gemas de XP en el suelo (giran
+  alrededor de su base y se las lleva). Lo que llega a `tornado_capture_radius`
+  queda **atrapado** y sube girando: el raider sin control hasta
+  `tornado_player_height` m durante `tornado_player_hold` s, girando sobre sí
+  mismo e invulnerable, y sale **volando** (`launch_from`, hacia donde haya
+  suelo: `AirborneGuard.safe_direction`) invulnerable hasta aterrizar, con
+  `tornado_player_cooldown` s sin poder volver a entrar; los enemigos
+  (hasta `tornado_max_captured`, nunca jefes, siervos ni enterrados) suben
+  apagados como en la ola (solo el dibujo sube), y salen despedidos en
+  parábola a 10-22 m sobre suelo caminable, donde reciben
+  `tornado_enemy_fall_damage` de su vida al caer. En los últimos
+  `tornado_fade_time` s suelta todo y se deshace. Deja la línea
+  `Tornado: caught N enemies, M raiders` en el log.
+- **Fuerzas sobre el raider** (`PlayerFlow`,
+  `scripts/player/components/player_flow.gd`): los climas empujan al raider
+  con `Player.set_external_flow` (empuje que se suma a lo que pide el
+  jugador, con agarre y opción de quitarle el control), `set_external_lift`
+  (velocidad vertical impuesta) y `set_external_slow` (factor de velocidad
+  con reloj). Empuje y elevación **caducan solos** en 0.2 s si nadie los
+  renueva, así un clima cortado de golpe nunca deja a nadie empujado; caer
+  las borra todas.
 - **`meteor_shower`**: cada 0.8 s marca una zona (disco naranja, 1.2 s) y
   luego impacta: los raiders dentro reciben 40 × (1 + minuto × 0.05) y los
   enemigos **el triple**. Un desastre que solo dañara al equipo sería un

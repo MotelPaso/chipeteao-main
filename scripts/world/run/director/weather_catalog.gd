@@ -49,18 +49,18 @@ const WEATHER_CATALOG: Array[Dictionary] = [
 	{
 		"id": "blood_moon", "bad": true, "group": "moon", "display_name": "Luna de sangre",
 		"weight": 1.0, "duration": 40.0,
-		"announce": "LUNA DE SANGRE — ¡la horda enloquece!",
+		"announce": "LUNA DE SANGRE — la horda enloquece, cada baja te cura",
 		"sun_color": Color(1.0, 0.25, 0.2), "sun_energy": 0.9,
 		"ambient_color": Color(0.5, 0.1, 0.1),
-		"start": &"_weather_start_dark_moon", "tick": &"", "stop": &"",
+		"start": &"_weather_start_blood_moon", "tick": &"", "stop": &"_weather_stop_blood_moon",
 	},
 	{
 		"id": "eclipse", "bad": true, "group": "moon", "display_name": "Eclipse",
 		"weight": 1.0, "duration": 40.0,
-		"announce": "ECLIPSE — las sombras entran por todos lados",
+		"announce": "ECLIPSE — la oscuridad no deja ver lejos",
 		"sun_color": Color(0.35, 0.3, 0.5), "sun_energy": 0.35,
 		"ambient_color": Color(0.12, 0.1, 0.2),
-		"start": &"_weather_start_dark_moon", "tick": &"", "stop": &"",
+		"start": &"_weather_start_eclipse", "tick": &"", "stop": &"_weather_stop_eclipse",
 	},
 	{
 		"id": "full_moon", "group": "moon", "display_name": "Luna llena",
@@ -74,7 +74,7 @@ const WEATHER_CATALOG: Array[Dictionary] = [
 	{
 		"id": "enemy_rain", "bad": true, "group": "rain", "display_name": "Lluvia de enemigos",
 		"weight": 1.0, "duration": 40.0,
-		"announce": "LLUVIA DE ENEMIGOS — ¡caen del cielo!",
+		"announce": "LLUVIA DE ENEMIGOS — ¡no te quedes bajo los avisos!",
 		"sun_color": Color(0.6, 0.8, 1.0), "sun_energy": 0.8,
 		"ambient_color": Color(0.35, 0.45, 0.6), "fx_color": Color(0.6, 0.85, 1.0),
 		"start": &"_weather_start_enemy_rain", "tick": &"_weather_tick_enemy_rain",
@@ -82,12 +82,13 @@ const WEATHER_CATALOG: Array[Dictionary] = [
 	},
 	{
 		# Sin stop: los charcos sobreviven a la lluvia a propósito; cada uno
-		# caduca solo y el cambio de etapa recoge los que queden.
+		# caduca solo y el cambio de etapa recoge los que queden. fx_color es
+		# el aviso de cada gota y su salpicadura.
 		"id": "radioactive_rain", "bad": true, "group": "rain", "display_name": "Lluvia radiactiva",
 		"weight": 1.0, "duration": 40.0,
-		"announce": "LLUVIA RADIACTIVA — el suelo se vuelve ácido",
+		"announce": "LLUVIA RADIACTIVA — esquiva las gotas y caza los núcleos",
 		"sun_color": Color(0.5, 1.0, 0.4), "sun_energy": 0.85,
-		"ambient_color": Color(0.2, 0.4, 0.15),
+		"ambient_color": Color(0.2, 0.4, 0.15), "fx_color": Color(0.45, 0.95, 0.3),
 		"start": &"_weather_start_radioactive_rain",
 		"tick": &"_weather_tick_radioactive_rain", "stop": &"",
 	},
@@ -119,11 +120,22 @@ const WEATHER_CATALOG: Array[Dictionary] = [
 		"stop": &"_weather_stop_earthquake",
 	},
 	{
+		# Un tornado que persigue al jugador, atrapa lo que alcanza, lo hace
+		# girar y lo lanza por los aires (TornadoStorm). fx_color es el polvo.
+		"id": "tornado", "bad": true, "group": "disaster", "display_name": "Tornado",
+		"weight": 1.0, "duration": 30.0,
+		"announce": "¡TORNADO! Todo lo que atrapa sale volando",
+		"sun_color": Color(0.7, 0.72, 0.78), "sun_energy": 0.7,
+		"ambient_color": Color(0.32, 0.33, 0.38), "fx_color": Color(0.62, 0.55, 0.45),
+		"start": &"_weather_start_tornado", "tick": &"_weather_tick_tornado",
+		"stop": &"_weather_stop_tornado",
+	},
+	{
 		# fx_color es el aviso en el suelo; impact_color, la explosión;
 		# scorch_color, la marca que deja.
 		"id": "meteor_shower", "bad": true, "group": "disaster", "display_name": "Lluvia de meteoritos",
 		"weight": 1.0, "duration": 30.0,
-		"announce": "¡LLUVIA DE METEORITOS! Sal de los círculos",
+		"announce": "¡LLUVIA DE METEORITOS! Ojo con el gigante",
 		"sun_color": Color(1.0, 0.6, 0.35), "sun_energy": 0.95,
 		"ambient_color": Color(0.4, 0.25, 0.15), "fx_color": Color(1.0, 0.55, 0.2),
 		"impact_color": Color(1.0, 0.6, 0.25), "scorch_color": Color(0.35, 0.2, 0.15),
@@ -162,16 +174,18 @@ static func _weight(row: Dictionary) -> float:
 
 ## Un id al azar del grupo, por peso, sin las filas follow_up_only. Tira un
 ## randf() del RNG de la partida.
-static func roll_group(group: String) -> String:
+## `exclude`: ids que no pueden salir (el pulso por minuto pasa los que
+## están activos o salieron en el pulso anterior, así nada se repite).
+static func roll_group(group: String, exclude: PackedStringArray = PackedStringArray()) -> String:
 	var total := 0.0
 	for row: Dictionary in WEATHER_CATALOG:
-		if String(row.group) == group and not bool(row.get("follow_up_only", false)):
+		if String(row.group) == group and _rollable(row, exclude):
 			total += _weight(row)
 	if total <= 0.0:
 		return ""
 	var roll := randf() * total
 	for row: Dictionary in WEATHER_CATALOG:
-		if String(row.group) != group or bool(row.get("follow_up_only", false)):
+		if String(row.group) != group or not _rollable(row, exclude):
 			continue
 		roll -= _weight(row)
 		if roll <= 0.0:
@@ -180,23 +194,29 @@ static func roll_group(group: String) -> String:
 
 
 ## Cualquier clima (luna, lluvia o desastre) por peso, sin las filas
-## follow_up_only. El pulso por minuto del WorldDirector la usa. Tira un
-## randf() del RNG de la partida.
-static func roll_any() -> String:
+## follow_up_only ni las de `exclude`. El pulso por minuto del
+## WorldDirector la usa. Tira un randf() del RNG de la partida (uno solo,
+## haya o no exclusiones, así el resto del sorteo no cambia).
+static func roll_any(exclude: PackedStringArray = PackedStringArray()) -> String:
 	var total := 0.0
 	for row: Dictionary in WEATHER_CATALOG:
-		if not bool(row.get("follow_up_only", false)):
+		if _rollable(row, exclude):
 			total += _weight(row)
 	if total <= 0.0:
 		return ""
 	var roll := randf() * total
 	for row: Dictionary in WEATHER_CATALOG:
-		if bool(row.get("follow_up_only", false)):
+		if not _rollable(row, exclude):
 			continue
 		roll -= _weight(row)
 		if roll <= 0.0:
 			return String(row.id)
 	return ""
+
+
+## Puede salir en un sorteo: no es solo secuela ni está excluida.
+static func _rollable(row: Dictionary, exclude: PackedStringArray) -> bool:
+	return not bool(row.get("follow_up_only", false)) and not exclude.has(String(row.id))
 
 
 ## El rumbo de COMPASS_WORDS que corresponde a un ángulo (radianes).
