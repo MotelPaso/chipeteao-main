@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/spawner/horde_shadows.gd" id="1_shadows"]
+
+[node name="HordeShadows" type="MultiMeshInstance3D"]
+process_physics_priority = 100
+cast_shadow = 0
+custom_aabb = AABB(-1000, -200, -1000, 2000, 400, 2000)
+script = ExtResource("1_shadows")

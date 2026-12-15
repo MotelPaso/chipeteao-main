@@ -124,6 +124,10 @@ const ARENA_CLAMP_MARGIN: float = 1.5
 ## Si lleva el borde negro de silueta (assets/materials/outline.tres). Apágalo en un cuerpo hecho de planos finos, donde el borde se vería como una sombra corrida.
 @export var outline_enabled: bool = true
 
+@export_group("Sombra")
+## Si el cuerpo proyecta la sombra del sol. Apagado en la horda: cada sombra se redibuja en cada corte del sol y en cada vista de pantalla dividida, y con cientos de cuerpos es lo más caro de dibujar; sus pies los marca el disco de HordeShadows. Los jefes usan boss_sun_shadow.
+@export var sun_shadow: bool = false
+
 @export_group("Puntería")
 ## Altura en metros sobre los pies a la que apuntan las armas del raider (ver
 ## aim_point()).
@@ -184,6 +188,11 @@ var _far_tick_on: bool = false
 var _target_distance: float = 0.0
 ## Segundos de física acumulados en los ticks que el ritmo lejano se saltó.
 var _far_tick_debt: float = 0.0
+## Radio de golpe guardado (ver hit_radius; cambia solo al agrandarse el
+## cuerpo) y si el cuerpo proyecta la sombra del sol en vez del disco de
+## HordeShadows.
+var _hit_radius: float = 0.0
+var _sun_shadow_on: bool = true
 
 @onready var _health: Health = $Health
 @onready var _visual: Node3D = $Visual
@@ -197,6 +206,11 @@ func _ready() -> void:
 	_far_tick_on = far_tick_stride > 1
 	if _wants_outline():
 		Outline.apply(_visual)
+	_hit_radius = _shape_radius()
+	_sun_shadow_on = _casts_sun_shadow()
+	if not _sun_shadow_on:
+		# Diferido: algunas subclases arman su dibujo después de este _ready.
+		_drop_sun_shadow.call_deferred()
 	var bounds := get_tree().get_first_node_in_group("arena_bounds") as Node3D
 	if bounds != null:
 		# Con guarda: un nodo de límites sin la propiedad devuelve null, y
@@ -309,6 +323,15 @@ func aim_point() -> Vector3:
 	return global_position + Vector3.UP * aim_height
 
 
+## Diámetro en metros del disco de HordeShadows bajo este cuerpo, o 0 si no
+## lleva: proyecta la sombra del sol o su dibujo está oculto (un excavador
+## bajo tierra). `per_radius` es HordeShadows.size_per_radius.
+func round_shadow_size(per_radius: float) -> float:
+	if _sun_shadow_on or not _visual.visible:
+		return 0.0
+	return _hit_radius * per_radius
+
+
 ## El overlay que este cuerpo debería llevar ahora, o null si ninguno.
 ## Juice.flash lo busca por nombre para restaurar el estado COMPUESTO tras
 ## cada destello de daño.
@@ -336,6 +359,15 @@ func apply_slow(speed_multiplier: float, duration: float) -> void:
 ## agrandada si es shiny o de grado): las armas de área lo suman a su
 ## alcance, así un golpe que toca el borde del cuerpo cuenta.
 func hit_radius() -> float:
+	# Guardado: solo cambia al agrandarse el cuerpo (_grow_body), y las armas y
+	# la separación lo piden cientos de veces por tick.
+	if _hit_radius > 0.0:
+		return _hit_radius
+	return _shape_radius()
+
+
+## El radio de la forma de colisión, medido (ver hit_radius).
+func _shape_radius() -> float:
 	var shape := _collision.shape if _collision != null else null
 	if shape is CapsuleShape3D:
 		return (shape as CapsuleShape3D).radius
@@ -617,6 +649,19 @@ func _wants_outline() -> bool:
 	return outline_enabled
 
 
+## Si el cuerpo proyecta la sombra del sol (los jefes la deciden aparte).
+func _casts_sun_shadow() -> bool:
+	return sun_shadow
+
+
+## Apaga la sombra del sol de todo el dibujo: la reemplaza el disco de HordeShadows.
+func _drop_sun_shadow() -> void:
+	if not is_instance_valid(_visual):
+		return
+	for node: Node in _visual.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## Virtual: cuánto empuje recibe este cuerpo; el jefe lo cambia por el suyo.
 func _push_scale() -> float:
 	return push_taken
@@ -799,6 +844,7 @@ func _grow_body(factor: float) -> void:
 		# Mantiene los pies donde estaban: una cápsula agrandada en el sitio
 		# se hundiría medio cuerpo en el suelo.
 		shape_node.position *= factor
+	_hit_radius = _shape_radius()
 
 
 ## Redimensiona una forma por `factor`, en el sitio. Devuelve false para un

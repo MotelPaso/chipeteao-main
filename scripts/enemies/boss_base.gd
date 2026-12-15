@@ -28,6 +28,8 @@ const LUCKY_BLOCK_PATH: String = "res://scenes/world/chests/LuckyBlock.tscn"
 @export var boss_ignores_slow: bool = true
 ## Si el jefe lleva el borde negro de silueta (en vez de outline_enabled de la horda).
 @export var boss_outline_enabled: bool = false
+## Si el jefe proyecta la sombra del sol (en vez de sun_shadow de la horda, que la apaga).
+@export var boss_sun_shadow: bool = true
 
 @export_group("Llegada compartida")
 ## Segundos que dura el anillo de destello de la llegada.
@@ -118,6 +120,10 @@ func _push_scale() -> float:
 
 func _wants_outline() -> bool:
 	return boss_outline_enabled
+
+
+func _casts_sun_shadow() -> bool:
+	return boss_sun_shadow
 
 
 ## Los jefes no se inclinan con el terreno: su rig ya anima su propio cuerpo.

@@ -58,6 +58,8 @@ const MARSH_PHASES: Array[Dictionary] = [
 ## Techo duro de la probabilidad de élite (aunque sumen los pactos): pasado
 ## esto una élite deja de ser un evento.
 const ELITE_CHANCE_CAP: float = 0.25
+## Los discos de sombra de la horda (sus valores se editan en esa escena).
+const HORDE_SHADOWS_SCENE: PackedScene = preload("res://scenes/systems/HordeShadows.tscn")
 
 @export_group("Escenas y fases")
 ## Encendido solo en la arena de un jefe (BossArena): este spawner no genera a nadie ni lleva horario de jefes, y solo queda para el «Tiempo detenido» y para responder al grupo "enemy_spawner". En un mapa de etapa va apagado.
@@ -152,6 +154,8 @@ const ELITE_CHANCE_CAP: float = 0.25
 @export var horde_waves: int = 7
 ## Segundos entre oleadas de una horda.
 @export var horde_wave_gap: float = 2.2
+## Enemigos de una oleada que aparecen por tick de física (la oleada entera tarda unos pocos ticks): crearlos todos en el mismo frame se notaba como un tirón. 0 = toda la oleada de una vez.
+@export var horde_spawns_per_tick: int = 6
 ## Aviso del HUD cuando se acerca una horda.
 @export var horde_warning_text: String = "¡Se acerca una horda!"
 
@@ -302,6 +306,7 @@ var _drops := PowerUpDrops.new(self)
 func _ready() -> void:
 	# Los santuarios llegan al spawner por este grupo, nunca por ruta.
 	add_to_group("enemy_spawner")
+	add_child(HORDE_SHADOWS_SCENE.instantiate())
 	_points.read_bounds()
 	_drops.read_boost_switch()
 	if not dormant:
