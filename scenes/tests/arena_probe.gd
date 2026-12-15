@@ -1126,6 +1126,11 @@ func _physics_process(delta: float) -> void:
 		var ui := node as CanvasLayer
 		if ui != null and ui.visible and ui.has_method("_on_card_pressed"):
 			card_ui_open = true
+			# Con un fundido en curso (un cambio de etapa) nadie ve las cartas: se
+			# responden cuando vuelve la imagen. Elegir en medio del cambio sumaría
+			# un arma entre las dos líneas `Stage carry` que deben ser iguales.
+			if ScreenFade.is_busy():
+				continue
 			# ANTES del clic, y solo para el primer selector del soak: este arnés
 			# responde la carta el mismo frame en que aparece, así que la única
 			# pantalla que un level-up pone frente al jugador nunca se fotografiaría.

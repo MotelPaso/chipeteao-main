@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Muestras con nombre cuando el resto no da cero.
 const DETAIL_LIMIT: int = ReliefPlacement.DETAIL_LIMIT
+## Carpeta de las escenas de efecto (rayos, charcos, avisos, estallidos).
+const FX_SCENES_DIR := "res://scenes/fx/"
 
 
 ## Las mallas que HellDressing no quemaría, por tipo: bajo un Interactable
@@ -101,5 +103,10 @@ static func _hell_kind(arena: Node3D, mesh: Node, backdrop: Node) -> String:
 		# Tampoco lo que NodePool creó: lleva su marca desde que nace.
 		if up.has_meta(NodePool.META_OWNER):
 			return "pooled"
+		# Ni una escena de efecto que el juego creó en la partida (sin dueño:
+		# no viene en el mapa), como el rayo del Pararrayos
+		# (WeaponBase.spawn_fx_scene), que conserva el nombre de su escena.
+		if up.owner == null and up.scene_file_path.begins_with(FX_SCENES_DIR):
+			return "fx"
 		up = up.get_parent()
 	return "other"
