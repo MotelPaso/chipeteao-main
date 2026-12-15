@@ -2204,16 +2204,19 @@ viejo, sin `fullscreen_exclusive`, carga en Sin bordes, el modo que conocía), y
 el modo feria siempre va a pantalla completa (la exclusiva si el guardado dice
 ventana). Log: `Graphics: window mode=%d size=%s screen=%s`.
 
-**Sincronización** (Ajustes → «Sincronización»: VSync, VRR, Sin tope;
+**Sincronización** (Ajustes → «Sincronización»: VSync, VRR, Sin VSync;
 `SaveData.sync_mode`, guardado como `settings.sync_mode`, VSync por defecto):
-VSync deja `VSYNC_ENABLED` y sin tope (`Engine.max_fps = 0`); VRR, para
+VSync deja `VSYNC_ENABLED` sin tope propio; VRR, para
 pantallas G-Sync o FreeSync, deja VSync y topa los FPS un poco bajo la tasa de
 refresco de la pantalla de la ventana (`screen_get_refresh_rate`), con
 `vrr_frame_margin_ms` más por imagen que un refresco (240 Hz → 223 FPS), así
-el VRR nunca toca el techo donde el VSync frena y suma latencia; Sin tope
-apaga VSync y tope. La revisión de la pantalla (`poll_seconds`) recalcula el
-tope si la ventana pasa a una pantalla con otra tasa. Log:
-`Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f`. `project.godot` sigue
+el VRR nunca toca el techo donde el VSync frena y suma latencia; Sin VSync
+apaga el VSync. En los tres vale también el «Límite de FPS» (abajo):
+`Engine.max_fps = FrameLimit.combine(tope de la sincronización,
+SaveData.max_fps)`, el más bajo de los que existen. La revisión de la pantalla
+(`poll_seconds`) recalcula el tope si la ventana pasa a una pantalla con otra
+tasa. Log: `Graphics: sync=%s vsync=%d max_fps=%d refresh=%.2f limit=%d`.
+`project.godot` sigue
 con `application/run/max_fps=240`, que solo rige sin ventana (las pruebas) o
 con la sincronización de la línea de comandos. Un benchmark que apaga el VSync
 por su cuenta llama `DisplayOptions.hold_sync()` (log `Graphics: sync held
@@ -2276,13 +2279,15 @@ Log: `Display: idle dim=%s`.
 **Límite de FPS** (Ajustes → «Límite de FPS», `SaveData.max_fps`, guardado
 como `settings.max_fps`; 30, 60, 120, 144, 240 o 0 = sin límite; 240 por
 defecto, el mismo `application/run/max_fps` de `project.godot`):
-`SettingsApply.set_max_fps` lo guarda y `FrameLimit.apply`
-(`scripts/systems/autoloads/settings_apply/frame_limit.gd`) pone
-`Engine.max_fps` al instante, desde el menú o desde la pausa. Convive con el
-VSync (encendido por proyecto, sin opción en Ajustes): manda el más bajo de
-los dos, y `FrameLimit.effective()` lo calcula con la frecuencia del monitor;
-la nota del panel (`FpsLimitNote`) dice cuál. No toca FSR ni HDR. Cada cambio
-imprime `Graphics: max_fps=%d vsync=%s monitor_hz=%d`. `FpsLimitProbe`
+`SettingsApply.set_max_fps` lo guarda y `DisplayOptions.apply_fps_limit()`
+pone `Engine.max_fps` al instante, desde el menú o desde la pausa, sin tocar
+el VSync: `FrameLimit.combine()`
+(`scripts/systems/autoloads/settings_apply/frame_limit.gd`) deja el más bajo
+entre el límite y el tope de la «Sincronización» (el de VRR). Con VSync el
+monitor además limita a su frecuencia: manda el más bajo, y
+`FrameLimit.effective()` lo calcula con la frecuencia del monitor; la nota del
+panel (`FpsLimitNote`) dice cuál. No toca FSR ni HDR. Cada cambio imprime
+`Graphics: max_fps=%d limit=%d sync_cap=%d vsync=%d`. `FpsLimitProbe`
 (`scenes/tests/`, con ventana) mide el badge de FPS a 30, 60 y 144; con
 `--disable-vsync` mide el límite solo (en macOS con Metal, cambiar el VSync
 en vivo no tiene efecto).
@@ -2299,13 +2304,18 @@ cortado, los cuatro controles mueven el foco, las flechas del teclado van al
 mismo lugar y B cierra.
 
 **Panel de Ajustes en dos columnas.** `SettingsPanel.tscn` > Center/Panel/VBox/
-Columns: Left (Sonido, Controles, Pantalla) y Right (Gráficos, FPS), cada una
-con su `FocusRows` (la banda detrás de la fila con foco), y Volver centrado
-abajo. Cada título de sección (menos el primero de la columna) lleva encima
-un nodo `Gap` de 12 px y Volver otro (`BackGap`), así su anillo no toca la
-fila de arriba. Cabe a 1280x720 (1108x575 en el lienzo). Con control, arriba y abajo
-recorren una columna y la otra seguidas; izquierda y derecha cruzan de
-columna a la fila de al lado (`SettingsFocus.link` y `_link_columns` en
+Columns: Left (Sonido, Controles, Pantalla: modo de pantalla, HDR, Brillo y
+Pico HDR, Cuidado OLED) y Right (Gráficos; FPS: sincronización, límite de FPS
+con su nota y Mostrar FPS), cada una con su `FocusRows` (la banda detrás de la
+fila con foco), y Volver centrado abajo. Las filas de pantalla y la de
+sincronización las maneja el nodo `DisplayRows` (`display_rows.gd`:
+`screen_rows()` para la columna izquierda, `sync_row()` para la derecha).
+Cada título de sección (menos el primero de la columna) lleva encima un nodo
+`Gap` de 12 px y Volver otro (`BackGap`), así su anillo no toca la fila de
+arriba. Si el panel no cabe (texto grande para TV, o las dos filas de brillo
+HDR), `Center/FitToView` lo achica. Con control, arriba y abajo recorren una
+columna y la otra seguidas; izquierda y derecha cruzan a la fila con el mismo
+índice en la otra columna (`SettingsFocus.link` y `_link_columns` en
 `settings_panel.gd`).
 
 ## La horda en PCs modestos

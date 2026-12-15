@@ -93,7 +93,7 @@ const MAX_HDR_PEAK := 2000.0
 const DEFAULT_OLED_CARE := false
 ## Límite de FPS al empezar (0 = sin límite). 240 es el tope que el proyecto
 ## traía en application/run/max_fps; con VSync el monitor ya limita antes.
-## Las opciones que ofrece Ajustes están en SettingsPanel (fps_limit_options).
+## Las opciones que ofrece Ajustes están en SettingsPanel.tscn > FpsLimitRow (options).
 const DEFAULT_MAX_FPS := 240
 ## Tope del valor guardado: un archivo editado a mano no pasa de aquí.
 const MAX_FPS_CAP := 1000

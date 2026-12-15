@@ -930,7 +930,7 @@ de reparto se llama `ForestScatter`, `DuneScatter` o `MarshScatter`.
 
 ## Modo feria
 
-Se enciende con la variable `BONK_FERIA=1` (la pone `demo-feria.bat`). Sin ella el juego no cambia.
+Se enciende con la variable `BONK_FERIA=1`, que pone `demo-feria.bat` (en la raíz del proyecto: doble clic y el juego se abre en modo feria; se cierra con Alt+F4). Sin ella el juego no cambia.
 
 | Qué                                                                                     | Dónde                                                                                 | Valor                 |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------- |
@@ -938,6 +938,7 @@ Se enciende con la variable `BONK_FERIA=1` (la pone `demo-feria.bat`). Sin ella 
 | Texto del botón Salir de la pantalla final (en modo feria vuelve al menú)               | `RunEndScreen.tscn` > raíz (grupo «Textos»)                                           | `feria_quit_text`     |
 | Cuánto más cortas son las peleas de jefe en modo feria (0.6 = 60 % del tiempo objetivo) | `scripts/enemies/boss/stage_boss_scaling.gd` (Langosta: `BlueLobster.tscn` > Scaling) | `feria_fight_scale`   |
 | Qué hace el modo feria (pantalla completa, sin Salir, sin Cacería diaria)               | `scripts/systems/autoloads/game_config.gd`                                            | `feria_mode`          |
+| Ruta de Godot que usa `demo-feria.bat` y si abre con texto grande para TV               | `demo-feria.bat` (raíz del proyecto, bloque «Edita aqui»)                             | `GODOT_DEFAULT`; `BONK_UI_SCALE` (1.25 = texto grande, 1.0 = normal) |
 
 ## Texto grande para TV
 
