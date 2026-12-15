@@ -2409,8 +2409,9 @@ Quince pasos, cada uno con su `UiProbe: step <nombre> ok`: `collection`,
 `unlock_confirm` compra el raider bloqueado más barato con el flujo real de dos
 clics; mientras todo el plantel es gratis (`unlock_cost` 0 en cada fila) no hay
 compra posible, y revisa en cambio que cada carta muestre su cara desbloqueada
-(`UiProbe: unlock_confirm: every raider is free, …`). La compra vuelve sola en
-cuanto una fila tenga precio.
+(`UiProbe: unlock_confirm: every raider is free, …`), y `tools/verificar.sh` lo
+repite como `aviso` (no es un fallo). La compra vuelve sola en cuanto una fila
+tenga precio.
 
 Cada paso tiene un **plazo en frames** que hace `push_error` con su nombre y
 sale. El plazo por defecto son 600 frames y es un detector de **cuelgue**, no
@@ -2440,7 +2441,8 @@ cada una comprueba:
   modelos en el hilo principal, así llegan antes del plazo en frames);
 - **desbloqueo**: la carta que pide confirmar baja a su «Sí» y de ahí se sale.
   Con todo el plantel gratis esa cara no puede aparecer y el log lo dice
-  (`SelectProbe: <lienzo>: every raider is free, …`).
+  (`SelectProbe: <lienzo>: every raider is free, …`); `tools/verificar.sh` lo
+  repite como `aviso`.
 
 ```sh
 godot --headless --fixed-fps 60 --quit-after 3600 res://scenes/tests/SelectProbe.tscn
