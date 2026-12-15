@@ -32,6 +32,8 @@ view_radius = 55.0
 round_view = true
 pin_offscreen = true
 marker_scale = 1.25
+show_player_tags = true
+tag_font_size = 14
 rim_shade = 0.3
 
 [node name="North" type="Label" parent="." unique_id=1650932288]

@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://qcqf8asw7qkj" path="res://scripts/player/components/revive_prompt.gd" id="9_prompt"]
 [ext_resource type="Script" uid="uid://dlawp05r6ab51" path="res://scripts/player/components/player_wallet.gd" id="12_wallet"]
 [ext_resource type="Script" path="res://scripts/player/components/player_knockback.gd" id="13_knockback"]
+[ext_resource type="Script" path="res://scripts/player/components/player_tag.gd" id="14_tag"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
 resource_local_to_scene = true
@@ -74,3 +75,16 @@ script = ExtResource("12_wallet")
 
 [node name="Knockback" type="Node" parent="."]
 script = ExtResource("13_knockback")
+
+[node name="PlayerTag" type="Label3D" parent="."]
+editor_description = "Chapa J1-J4 sobre el raider en co-op (player_tag.gd). Letra y contorno aquí; altura en el script."
+visible = false
+pixel_size = 0.006
+billboard = 1
+no_depth_test = true
+render_priority = 2
+outline_render_priority = 1
+font_size = 44
+outline_size = 14
+text = "J1"
+script = ExtResource("14_tag")
