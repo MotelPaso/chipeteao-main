@@ -1866,7 +1866,7 @@ La existencia se comprueba con `ResourceLoader.exists(path, "Texture2D")`, **no*
   - `LootToast` (instancia de `scenes/ui/hud/LootToast.tscn`, `loot_toast.gd`): el **toast de botín** en solitario (`show_loot`).
   - **Co-op.** Con 2-4 jugadores el HUD de solitario (HpBar, PointsLabel, LoadoutDock, PowerUpRow, LootToast: la lista `solo_parts`) se esconde y `CoopHud` (`coop_hud.gd`) arma, todo dentro del margen seguro de TV (`safe_margin`, 5 %) en los bordes que tocan la ventana (las costuras no llevan margen):
     - un **bloque por jugador** dentro de su vista (`scenes/ui/hud/PlayerPanel.tscn`, `player_panel.gd`), anclado al área segura de `SplitScreenView.cell_rect` (`CoopHud.safe_area`) menos lo que ocupe la franja (`CoopHud.strip_insets`): etiqueta J1-J4 con el color del jugador en el mapa (`MapDraw.player_color`), vida, puntos, armas y tomos, «Objetos N» (oculto en 0; la lista completa está en su mapa de Tab) y power-ups, arriba a la izquierda en **todas** las vistas; su tarjeta de botín (`show_loot` va a la vista de `player_index`) y el aviso **CAÍDO**, que sale solo en la vista del jugador caído. Cada golpe sacude y tiñe solo la vista de su raider (en solitario, toda la ventana);
-    - la **franja de la partida** (`SeamStrip`, `seam_strip.gd`), una banda de tinta sobre la costura horizontal (en las tres distribuciones de co-op está a media altura). Toma por `reparent` el nivel, `RunInfo`, el clima, la barra del jefe, la racha, las bajas, la insignia de FPS, la barra de XP (`xp_height`), el cartel de avisos y la lista de eventos, y les pide `set_compact()` (cada uno guarda su forma compacta en su grupo «Co-op (franja)»). Al centro se muestra un cartel a la vez; la `StickerNotice` (presagio del jefe, portal de regreso) no saca su tarjeta en co-op y manda su texto a la franja por `show_seam_notice`;
+    - la **franja de la partida** (`SeamStrip`, `seam_strip.gd`), una banda de tinta sobre la costura horizontal (en las tres distribuciones de co-op está a media altura). Toma por `reparent` el nivel, `RunInfo`, el clima, la barra del jefe, la racha, las bajas, la insignia de FPS, la barra de XP (`xp_height`), el cartel de avisos y la lista de eventos, y les pide `set_compact()` (cada uno guarda su forma compacta en su grupo «Co-op (franja)»). Al centro se muestra un cartel a la vez. Un cartel o un evento que no cabe en el ancho del centro (con jefe y dos climas puede quedar en ~100 px del lienzo) pasa por `StripFit` (`scripts/ui/game/hud/seam_strip/strip_fit.gd`): achica la letra hasta `compact_min_font_size`, después se queda con la cabeza del aviso («ECLIPSE», «¡TERREMOTO!»: el chip de clima ya dice el resto) y como último recurso corta con «…»; varios eventos que juntos no caben salen de a uno (`compact_one_by_one_hold`). `HudStressProbe` lo revisa con dos climas largos; la `StickerNotice` (presagio del jefe, portal de regreso) no saca su tarjeta en co-op y manda su texto a la franja por `show_seam_notice`;
     - una línea de tinta en las costuras verticales (3 y 4 jugadores).
   - `ModalWatch` → `modal_watch.gd`: procesa siempre y avisa cuando se abre o cierra una capa del contrato `BlockingUi` (carta, pausa, fin, tienda, ruleta); mientras haya una, el HUD y los minimapas se ocultan (`hud._refresh_visible`, `ViewWidgets.set_modal`), igual que en una cinemática.
   - `FpsBadge` → `fps_badge.gd`: el **badge de FPS** opcional, bajo las bajas en solitario y a la derecha de la franja en co-op (`SaveData.show_fps`, falso por defecto; Ajustes → «Mostrar FPS»; se sondea, no se escucha, porque la opción se cambia con el HUD vivo o antes de que exista).
@@ -1929,6 +1929,26 @@ es 1 y el número guardado en Ajustes significa exactamente lo que siempre.
 borde o a una esquina. Nada de posiciones absolutas pensadas para una
 pantalla concreta, y nada de leer `DisplayServer.window_get_size()` para
 colocar un `Control`: eso es lo que el stretch ya resuelve.
+
+**A 4K** (3840x2160, el monitor de 32" de la feria) el lienzo es el mismo
+1280x720 a 3x, así que el layout no cambia; lo que depende de píxeles reales:
+
+- **Íconos.** El lienzo del proyecto filtra Nearest
+  (`textures/canvas_textures/default_texture_filter=0`). Todo `TextureRect` que
+  muestre un ícono PNG o SVG lleva `texture_filter = 4` (Linear Mipmap), en la
+  escena o en el código que lo crea (`InputHints._icon`, `TutorialHints`,
+  `RelicShop._maxed_stamp`, `ShardIcon` de `RunEndScreen.tscn`); si no, se ve
+  dentado al agrandarse o al achicarse. Los SVG se importan a 512 px con
+  mipmaps, así que alcanzan a 3x.
+- **Fotos 3D** del selector y de la Colección: se piden a los píxeles reales
+  del recuadro, con tope (`photo_max_side` 1280 en `PhotoStudio`,
+  `MAX_VIEWPORT_SIDE` 1400 en los retratos que giran).
+- **Pantalla dividida**: cada vista sigue topada a la escala de 1080p
+  (`SplitScreen.MAX_PIXELS_PER_UNIT` = 1.5) y se muestra con filtro lineal.
+- **Minimapa**: la imagen del suelo es de 1 px por metro con filtro lineal: se
+  ve igual de suave a 1080p que a 4K.
+- `HudStressProbe` prueba también 2560x1440 y 3840x2160 (24 casos) y, con
+  ventana, la abre sin bordes para que el sistema no la achique a la pantalla.
 
 ## Sistemas transversales
 
@@ -2081,6 +2101,41 @@ arenas que entran después lo reciben por `node_added`, y las vistas de
 pantalla dividida reciben `use_hdr_2d`. Los retratos 3D de los menús siguen en
 SDR. Al arrancar se imprime `Graphics: hdr_supported=%s driver=%s` y en cada
 cambio `Graphics: hdr=%s max_linear=%.2f` (y la señal `hdr_changed`, que usa el panel).
+
+**Límite de FPS** (Ajustes → «Límite de FPS», `SaveData.max_fps`, guardado
+como `settings.max_fps`; 30, 60, 120, 144, 240 o 0 = sin límite; 240 por
+defecto, el mismo `application/run/max_fps` de `project.godot`):
+`SettingsApply.set_max_fps` lo guarda y `FrameLimit.apply`
+(`scripts/systems/autoloads/settings_apply/frame_limit.gd`) pone
+`Engine.max_fps` al instante, desde el menú o desde la pausa. Convive con el
+VSync (encendido por proyecto, sin opción en Ajustes): manda el más bajo de
+los dos, y `FrameLimit.effective()` lo calcula con la frecuencia del monitor;
+la nota del panel (`FpsLimitNote`) dice cuál. No toca FSR ni HDR. Cada cambio
+imprime `Graphics: max_fps=%d vsync=%s monitor_hz=%d`. `FpsLimitProbe`
+(`scenes/tests/`, con ventana) mide el badge de FPS a 30, 60 y 144; con
+`--disable-vsync` mide el límite solo (en macOS con Metal, cambiar el VSync
+en vivo no tiene efecto).
+
+**Listas con scroll y foco.** El `follow_focus` de Godot solo asegura que se
+vea el control, no su anillo ni lo que crece al enfocarse. La Colección
+(`collection_browser.gd`) y las pantallas meta (`meta_screen.gd`: Armería y
+Misiones) llaman además a `MenuFocus.reveal` en cada cambio de foco, que corre
+la lista `focus_scroll_margin` píxeles más. `PadFocusProbe` (`scenes/tests/`,
+a mano, sin ventana) recorre con la cruceta todas las pantallas de menú, la
+pausa, «¿Salir de la incursión?» y la pantalla de fin en 1280x720, 1512x982,
+1920x1080 y 3840x2160: foco al primer botón, nada inalcanzable, ningún anillo
+cortado, los cuatro controles mueven el foco, las flechas del teclado van al
+mismo lugar y B cierra.
+
+**Panel de Ajustes en dos columnas.** `SettingsPanel.tscn` > Center/Panel/VBox/
+Columns: Left (Sonido, Controles, Pantalla) y Right (Gráficos, FPS), cada una
+con su `FocusRows` (la banda detrás de la fila con foco), y Volver centrado
+abajo. Cada título de sección (menos el primero de la columna) lleva encima
+un nodo `Gap` de 12 px y Volver otro (`BackGap`), así su anillo no toca la
+fila de arriba. Cabe a 1280x720 (1108x575 en el lienzo). Con control, arriba y abajo
+recorren una columna y la otra seguidas; izquierda y derecha cruzan de
+columna a la fila de al lado (`SettingsFocus.link` y `_link_columns` en
+`settings_panel.gd`).
 
 ## La horda en PCs modestos
 

@@ -748,6 +748,12 @@ evolución.
 | `High` (quality) | Alta |
 | `Medium` (quality) | Media |
 | `Low` (quality) | Baja |
+| `Frame rate limit` | Límite de FPS |
+| `Unlimited` (límite de FPS) | Sin límite |
+| `GRAPHICS` / `FPS` (encabezados de Ajustes) | GRÁFICOS / FPS |
+| `VSync` | VSync (no se traduce; en una nota se puede decir «la sincronía con el monitor») |
+| Nota del límite con VSync | Con VSync, tu monitor ya limita a %d Hz. Este límite solo cuenta si es menor: siempre manda el más bajo. |
+| Nota del límite sin VSync | Sin VSync: este límite es el único tope de FPS. |
 | `YOU DIED` | MORISTE |
 | `RUN COMPLETE` | INCURSIÓN COMPLETA |
 | `EXTRACTED` | EXTRACCIÓN LOGRADA |
