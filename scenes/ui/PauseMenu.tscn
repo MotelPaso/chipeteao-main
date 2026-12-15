@@ -21,76 +21,67 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.03, 0.03, 0.05, 0.78)
 
-[node name="ControlsCard" parent="Root" instance=ExtResource("4_controls")]
-unique_name_in_owner = true
-editor_description = "Controles de cada jugador de la partida; pause_menu.gd la llena al abrir. Anclada a la derecha, al medio."
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -28.0
-offset_right = -28.0
-cell_gap = Vector2(12, 6)
-grow_horizontal = 0
-grow_vertical = 2
-
 [node name="Center" type="CenterContainer" parent="Root"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="MenuPanel" type="PanelContainer" parent="Root/Center"]
+[node name="Row" type="HBoxContainer" parent="Root/Center"]
+editor_description = "El panel (o el cuadro de salir) y la tarjeta de controles lado a lado: centrados juntos, nunca se pisan aunque el lienzo sea angosto (texto grande para TV)."
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="MenuPanel" type="PanelContainer" parent="Root/Center/Row"]
 unique_name_in_owner = true
 
-[node name="VBox" type="VBoxContainer" parent="Root/Center/MenuPanel"]
+[node name="VBox" type="VBoxContainer" parent="Root/Center/Row/MenuPanel"]
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="Root/Center/MenuPanel/VBox"]
+[node name="TitleLabel" type="Label" parent="Root/Center/Row/MenuPanel/VBox"]
 editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 unique_name_in_owner = true
 horizontal_alignment = 1
 text = "EN PAUSA"
 
-[node name="ResumeButton" type="Button" parent="Root/Center/MenuPanel/VBox"]
+[node name="ResumeButton" type="Button" parent="Root/Center/Row/MenuPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 48)
 theme_override_font_sizes/font_size = 20
 text = "Continuar"
 
-[node name="SettingsButton" type="Button" parent="Root/Center/MenuPanel/VBox"]
+[node name="SettingsButton" type="Button" parent="Root/Center/Row/MenuPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 48)
 theme_override_font_sizes/font_size = 20
 text = "Ajustes"
 
-[node name="ExtractButton" type="Button" parent="Root/Center/MenuPanel/VBox"]
+[node name="ExtractButton" type="Button" parent="Root/Center/Row/MenuPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 48)
 theme_override_font_sizes/font_size = 20
 text = "Extraerse (terminar incursión)"
 
-[node name="QuitButton" type="Button" parent="Root/Center/MenuPanel/VBox"]
+[node name="QuitButton" type="Button" parent="Root/Center/Row/MenuPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 48)
 theme_override_font_sizes/font_size = 20
 text = "Salir al menú"
 
-[node name="ConfirmLeave" type="PanelContainer" parent="Root/Center"]
+[node name="ConfirmLeave" type="PanelContainer" parent="Root/Center/Row"]
 unique_name_in_owner = true
 visible = false
 editor_description = "«¿Salir de la incursión?»: lo abren Extraerse y Salir al menú. Textos en confirm_leave.gd."
 script = ExtResource("3_confirm")
 
-[node name="VBox" type="VBoxContainer" parent="Root/Center/ConfirmLeave"]
+[node name="VBox" type="VBoxContainer" parent="Root/Center/Row/ConfirmLeave"]
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="Root/Center/ConfirmLeave/VBox"]
+[node name="Title" type="Label" parent="Root/Center/Row/ConfirmLeave/VBox"]
 unique_name_in_owner = true
 editor_description = "Estilo (color, tamaño, contorno): UiRoles.style_title en scripts/ui/ui_roles.gd."
 horizontal_alignment = 1
 text = "¿Salir de la incursión?"
 
-[node name="Body" type="Label" parent="Root/Center/ConfirmLeave/VBox"]
+[node name="Body" type="Label" parent="Root/Center/Row/ConfirmLeave/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(460, 0)
 theme_override_colors/font_color = Color(0.925, 0.886, 0.792, 1)
@@ -99,22 +90,28 @@ text = "Vuelves al selector. Lo de esta incursión no se guarda."
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Buttons" type="HBoxContainer" parent="Root/Center/ConfirmLeave/VBox"]
+[node name="Buttons" type="HBoxContainer" parent="Root/Center/Row/ConfirmLeave/VBox"]
 unique_name_in_owner = true
 theme_override_constants/separation = 18
 alignment = 1
 
-[node name="StayButton" type="Button" parent="Root/Center/ConfirmLeave/VBox/Buttons"]
+[node name="StayButton" type="Button" parent="Root/Center/Row/ConfirmLeave/VBox/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 52)
 theme_override_font_sizes/font_size = 20
 text = "Seguir jugando"
 
-[node name="LeaveButton" type="Button" parent="Root/Center/ConfirmLeave/VBox/Buttons"]
+[node name="LeaveButton" type="Button" parent="Root/Center/Row/ConfirmLeave/VBox/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 52)
 theme_override_font_sizes/font_size = 20
 text = "Salir"
+
+[node name="ControlsCard" parent="Root/Center/Row" instance=ExtResource("4_controls")]
+unique_name_in_owner = true
+editor_description = "Controles de cada jugador de la partida; pause_menu.gd la llena al abrir. Va a la derecha del panel."
+size_flags_vertical = 4
+cell_gap = Vector2(12, 6)
 
 [node name="SettingsPanel" parent="." instance=ExtResource("2_settingspanel")]
 unique_name_in_owner = true

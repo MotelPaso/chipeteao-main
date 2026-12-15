@@ -236,12 +236,12 @@ class Driver extends Node:
 		RunState.run_active = true
 		await _button(0, JOY_BUTTON_START)
 		await _frames(SETTLE_FRAMES)
-		var panel := scene.get_node("Root/Center/MenuPanel")
+		var panel := scene.get_node("%MenuPanel")
 		if kind == "pause":
 			return panel
 		(panel.get_node("VBox/ExtractButton") as Button).pressed.emit()
 		await _frames(SETTLE_FRAMES)
-		return scene.get_node("Root/Center/ConfirmLeave")
+		return scene.get_node("%ConfirmLeave")
 
 	## B / Círculo: el panel se cierra o la pantalla vuelve atrás. El menú
 	## principal no tiene a dónde volver.
@@ -255,7 +255,7 @@ class Driver extends Node:
 			if (scope as Control).is_visible_in_tree():
 				_fail(where, "B does not close %s" % scope.name)
 			if screen.open == "confirm" and not (before.get_node(
-					"Root/Center/MenuPanel") as Control).is_visible_in_tree():
+					"%MenuPanel") as Control).is_visible_in_tree():
 				_fail(where, "B on the confirmation does not go back to the pause menu")
 		elif screen.get("panel", false):
 			if (scope as Control).visible:
