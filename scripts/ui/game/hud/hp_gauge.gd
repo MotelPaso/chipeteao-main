@@ -21,6 +21,9 @@ extends ProgressBar
 @export var value_format: String = "%d / %d"
 ## Label hijo donde se escribe ese texto.
 @export var value_label: Label
+## Muestra ese texto sobre la barra. En co-op va apagado: en un cuarto de
+## pantalla, de lejos basta la barra.
+@export var show_value: bool = true
 @export_group("Latido de vida baja")
 ## Bajo esta fracción de vida (0-1) la barra late para empujar al jugador hacia
 ## los orbes de vida; al curarse por encima, se detiene.
@@ -52,6 +55,7 @@ func _ready() -> void:
 	_fill = UiTheme.style_bar(self, hp_full_color, corner_radius)
 	if value_label != null:
 		value_label.add_theme_font_override("font", UiTheme.display_font())
+		value_label.visible = show_value
 
 
 ## Une la barra a `health` y la dibuja con sus valores de ahora.

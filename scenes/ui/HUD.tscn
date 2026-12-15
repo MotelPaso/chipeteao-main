@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game/hud/coop_hud.gd" id="16_coop"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/seam_strip.gd" id="17_seam"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/modal_watch.gd" id="18_modal"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/stats/stat_max_hp.svg" id="19_heart"]
 
 [node name="HUD" type="CanvasLayer" unique_id=214834967]
 layer = 5
@@ -245,7 +246,7 @@ anchor_bottom = 1.0
 offset_left = 242.0
 offset_top = -61.0
 offset_right = 622.0
-offset_bottom = -25.0
+offset_bottom = -19.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -253,24 +254,35 @@ value = 100.0
 show_percentage = false
 script = ExtResource("9_gauge")
 value_label = NodePath("HpLabel")
+show_value = true
 
+[node name="HpIcon" type="TextureRect" parent="HpBar"]
+editor_description = "Corazón al comienzo de la barra de vida en solitario: le da peso a la vida de un vistazo."
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 4.0
+offset_right = 41.0
+offset_bottom = -4.0
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("19_heart")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="HpLabel" type="Label" parent="HpBar" unique_id=457115631]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 1.0500001
-anchor_top = 1.682
-anchor_right = 1.0500001
-anchor_bottom = 1.682
-offset_left = -399.00003
-offset_top = -60.552002
-offset_right = -20.00003
-offset_bottom = -25.552002
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_colors/font_color = Color(1, 0.957, 0.863, 1)
 theme_override_colors/font_outline_color = Color(0.082, 0.075, 0.102, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 17
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
