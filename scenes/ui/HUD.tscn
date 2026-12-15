@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game/hud/seam_strip.gd" id="17_seam"]
 [ext_resource type="Script" path="res://scripts/ui/game/hud/modal_watch.gd" id="18_modal"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/stats/stat_max_hp.svg" id="19_heart"]
+[ext_resource type="Script" path="res://scripts/ui/keep_clear.gd" id="30_keep"]
 
 [node name="HUD" type="CanvasLayer" unique_id=214834967]
 layer = 5
@@ -238,16 +239,16 @@ script = ExtResource("15_eventburst")
 
 [node name="HpBar" type="ProgressBar" parent="." unique_id=1742065830 node_paths=PackedStringArray("value_label")]
 unique_name_in_owner = true
-anchors_preset = 7
-anchor_left = 0.5
+anchors_preset = 3
+anchor_left = 1.0
 anchor_top = 1.0
-anchor_right = 0.5
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 242.0
+offset_left = -398.0
 offset_top = -61.0
-offset_right = 622.0
+offset_right = -18.0
 offset_bottom = -19.0
-grow_horizontal = 2
+grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 value = 100.0
@@ -350,6 +351,11 @@ size_flags_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("8_strip")
+
+[node name="KeepClear" type="Node" parent="LoadoutDock"]
+editor_description = "Achica el muelle solo si choca con el aviso de botín o los potenciadores del centro (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("30_keep")
+beside = Array[NodePath]([NodePath("../../LootToast"), NodePath("../../PowerUpRow")])
 
 [node name="FpsBadge" type="Label" parent="." unique_id=467810910]
 unique_name_in_owner = true
