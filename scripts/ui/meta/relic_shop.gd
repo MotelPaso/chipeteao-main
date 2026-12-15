@@ -222,6 +222,7 @@ func _maxed_stamp() -> HBoxContainer:
 	var check := TextureRect.new()
 	check.texture = maxed_icon
 	check.custom_minimum_size = Vector2(maxed_icon_size, maxed_icon_size)
+	check.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
