@@ -71,9 +71,14 @@ const STICKER_SHADER: Shader = preload("res://assets/ui/sticker_art.gdshader")
 ## Duración del fundido cuando el dibujo llega tarde (la foto del raider).
 @export var art_fade_time: float = 0.18
 
+@export_group("Foco")
+## Hueco de tinta entre la tarjeta y el anillo amarillo de foco, en píxeles:
+## así el foco se ve de lejos también sobre una tarjeta amarilla.
+@export var focus_gap: int = 7
+
 @export_group("Movimiento")
 ## Escala de la tarjeta con foco o mouse encima.
-@export var focus_scale: float = 1.05
+@export var focus_scale: float = 1.08
 ## Escala de la tarjeta mientras se presiona.
 @export var press_scale: float = 0.97
 ## Duración del cambio de pose (reposo, foco, presionado), en segundos.
@@ -95,6 +100,7 @@ var _art_rise: float = 0.0:
 
 @onready var _frame: Panel = %Frame
 @onready var _ring: Panel = %Ring
+@onready var _ring_gap: Panel = %RingGap
 @onready var _title: Label = %Title
 @onready var _detail: Label = %Detail
 @onready var _stat: Label = %Stat
@@ -123,8 +129,7 @@ func _ready() -> void:
 	_style.border_color = UiTheme.INK
 	UiTheme.add_hard_shadow(_style, shadow_offset)
 	_frame.add_theme_stylebox_override("panel", _style)
-	_ring.add_theme_stylebox_override("panel", UiTheme.focus_ring(corner_radius))
-	_ring.visible = false
+	_style_focus()
 	_frame.rotation_degrees = tilt_degrees
 	_frame.resized.connect(_center_pivot)
 	_center_pivot()
@@ -184,6 +189,22 @@ func _show_stat() -> void:
 	_stat.modulate.a = 0.0 if _stat.text.is_empty() else 1.0
 
 
+## El anillo de foco por fuera de un hueco de tinta de focus_gap píxeles.
+func _style_focus() -> void:
+	var gap := StyleBoxFlat.new()
+	gap.draw_center = false
+	gap.border_color = UiTheme.INK
+	gap.set_border_width_all(focus_gap)
+	gap.set_corner_radius_all(corner_radius + focus_gap)
+	gap.set_expand_margin_all(focus_gap)
+	_ring_gap.add_theme_stylebox_override("panel", gap)
+	var ring := UiTheme.focus_ring(corner_radius + focus_gap)
+	ring.set_expand_margin_all(UiTheme.FOCUS_RING_EXPAND + focus_gap)
+	_ring.add_theme_stylebox_override("panel", ring)
+	_ring.visible = false
+	_ring_gap.visible = false
+
+
 func _center_pivot() -> void:
 	_frame.pivot_offset = _frame.size * 0.5
 	_art.pivot_offset = _art.size * 0.5
@@ -200,6 +221,7 @@ func _refresh_pose() -> void:
 	if lit and not held:
 		target_shadow = shadow_offset_lifted
 	_ring.visible = has_focus()
+	_ring_gap.visible = has_focus()
 	z_index = 1 if lit else 0
 	if _pose_tween != null and _pose_tween.is_valid():
 		_pose_tween.kill()
