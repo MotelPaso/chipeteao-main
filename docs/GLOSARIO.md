@@ -424,6 +424,13 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Show FPS | Mostrar FPS (FPS no se traduce ni se declina) |
 | graphics quality | calidad gráfica (iteración 64; los tres niveles son adjetivos femeninos que concuerdan con «calidad»: Alta, Media, Baja — nunca «High/Medium/Low» ni «Ultra») |
 | upscaling (FSR 2 / MetalFX) | reescalado (opciones: Auto, Calidad, Equilibrado, Rendimiento; los nombres de AMD en español. «FSR 2» y «MetalFX» no se traducen) |
+| display mode | modo de pantalla (opciones: Ventana, Sin bordes, Completa; «Completa» es la pantalla completa exclusiva, nunca «Exclusiva» ni «Fullscreen») |
+| sync / V-Sync | sincronización (opciones: VSync, VRR, Sin tope. «VSync», «VRR», «G-Sync», «FreeSync» y «HDR» no se traducen) |
+| frame cap / FPS limit | tope de FPS (nunca «límite de cuadros» ni «cap») |
+| refresh rate | tasa de refresco, en Hz («240 Hz») |
+| paper white / HDR brightness | Brillo HDR (el blanco normal; en nits, «280 nits»; «nits» no se traduce) |
+| HDR peak brightness | Pico HDR (el máximo de las luces fuertes) |
+| OLED care / burn-in protection | Cuidado OLED (nunca «quemado» en un texto del jugador: se dice «quedar marcada») |
 | jump | salto (mid-air jump = salto en el aire) |
 | power-up | power-up (con guion, invariable en plural: «power-up»/«power-ups») |
 
@@ -740,6 +747,16 @@ evolución.
 | `1.00x` | 1.00x |
 | `%.2fx` | %.2fx |
 | `Fullscreen` | Pantalla completa |
+| `Display mode` | Modo de pantalla |
+| `Windowed` / `Borderless` / `Fullscreen` (exclusive) | Ventana / Sin bordes / Completa |
+| `Sync` | Sincronización |
+| `VSync` / `VRR` / `Uncapped` | VSync / VRR / Sin tope |
+| `Auto HDR` | HDR automático |
+| `HDR brightness` | Brillo HDR |
+| `HDR peak` | Pico HDR |
+| `%d nits` | %d nits |
+| `OLED care` | Cuidado OLED |
+| `GRAPHICS` (encabezado de Ajustes) | GRÁFICOS |
 | `Show FPS` | Mostrar FPS |
 | `%d FPS` | %d FPS |
 | `Graphics quality` | Calidad gráfica |

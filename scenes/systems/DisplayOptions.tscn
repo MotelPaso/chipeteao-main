@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/autoloads/settings_apply/display_options.gd" id="1_display"]
+[ext_resource type="Script" path="res://scripts/systems/autoloads/settings_apply/screen_idle_dim.gd" id="2_idle"]
+
+[node name="Display" type="Node"]
+process_mode = 3
+editor_description = "Nodo Display del autoload Settings (lo crea settings_apply.gd): modo de ventana, sincronización y tope de FPS, HDR y su tonemap. Los valores están en el Inspector de esta raíz."
+script = ExtResource("1_display")
+
+[node name="IdleDim" type="CanvasLayer" parent="."]
+editor_description = "Velo de «Cuidado OLED» sobre toda la pantalla tras un rato sin tocar nada. Capa 110: encima de todo, también del fundido de ScreenFade (100)."
+layer = 110
+script = ExtResource("2_idle")
