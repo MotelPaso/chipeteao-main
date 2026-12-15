@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/tests/fps_limit_probe.gd" id="1_probe"]
+
+[node name="FpsLimitProbe" type="Node"]
+script = ExtResource("1_probe")

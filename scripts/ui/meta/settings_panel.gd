@@ -93,10 +93,17 @@ const VOLUME_MAX := 100.0
 @onready var _upscale_buttons: Array[Button] = [%UpscaleAuto as Button,
 		%UpscaleQuality as Button, %UpscaleBalanced as Button,
 		%UpscalePerformance as Button]
+## Límite de FPS: la fila arma sus botones (FpsLimitRow) y la nota explica
+## VSync (FpsLimitNote).
+@onready var _fps_limit_row: FpsLimitRow = %FpsLimitRow
+@onready var _fps_limit_note: FpsLimitNote = %FpsLimitNote
 @onready var _back_button: Button = %BackButton
 @onready var _dim: ColorRect = $Dim
 @onready var _title_label: Label = %TitleLabel
 
+## Filas de la navegación en orden: un Control o una fila de botones
+## (Array[Button]). Ver _link_focus.
+var _focus_rows: Array = []
 var _open_tween: Tween = null
 var _close_tween: Tween = null
 
@@ -123,6 +130,7 @@ func _ready() -> void:
 		var button := _upscale_buttons[index]
 		button.button_group = upscale_group
 		button.toggled.connect(_on_upscale_toggled.bind(index))
+	_fps_limit_row.chosen.connect(_on_fps_limit_chosen)
 	_back_button.pressed.connect(close)
 	_link_focus()
 	# Indicaciones de botones bajo Volver; siguen al último dispositivo usado.
@@ -214,9 +222,10 @@ func _refresh_controls() -> void:
 					else upscale_unavailable_tooltip
 		button.set_pressed_no_signal(index == shown_upscaler)
 	if not temporal_ok:
-		var auto := _upscale_buttons[0]
-		auto.focus_neighbor_left = NodePath(".")
-		auto.focus_neighbor_right = NodePath(".")
+		# A la izquierda sigue saltando a la otra columna (_link_columns).
+		_upscale_buttons[0].focus_neighbor_right = NodePath(".")
+	_fps_limit_row.show_value(SaveData.max_fps)
+	_fps_limit_note.refresh()
 	_refresh_sensitivity_label(_sensitivity_slider.value)
 	_refresh_volume_labels()
 	_aim_at_chosen_buttons()
@@ -225,54 +234,39 @@ func _refresh_controls() -> void:
 ## Navegación con control y teclado, cableada a mano. Con la búsqueda
 ## automática de Godot, ui_up desde Volver salta a las cartas del selector
 ## que quedan DETRÁS de este panel (son enfocables y, medidas borde a borde,
-## quedan más cerca que las filas de arriba). Cada fila nombra a sus vecinos
-## y la columna da la vuelta, así que el foco nunca sale del panel:
+## quedan más cerca que las filas de arriba). Arriba/abajo recorre las dos
+## columnas como una sola lista que da la vuelta, así nunca sale del panel:
 ##   Efectos ↕ Ambiente ↕ Música ↕ Sensibilidad ↕ Pantalla completa ↕ HDR
-##   ↕ FPS ↕ Pasto y piedras ↕ Calidad (Alta ↔ Media ↔ Baja)
-##   ↕ Reescalado (Auto ↔ Calidad ↔ Equilibrado ↔ Rendimiento) ↕ Volver
-##   ↕ (de vuelta a Efectos)
-## Izquierda/derecha sobre un slider mueve su valor (lo hace HSlider); sobre
-## un control simple no va a ningún lado en vez de salir del panel.
+##   ↕ Calidad (Alta ↔ Media ↔ Baja) ↕ Reescalado (Auto ↔ … ↔ Rendimiento)
+##   ↕ Pasto y piedras ↕ Límite de FPS (30 ↔ … ↔ Sin límite) ↕ Mostrar FPS
+##   ↕ Volver ↕ (de vuelta a Efectos)
+## Izquierda/derecha sobre un slider mueve su valor (lo hace HSlider); desde
+## un interruptor, o el primer botón de una fila de la derecha, salta a la
+## otra columna (_link_columns). Entrar a una fila de botones cae en la
+## opción encendida (_aim_at_chosen_buttons).
 func _link_focus() -> void:
-	var column: Array[Control] = [_sfx_slider, _ambient_slider, _music_slider,
-			_sensitivity_slider, _fullscreen_check, _hdr_check, _fps_check, _ground_check,
-			_quality_buttons[0], _upscale_buttons[0], _back_button]
-	MenuFocus.link_loop(column, true)
-	for here in column:
-		MenuFocus.wire(here, SIDE_LEFT, here)
-		MenuFocus.wire(here, SIDE_RIGHT, here)
-	_link_button_row(_quality_buttons, _ground_check, _upscale_buttons[0])
-	_link_button_row(_upscale_buttons, _quality_buttons[0], _back_button)
-	_aim_at_chosen_buttons()
+	_focus_rows = [_sfx_slider, _ambient_slider, _music_slider, _sensitivity_slider,
+			_fullscreen_check, _hdr_check, _quality_buttons, _upscale_buttons,
+			_ground_check, _fps_limit_row.buttons, _fps_check, _back_button]
+	SettingsFocus.link(_focus_rows)
+	_link_columns()
 
 
-static func _link_button_row(row: Array[Button], above: Control, below: Control) -> void:
-	for i in row.size():
-		var button := row[i]
-		MenuFocus.wire(button, SIDE_TOP, above)
-		MenuFocus.wire(button, SIDE_BOTTOM, below)
-		MenuFocus.wire(button, SIDE_LEFT, row[maxi(i - 1, 0)])
-		MenuFocus.wire(button, SIDE_RIGHT, row[mini(i + 1, row.size() - 1)])
+## Saltos entre columnas, por altura parecida en el panel.
+func _link_columns() -> void:
+	MenuFocus.wire(_quality_buttons[0], SIDE_LEFT, _sfx_slider)
+	MenuFocus.wire(_upscale_buttons[0], SIDE_LEFT, _ambient_slider)
+	MenuFocus.wire(_ground_check, SIDE_LEFT, _music_slider)
+	MenuFocus.wire(_fps_limit_row.buttons[0], SIDE_LEFT, _sensitivity_slider)
+	MenuFocus.wire(_fps_check, SIDE_LEFT, _fullscreen_check)
+	MenuFocus.wire(_fullscreen_check, SIDE_RIGHT, _fps_check)
+	MenuFocus.wire(_hdr_check, SIDE_RIGHT, _fps_check)
 
 
-## Entrar a una fila de botones desde arriba o abajo cae en la opción que
-## está ENCENDIDA, no siempre en la primera.
+## Entrar a una fila de botones desde otra fila cae en la opción ENCENDIDA.
 func _aim_at_chosen_buttons() -> void:
-	var quality := _chosen(_quality_buttons)
-	var upscale := _chosen(_upscale_buttons)
-	MenuFocus.wire(_ground_check, SIDE_BOTTOM, quality)
-	for button in _upscale_buttons:
-		MenuFocus.wire(button, SIDE_TOP, quality)
-	for button in _quality_buttons:
-		MenuFocus.wire(button, SIDE_BOTTOM, upscale)
-	MenuFocus.wire(_back_button, SIDE_TOP, upscale)
-
-
-static func _chosen(row: Array[Button]) -> Button:
-	for button in row:
-		if button.button_pressed:
-			return button
-	return row[0]
+	SettingsFocus.aim(_focus_rows)
+	_link_columns()
 
 
 func _refresh_sensitivity_label(value: float) -> void:
@@ -351,6 +345,11 @@ func _on_upscale_toggled(on: bool, index: int) -> void:
 		_aim_at_chosen_buttons()
 
 
+func _on_fps_limit_chosen(fps: int) -> void:
+	Settings.set_max_fps(fps)
+	_aim_at_chosen_buttons()
+
+
 ## Los límites de los sliders salen del código que acota los valores
 ## guardados, no de la escena: dos copias de 0.3-2.0 se separan el día que
 ## una cambia.
@@ -364,8 +363,9 @@ func _apply_ranges() -> void:
 
 ## Sistema de diseño UiTheme: panel compartido, sliders con canal lleno y
 ## agarrador redondo, interruptores de píldora, botones de calidad con estado
-## seleccionado y botón Volver. El título, las etiquetas y los encabezados de sección (SONIDO /
-## CONTROLES / PANTALLA) tienen su aspecto en la escena.
+## seleccionado y botón Volver. El título, las etiquetas y los encabezados de
+## sección (SONIDO / CONTROLES / GRÁFICOS / PANTALLA) tienen su aspecto en la
+## escena.
 func _apply_styles() -> void:
 	_apply_ranges()
 	_panel.add_theme_stylebox_override("panel",
@@ -390,7 +390,7 @@ func _apply_styles() -> void:
 		slider.add_theme_icon_override("grabber", grabber)
 		slider.add_theme_icon_override("grabber_highlight", grabber_hi)
 		slider.add_theme_icon_override("grabber_disabled", grabber)
-		# El foco de una fila lo dibuja la banda de FocusRows (nodo VBox).
+		# El foco de una fila lo dibuja la banda de FocusRows (nodos Left y Right).
 		slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for check: CheckButton in [_fullscreen_check, _hdr_check, _fps_check, _ground_check]:
 		UiTheme.style_toggle(check)

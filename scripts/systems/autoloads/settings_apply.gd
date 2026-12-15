@@ -1,8 +1,8 @@
 extends Node
 ## Autoload "Settings": el único que APLICA los ajustes guardados en
 ## SaveData (volumen de efectos, ambiente y música, sensibilidad del mouse,
-## pantalla completa, HDR, contador de FPS, vegetación del suelo, calidad
-## gráfica y reescalado).
+## pantalla completa, HDR, contador de FPS, límite de FPS, vegetación del
+## suelo, calidad gráfica y reescalado).
 ## Va después de Sfx para que existan los buses de código, y antes de
 ## cargar cualquier escena para que buses y modo de ventana estén bien desde
 ## el primer frame. El panel de ajustes escribe por la API set_* de aquí, que
@@ -145,6 +145,7 @@ func apply_all() -> void:
 	_apply_fullscreen(SaveData.fullscreen or GameConfig.feria_mode)
 	apply_graphics()
 	_refresh_hdr()
+	FrameLimit.apply(SaveData.max_fps)
 
 
 ## --- API del panel (recorta, guarda, aplica en vivo, agenda el guardado) ----
@@ -209,6 +210,14 @@ func set_show_ground_cover(on: bool) -> void:
 func set_graphics_quality(quality: int) -> void:
 	SaveData.graphics_quality = clampi(quality, 0, SaveData.MAX_GRAPHICS_QUALITY)
 	apply_graphics()
+	_request_save()
+
+
+## Límite de FPS en vivo (0 = sin límite). Convive con VSync: los dos topes
+## valen a la vez y manda el más bajo.
+func set_max_fps(fps: int) -> void:
+	SaveData.max_fps = clampi(fps, 0, SaveData.MAX_FPS_CAP)
+	FrameLimit.apply(SaveData.max_fps)
 	_request_save()
 
 

@@ -73,6 +73,12 @@ const MAX_UPSCALER := 3
 ## HDR automático al empezar: encendido. Solo se usa si la pantalla lo admite
 ## (ver la sección HDR de settings_apply.gd); en una pantalla SDR no cambia nada.
 const DEFAULT_HDR := true
+## Límite de FPS al empezar (0 = sin límite). 240 es el tope que el proyecto
+## traía en application/run/max_fps; con VSync el monitor ya limita antes.
+## Las opciones que ofrece Ajustes están en SettingsPanel (fps_limit_options).
+const DEFAULT_MAX_FPS := 240
+## Tope del valor guardado: un archivo editado a mano no pasa de aquí.
+const MAX_FPS_CAP := 1000
 
 ## Ids viejos de personaje -> id actual. load_from_disk traduce con esta tabla
 ## los personajes desbloqueados y comprados y los contadores runs_as_/wins_as_
@@ -137,6 +143,8 @@ var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
 var upscaler: int = DEFAULT_UPSCALER
 ## HDR automático: true = usarlo cuando la pantalla lo admita.
 var hdr: bool = DEFAULT_HDR
+## Límite de FPS (Engine.max_fps); 0 = sin límite.
+var max_fps: int = DEFAULT_MAX_FPS
 
 ## Búfer de la incursión: bump() suma aquí (como delta) y raise_to() en
 ## _run_highs (como máximo absoluto); los dos llegan a `counters` solo cuando
@@ -551,6 +559,7 @@ func _apply_defaults() -> void:
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
 	upscaler = DEFAULT_UPSCALER
 	hdr = DEFAULT_HDR
+	max_fps = DEFAULT_MAX_FPS
 
 
 ## Si "settings" falta o viene mal formado se quedan los valores que
@@ -575,6 +584,7 @@ func _load_settings(value: Variant) -> void:
 			0, MAX_GRAPHICS_QUALITY)
 	upscaler = clampi(_as_int(settings.get("upscaler"), DEFAULT_UPSCALER), 0, MAX_UPSCALER)
 	hdr = _as_bool(settings.get("hdr"), DEFAULT_HDR)
+	max_fps = clampi(_as_int(settings.get("max_fps"), DEFAULT_MAX_FPS), 0, MAX_FPS_CAP)
 
 
 ## El libro que se guarda. Solo escribe `counters`: lo pendiente en el búfer
@@ -600,6 +610,7 @@ func _to_save_dict() -> Dictionary[String, Variant]:
 			"graphics_quality": graphics_quality,
 			"upscaler": upscaler,
 			"hdr": hdr,
+			"max_fps": max_fps,
 		},
 	}
 
