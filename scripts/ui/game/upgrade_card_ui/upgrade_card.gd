@@ -23,6 +23,9 @@ const ARROW_IN := " -> "
 const ARROW_OUT := " → "
 ## Primera línea de las vistas previas de algo nuevo: la cinta ya lo dice.
 const NEW_LINE_PREFIX := "Nuevo\n"
+## Espacio que no corta línea: pega la última palabra corta del título a la
+## anterior («Vitalidad 1» baja junta, el «1» nunca queda solo).
+const NO_BREAK_SPACE := "\u00a0"
 
 @export_group("Marco")
 ## Giro de la carta en reposo, en grados (cada carta de UpgradeCardUI.tscn
@@ -91,6 +94,9 @@ const NEW_LINE_PREFIX := "Nuevo\n"
 }
 
 @export_group("Texto")
+## Letras máximas de la última palabra del título que se pega a la anterior,
+## para que un rango («1», «III») no quede solo en una línea. 0 = no se pega.
+@export var title_glue_max_letters: int = 3
 ## Tamaño de letra de las líneas de efecto con números («Daño 7 → 9»), en píxeles.
 @export var effect_font_size: int = 23
 ## Tamaño de letra de la descripción de un arma nueva, en píxeles.
@@ -202,7 +208,7 @@ func show_rolled(item: Dictionary, weapon_level: int = -1) -> void:
 	if String(rarity.name) == String(Rarity.BASE.name):
 		rank = 0
 	_paint(body_color, edge_color, ribbon, rank)
-	_title_label.text = String(item.title)
+	_title_label.text = _glued_title(String(item.title))
 	_set_description(description, font_size)
 	_show_weapon(String(entry.get("target", "")), weapon_level)
 	if String(rarity.name) == SHINE_RARITY:
@@ -221,7 +227,7 @@ func show_choice(option: Dictionary, tag: String) -> void:
 	_icon_slot.visible = not stat.is_empty()
 	if not stat.is_empty():
 		_show_stat_icon(stat)
-	_title_label.text = String(option.get("title", ""))
+	_title_label.text = _glued_title(String(option.get("title", "")))
 	_set_description(String(option.get("description", "")), effect_font_size)
 	# Las opciones no apuntan a un arma: así el nombre de arma de una carta
 	# sorteada nunca queda en una de elección.
@@ -385,3 +391,12 @@ func _start_shine() -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_shine.tween_property(_frame, "self_modulate", Color.WHITE, shine_half_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## El título con su última palabra pegada a la anterior si es corta
+## (title_glue_max_letters).
+func _glued_title(title: String) -> String:
+	var at := title.rfind(" ")
+	if at <= 0 or title.length() - at - 1 > title_glue_max_letters:
+		return title
+	return title.substr(0, at) + NO_BREAK_SPACE + title.substr(at + 1)
