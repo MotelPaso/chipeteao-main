@@ -24,6 +24,11 @@ extends PanelContainer
 @export var compact_outline_size: int = 5
 ## Píxeles entre un evento y el siguiente en la franja (van en una fila).
 @export var compact_gap: int = 18
+## Letra mínima en la franja cuando un evento no cabe, en píxeles; si ni así
+## cabe, se corta con «…» (ver StripFit).
+@export var compact_min_font_size: int = 14
+## Segundos de cada evento cuando juntos no caben en la franja y salen de a uno.
+@export var compact_one_by_one_hold: float = 2.0
 @export_group("Tiempos")
 ## Segundos entre la entrada de una fila y la siguiente.
 @export var row_stagger: float = 0.3
@@ -83,6 +88,9 @@ func show_events(rows: Array[Dictionary]) -> void:
 	modulate.a = 1.0
 	if not _compact:
 		reset_size()
+	elif not _fits_in_row(labels):
+		_show_one_by_one(labels)
+		return
 	_tween = create_tween()
 	for label: Label in labels:
 		_tween.tween_interval(row_stagger)
@@ -114,3 +122,36 @@ func _kind_color(kind: String) -> Color:
 		"horde":
 			return horde_color
 	return other_color
+
+
+## Si todos los eventos entran juntos en el ancho de la franja.
+func _fits_in_row(labels: Array[Label]) -> bool:
+	var total := float(compact_gap * maxi(labels.size() - 1, 0))
+	for label: Label in labels:
+		total += StripFit.text_width(label, label.text, compact_font_size)
+	return total <= StripFit.room(self)
+
+
+## Franja angosta: cada evento sale solo, con todo el ancho, uno tras otro.
+func _show_one_by_one(labels: Array[Label]) -> void:
+	for label: Label in labels:
+		label.visible = false
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		StripFit.fit(label, StripFit.room(self), compact_font_size, compact_min_font_size)
+	_tween = create_tween()
+	var previous: Label = null
+	for label: Label in labels:
+		_tween.tween_callback(_swap_row.bind(previous, label))
+		_tween.tween_callback(UiTheme.pop.bind(label, row_pop_scale, 0.25))
+		_tween.tween_property(label, "modulate:a", 1.0, row_fade_in)
+		_tween.tween_interval(compact_one_by_one_hold)
+		_tween.tween_property(label, "modulate:a", 0.0, row_fade_in)
+		previous = label
+	_tween.tween_callback(hide)
+
+
+func _swap_row(previous: Label, next: Label) -> void:
+	if previous != null:
+		previous.visible = false
+	StripFit.fit(next, StripFit.room(self), compact_font_size, compact_min_font_size)
+	next.visible = true

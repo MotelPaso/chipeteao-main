@@ -22,6 +22,9 @@ const CARD_SCENE: PackedScene = preload("res://scenes/ui/meta/collection/Collect
 ## Ancho máximo de una carta, en píxeles: con más espacio se suman columnas.
 @export var card_max_width: float = 230.0
 
+## Aire que la lista deja alrededor de la carta con foco al desplazarse, en
+## píxeles: su anillo de foco y lo que crece al enfocarse.
+@export var focus_scroll_margin: float = 14.0
 @export_group("Movimiento")
 ## Espera (segundos) entre la primera carta y la segunda en la entrada.
 @export var card_stagger: float = 0.05
@@ -71,8 +74,10 @@ func _ready() -> void:
 	UiRoles.secondary(_back_button)
 	MenuNav.setup_screen(_back_button, _on_back_pressed, _hints_slot,
 			[["ui_cancel", back_hint]])
-	# Un control que recorre las cartas debe ver siempre la enfocada.
+	# Un control que recorre las cartas debe ver siempre la enfocada, con su
+	# anillo entero.
 	_scroll.follow_focus = true
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	_entries = CollectionEntries.entries(category)
 	_title_label.text = String(CollectionEntries.CATEGORY_TITLES.get(category, ""))
 	var progress := CollectionEntries.progress(category)
@@ -229,3 +234,7 @@ func _play_entrance() -> void:
 		section.modulate.a = 0.0
 		_entrance_tween.tween_property(section, "modulate:a", 1.0, entrance_fade_time) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _on_focus_changed(control: Control) -> void:
+	MenuFocus.reveal.call_deferred(_scroll, control, focus_scroll_margin)

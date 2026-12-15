@@ -26,7 +26,7 @@ extends GridContainer
 ## Tamaño de letra con espacio, en píxeles.
 @export var font_size: int = 14
 ## Tamaño de letra en una celda chica, en píxeles.
-@export var compact_font_size: int = 12
+@export var compact_font_size: int = 14
 @export_group("Colores")
 ## Color del nombre del personaje y de su vida: tinta, porque van sobre una
 ## tarjeta de color.

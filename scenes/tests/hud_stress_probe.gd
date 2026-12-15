@@ -17,6 +17,9 @@ extends Node
 ##     la franja quepa en ella sin pisarse. Después, sin plumas, lo mismo en la
 ##     franja con la tarjeta de aviso: en una partida no salen juntas (el
 ##     presagio llega antes que el jefe y el portal cuando ya murió).
+##     Por último, con dos climas en la franja, que la lista de eventos y un
+##     cartel largo entren enteros en el centro (o cortados con «…», nunca
+##     recortados por los bordes).
 ## También mide el costo por frame del HUD lleno.
 ##
 ## No es parte de tools/verificar.sh. Se corre a mano:
@@ -34,9 +37,11 @@ const HUD_SCENE: PackedScene = preload("res://scenes/ui/HUD.tscn")
 ## 1920x1080 es el mismo layout a 1.5x.
 ## 1470x956 es más alto que 16:9: el lienzo crece a 1280x832. 1512x982 es la
 ## pantalla mínima de la feria (16:10, la misma a 2x en 3024x1964): lienzo de
-## 1280x831.
+## 1280x831. 2560x1440 y 3840x2160 (el monitor principal, un 4K de 32") son
+## el mismo lienzo a 2x y 3x: lo que dependa de píxeles reales salta ahí.
 const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080),
-	Vector2i(1470, 956), Vector2i(1512, 982)]
+	Vector2i(1470, 956), Vector2i(1512, 982), Vector2i(2560, 1440),
+	Vector2i(3840, 2160)]
 ## Armas y tomos del caso extremo: el tope de Player (max_weapons, max_tomes).
 const MAX_SLOTS: int = 4
 ## Objetos del caso extremo: en solitario, más que las filas de ItemCatalog
@@ -98,6 +103,14 @@ class FakeBoss extends Node3D:
 		return charge
 
 
+## Director de mentira: lo justo para que WeatherBadge lea dos climas largos.
+class FakeDirector extends Node:
+	var active_weathers: Array = [
+		{"id": "eclipse", "group": "moon", "time_left": 40.0},
+		{"id": "earthquake", "group": "disaster", "time_left": 25.0},
+	]
+
+
 class FakeCharge extends Node:
 	signal charge_changed(have: int, need: int)
 	var have: int = 0
@@ -117,6 +130,12 @@ var _boss: FakeBoss = null
 
 
 func _ready() -> void:
+	# Con ventana, sin bordes: así el sistema no la achica a la pantalla y el
+	# caso de 4K mide 3840x2160 de verdad.
+	if DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().borderless = true
+		get_window().position = Vector2i.ZERO
 	_run.call_deferred()
 
 
@@ -159,6 +178,7 @@ func _probe_case(window: Vector2i, players: int) -> void:
 	await _shoot("hud_%dx%d_p%d" % [window.x, window.y, players])
 	if players > 1:
 		await _check_notice(where)
+		await _check_events(where)
 	if not _failed:
 		var block := _rect("LoadoutDock") if players == 1 \
 				else _coop().panel_for(0).get_node("%Block").get_global_rect() as Rect2
@@ -379,6 +399,53 @@ func _check_notice(where: String) -> void:
 	_check_strip(where + " notice", _rect("SeamStrip"), row)
 	if not (_node("Notice") as Control).visible:
 		_fail(where, "Notice hidden after show_seam_notice")
+
+
+## Co-op, tercer estado de la franja: dos climas largos en la fila y, en el
+## centro, primero un cartel largo y después la lista de dos eventos. Cada
+## texto visible del centro entra en su ancho o va cortado con «…».
+func _check_events(where: String) -> void:
+	get_tree().call_group("hud", "hide_seam_notice")
+	var director := FakeDirector.new()
+	director.add_to_group("world_director")
+	add_child(director)
+	await _frames(SETTLE_FRAMES)
+	var hud := get_tree().get_first_node_in_group("hud")
+	hud.call("announce", WeatherDirector.weather_row("eclipse").get("announce", ""))
+	await _frames(SETTLE_FRAMES)
+	_check_center_text(where + " announce")
+	hud.call("begin_event_batch")
+	hud.call("event_batch_kind", "weather")
+	for id: String in ["eclipse", "earthquake"]:
+		hud.call("announce", WeatherDirector.weather_row(id).get("announce", ""))
+	hud.call("end_event_batch")
+	for step in 3:
+		await get_tree().create_timer(1.0).timeout
+		_check_center_text(where + " events t=%ds" % (step + 1))
+		if step == 0:
+			await _shoot("hud_%s_events" % where.replace(" players=", "_p"))
+	var row: Array[String] = STRIP_ROW.duplicate()
+	row.erase("BossChargePips")
+	_check_strip(where + " events", _rect("SeamStrip"), row)
+	director.queue_free()
+
+
+func _check_center_text(where: String) -> void:
+	var center_node := _node("Center") as Control
+	var center := center_node.get_global_rect().grow(SLACK)
+	for node: Node in center_node.find_children("*", "Label", true, false):
+		var label := node as Label
+		if not label.is_visible_in_tree() or label.text.is_empty():
+			continue
+		var font_size := label.get_theme_font_size(&"font_size")
+		var width := StripFit.text_width(label, label.text, font_size)
+		var trimmed := label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING
+		var rect := label.get_global_rect()
+		if not trimmed and width > center.size.x:
+			_fail(where, "%s text is %.0f px wide in a %.0f px strip center: \"%s\"" % [
+					label.name, width, center.size.x, label.text])
+		if rect.size.x <= center.size.x and not center.encloses(rect):
+			_fail(where, "%s %s leaves the strip center %s" % [label.name, rect, center])
 
 
 ## Lo de la franja cabe en su alto y no se pisa; el centro va entre ambos lados.

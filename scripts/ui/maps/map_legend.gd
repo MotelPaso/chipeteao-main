@@ -18,7 +18,7 @@ extends HFlowContainer
 ## Tamaño de letra con espacio, en píxeles.
 @export var font_size: int = 14
 ## Tamaño de letra en una celda chica, en píxeles.
-@export var compact_font_size: int = 12
+@export var compact_font_size: int = 14
 ## Color del texto. La leyenda va sobre el fondo, no sobre una tarjeta.
 @export var text_color: Color = UiTheme.TEXT_BRIGHT
 ## Grosor del contorno de tinta del texto, en píxeles.

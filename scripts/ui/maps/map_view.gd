@@ -43,7 +43,7 @@ const GROUND_SHADER := preload("res://assets/shaders/map_ground.gdshader")
 ## Escribe "J2" junto a la flecha de cada jugador (solo en co-op).
 @export var show_player_tags: bool = false
 ## Tamaño de letra de esas etiquetas, en píxeles.
-@export var tag_font_size: int = 13
+@export var tag_font_size: int = 15
 ## Grosor del contorno de esas etiquetas, en píxeles.
 @export var tag_outline: int = 5
 @export_group("Suelo")

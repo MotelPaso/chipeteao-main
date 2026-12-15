@@ -40,6 +40,10 @@ const SCROLL_STEP := 110
 ## Indicación del botón de cancelar, bajo Volver.
 @export var back_hint_text: String = "Volver"
 
+@export_group("Lista")
+## Aire que la lista deja alrededor del botón con foco al desplazarse, en
+## píxeles: lo que ocupa su anillo de foco y lo que crece al enfocarse.
+@export var focus_scroll_margin: float = 12.0
 @export_group("Animación")
 ## Duración de la aparición de cada fila en la entrada, en segundos.
 @export var entrance_fade_time: float = 0.18
@@ -82,8 +86,10 @@ func _ready() -> void:
 	MenuNav.setup_screen(_back_button, _on_back_pressed, _back_button.get_parent(),
 			[["ui_accept", accept_hint_text], ["ui_cancel", back_hint_text]] + _extra_hints())
 	if _scroll != null:
-		# Un control que recorre los botones de las filas debe ver el enfocado.
+		# Un control que recorre los botones de las filas debe ver el enfocado,
+		# con su anillo entero.
 		_scroll.follow_focus = true
+		get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	if _tracks_shards():
 		SaveData.shards_changed.connect(_on_shards_changed)
 		refresh_badge()
@@ -335,3 +341,7 @@ func _extra_hints() -> Array:
 ## Llena la lista. Se llama al abrir y después de cada pago.
 func _build_rows(_list_node: VBoxContainer) -> void:
 	pass
+
+
+func _on_focus_changed(control: Control) -> void:
+	MenuFocus.reveal.call_deferred(_scroll, control, focus_scroll_margin)
