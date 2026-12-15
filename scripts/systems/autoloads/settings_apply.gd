@@ -143,6 +143,7 @@ func apply_all() -> void:
 	_apply_bus_volume(Sfx.MUSIC_BUS_NAME, SaveData.music_volume)
 	# En modo feria siempre va a pantalla completa, sin cambiar lo guardado.
 	_apply_fullscreen(SaveData.fullscreen or GameConfig.feria_mode)
+	apply_ui_scale()
 	apply_graphics()
 	_refresh_hdr()
 	FrameLimit.apply(SaveData.max_fps)
@@ -485,6 +486,17 @@ static func _apply_hdr_tonemap(world_environment: WorldEnvironment) -> void:
 		environment.tonemap_agx_contrast = sdr[2]
 		environment.tonemap_agx_white = sdr[3]
 		environment.remove_meta(HDR_SDR_LOOK_META)
+
+
+## Texto grande para TV (BONK_UI_SCALE): agranda el lienzo de toda la UI; las
+## pantallas se acomodan al lienzo lógico más chico (1024x576 con 1.25).
+## `coop` = partida en pantalla dividida, que se queda en 1.0 salvo que
+## GameConfig.UI_SCALE_IN_COOP diga otra cosa.
+func apply_ui_scale(coop: bool = false) -> void:
+	var scale := GameConfig.ui_scale
+	if coop and not GameConfig.UI_SCALE_IN_COOP:
+		scale = 1.0
+	get_tree().root.content_scale_factor = scale
 
 
 static func _apply_fullscreen(on: bool) -> void:

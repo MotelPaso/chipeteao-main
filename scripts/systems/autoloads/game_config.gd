@@ -27,6 +27,20 @@ const FERIA_ENV: String = "BONK_FERIA"
 ## la primera etapa. Sin la variable el juego no cambia en nada.
 var feria_mode: bool = OS.get_environment(FERIA_ENV) == "1"
 
+## --- Texto grande para TV --------------------------------------------------
+## Variable de entorno con la escala de toda la interfaz (se pone al abrir el
+## juego, como BONK_FERIA): BONK_UI_SCALE=1.25 agranda textos, botones y HUD
+## un 25 %. No se guarda ni tiene opción en Ajustes.
+const UI_SCALE_ENV: String = "BONK_UI_SCALE"
+## Escalas aceptadas (edita aquí). Otro valor, o ninguno, deja 1.0.
+const UI_SCALES: Array[float] = [1.0, 1.25]
+## En co-op la franja compartida y los bloques de cada jugador no caben en el
+## lienzo de 1024 de ancho que deja 1.25, así que la partida co-op se juega a
+## 1.0 y la escala vuelve al salir (SplitScreen). true la aplica también ahí.
+const UI_SCALE_IN_COOP: bool = false
+## Escala de la interfaz en esta apertura (la aplica SettingsApply).
+var ui_scale: float = _read_ui_scale()
+
 ## --- Cacería diaria -------------------------------------------------------
 ## True mientras la partida próxima/actual es el desafío diario con semilla:
 ## personaje y mapa fijos para todos ese día, RNG determinista (RunState
@@ -47,3 +61,16 @@ var last_daily_score: int = 0
 ## baja vale 1, cada nivel 25 y cada segundo sobrevivido 1.
 static func daily_score(kills: int, level: int, run_seconds: float) -> int:
 	return kills + level * 25 + int(run_seconds)
+
+
+## Lee BONK_UI_SCALE; un valor que no está en UI_SCALES avisa y deja 1.0.
+static func _read_ui_scale() -> float:
+	var raw := OS.get_environment(UI_SCALE_ENV)
+	if raw.is_empty():
+		return 1.0
+	for scale: float in UI_SCALES:
+		if is_equal_approx(raw.to_float(), scale):
+			return scale
+	push_warning("%s=%s not supported (use one of %s); UI scale stays 1.0" % [
+			UI_SCALE_ENV, raw, UI_SCALES])
+	return 1.0
