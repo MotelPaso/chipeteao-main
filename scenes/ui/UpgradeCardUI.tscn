@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game/upgrade_card_ui/pick_motion.gd" id="3_motion"]
 [ext_resource type="Script" path="res://scripts/ui/game/pick_gate.gd" id="4_pickgate"]
 [ext_resource type="Script" path="res://scripts/ui/game/upgrade_card_ui/coop_live_pick.gd" id="5_livepick"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="40_fit"]
 
 [node name="UpgradeCardUI" type="CanvasLayer" unique_id=202503535]
 process_mode = 3
@@ -82,3 +83,7 @@ tilt_degrees = 1.5
 unique_name_in_owner = true
 layout_mode = 2
 tilt_degrees = -1.0
+
+[node name="FitToView" type="Node" parent="Center"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("40_fit")

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/focus_rows.gd" id="focus_rows"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/fps_limit_row.gd" id="fps_limit_row"]
 [ext_resource type="Script" path="res://scripts/ui/meta/settings_panel/fps_limit_note.gd" id="fps_limit_note"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="20_fit"]
 
 [sub_resource type="FontVariation" id="FontVariation_section"]
 base_font = ExtResource("font_display")
@@ -400,3 +401,7 @@ size_flags_horizontal = 4
 custom_minimum_size = Vector2(280, 44)
 theme_override_font_sizes/font_size = 20
 text = "Volver"
+
+[node name="FitToView" type="Node" parent="Center"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("20_fit")

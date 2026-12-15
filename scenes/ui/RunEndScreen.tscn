@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game/run_end/run_stats_table.gd" id="4_table"]
 [ext_resource type="Script" path="res://scripts/ui/game/run_end/shard_counter.gd" id="5_shards"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/shard.svg" id="6_shard_icon"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="20_fit"]
 
 [node name="RunEndScreen" type="CanvasLayer"]
 process_mode = 3
@@ -126,3 +127,7 @@ script = ExtResource("2_pickgate")
 [node name="RunTally" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("3_tally")
+
+[node name="FitToView" type="Node" parent="Root/Center"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("20_fit")

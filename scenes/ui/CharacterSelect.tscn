@@ -8,6 +8,7 @@
 [ext_resource type="FontFile" path="res://assets/ui/fonts/LilitaOne-Regular.ttf" id="font_display"]
 [ext_resource type="PackedScene" path="res://scenes/ui/meta/character_select/PortraitStudio.tscn" id="6_studio"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ControlsCard.tscn" id="9_controls"]
+[ext_resource type="Script" path="res://scripts/ui/fit_to_view.gd" id="20_fit"]
 
 [node name="CharacterSelect" type="Control" unique_id=183065464 groups=["menu_screen"]]
 layout_mode = 3
@@ -227,3 +228,7 @@ unique_name_in_owner = true
 [node name="SettingsPanel" parent="." unique_id=1176860960 instance=ExtResource("2_settingspanel")]
 unique_name_in_owner = true
 anchors_preset = 0
+
+[node name="FitToView" type="Node" parent="Layout"]
+editor_description = "Achica la pantalla, centrada, solo si no cabe (texto grande para TV, BONK_UI_SCALE)."
+script = ExtResource("20_fit")
