@@ -184,7 +184,10 @@ func _release_wave_slots() -> void:
 				+ randf_range(-BURST_ANGLE_JITTER, BURST_ANGLE_JITTER)
 		var pos := _points.on_ground(_points.band_position(_wave_center,
 				spawner.surge_min_radius, spawner.surge_max_radius, angle))
-		if spawner.make_enemy_at(pos) != null:
+		var enemy := spawner.make_enemy_at(pos)
+		if enemy != null:
+			# Las oleadas salen de la tierra, como los spawns normales.
+			enemy.rise_from_ground()
 			room -= 1
 		_wave_next += 1
 	if room <= 0:
