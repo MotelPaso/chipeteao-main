@@ -223,6 +223,7 @@ Lo que NO se traduce nunca: los `id` de catálogo, los `node_name`, los nombres 
 | Stunned (Mythos en el suelo tras un Rito roto: cada golpe vale doble) | Aturdido |
 | `Mythos's guard broke! Hit him now` (aviso del aturdimiento) | ¡La guardia de Mythos se rompió! Pégale ahora |
 | Blue Lobster | Langosta Azul (nombre propio del minijefe del Bosque Hueco) |
+| Queen of the Ship Graveyard (etiqueta del cartel de la Langosta Azul en su cinemática) | Reina del Cementerio de barcos |
 | Mini-boss | Minijefe (el que llega a mitad de la etapa, antes del jefe del bioma: la Langosta Azul en el Bosque Hueco; los ocultos son «minijefe secreto») |
 | Pincers (ataque de la Langosta Azul) | Tenazas |
 | Charge (ataque de la Langosta Azul: cruza un carril de un tirón) | Embestida |

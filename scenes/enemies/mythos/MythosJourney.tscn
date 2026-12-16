@@ -4,6 +4,11 @@
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_journey_overlay.gd" id="2_overlay"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/mythos/MythosCinematic.tscn" id="3_arrival"]
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_journey_forest.gd" id="4_forest"]
+[ext_resource type="Shader" path="res://assets/shaders/fire_cover.gdshader" id="5_fire"]
+[ext_resource type="PackedScene" path="res://scenes/fx/CinematicPunch.tscn" id="6_punch"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fire"]
+shader = ExtResource("5_fire")
 
 [node name="MythosJourney" type="Node3D" unique_id=1397553253]
 process_mode = 1
@@ -13,18 +18,35 @@ script = ExtResource("1_journey")
 fov = 60.0
 far = 900.0
 
+[node name="Punch" parent="." instance=ExtResource("6_punch")]
+
 [node name="Overlay" type="CanvasLayer" parent="." unique_id=1820651767]
 layer = 9
 script = ExtResource("2_overlay")
 
 [node name="Cover" type="ColorRect" parent="Overlay" unique_id=1291555813]
+visible = false
+material = SubResource("ShaderMaterial_fire")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1, 0.42, 0.08, 0)
+
+[node name="BarTop" type="ColorRect" parent="Overlay"]
+anchors_preset = -1
+anchor_right = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="BarBottom" type="ColorRect" parent="Overlay"]
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
 
 [node name="Arrival" parent="." unique_id=762053110 instance=ExtResource("3_arrival")]
 

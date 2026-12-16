@@ -41,6 +41,15 @@ const UI_SCALE_IN_COOP: bool = false
 ## Escala de la interfaz en esta apertura (la aplica SettingsApply).
 var ui_scale: float = _read_ui_scale()
 
+## --- Cursor libre ----------------------------------------------------------
+## Variable de entorno de las corridas que nadie juega (un soak con ventana,
+## una filmación de tools/filmar_cinematica.sh).
+const FREE_MOUSE_ENV: String = "BONK_FREE_MOUSE"
+## True con BONK_FREE_MOUSE=1: la partida nunca captura el cursor. Capturarlo
+## lo encierra en la ventana y lo recentra aunque la ventana esté oculta, y en
+## esas corridas el mouse es de quien está usando el computador.
+var free_mouse: bool = OS.get_environment(FREE_MOUSE_ENV) == "1"
+
 ## --- Cacería diaria -------------------------------------------------------
 ## True mientras la partida próxima/actual es el desafío diario con semilla:
 ## personaje y mapa fijos para todos ese día, RNG determinista (RunState
@@ -61,6 +70,13 @@ var last_daily_score: int = 0
 ## baja vale 1, cada nivel 25 y cada segundo sobrevivido 1.
 static func daily_score(kills: int, level: int, run_seconds: float) -> int:
 	return kills + level * 25 + int(run_seconds)
+
+
+## Captura el cursor para girar la cámara con el mouse. Toda la partida lo
+## pide por aquí: con free_mouse no hace nada y el cursor queda libre.
+func capture_mouse() -> void:
+	if not free_mouse:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
 ## Lee BONK_UI_SCALE; un valor que no está en UI_SCALES avisa y deja 1.0.

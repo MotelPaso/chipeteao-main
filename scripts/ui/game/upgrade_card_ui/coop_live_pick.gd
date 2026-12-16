@@ -195,7 +195,7 @@ func _recapture_mouse() -> void:
 		return
 	_freed_mouse = false
 	if RunState.run_active and not get_tree().paused:
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		GameConfig.capture_mouse()
 
 
 func _apply_cinematic(layer: CanvasLayer) -> void:

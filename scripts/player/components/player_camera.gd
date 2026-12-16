@@ -63,7 +63,7 @@ var _third_person_arm_length: float = 5.0
 
 ## Prepara la cámara; Player._ready la llama después de aplicar el personaje.
 func setup() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	GameConfig.capture_mouse()
 	# El brazo ignora la cápsula propia; si no, acerca la cámara.
 	add_excluded_object(_body.get_rid())
 	# ...y la de cada compañero: los raiders comparten la capa 1 con el mundo.
@@ -114,7 +114,7 @@ func handle_input(event: InputEvent, downed: bool) -> void:
 	elif event is InputEventMouseButton and event.pressed \
 			and Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED \
 			and not _body.is_choosing_card():
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		GameConfig.capture_mouse()
 
 
 ## Stick derecho (el pad asignado en co-op; cualquiera en solo) por el

@@ -7,14 +7,16 @@ extends Node3D
 ##
 ## TRES PASOS:
 ##   1. EL BOSQUE (forest_seconds, sin canción), en el mapa de la etapa: la
-##      sombra del fénix cruza el bosque y una columna de fuego se lleva a
-##      cada raider (nodo Forest). Al final el fuego tapa la pantalla entera
-##      (nodo Overlay).
-##   2. EL CAMBIO DE MUNDO, con la pantalla tapada: cover_frames frames con el
-##      equipo todavía en el mapa (BossArenaHost.prepare_departure), después
+##      sombra del fénix llega por el bosque, su silueta tapa el cielo sobre
+##      el equipo y una columna de fuego se lleva a cada raider (nodo
+##      Forest). Al final el fuego tapa la pantalla entera (nodo Overlay).
+##   2. EL TÚNEL DE FUEGO, con la pantalla tapada (tunnel_seconds): el fuego
+##      corre como un túnel por el que el equipo es llevado. Ahí dentro va EL
+##      CAMBIO DE MUNDO: cover_frames frames con el equipo todavía en el mapa
+##      (BossArenaHost.prepare_departure), después
 ##      BossArenaHost.enter_arena() y warmup_frames para que la arena se
-##      dibuje una vez. Ahí no corre ningún reloj ni suena la canción: el
-##      tirón del primer dibujo no atrasa ningún corte.
+##      dibuje una vez. No suena la canción ni corre el reloj de ningún plano:
+##      el tirón del primer dibujo no atrasa ningún corte.
 ##   3. LA PLAZA: el acto de llegada de Mythos (la cinemática del nodo
 ##      Arrival, MythosCinematic), que dura la calma de su canción; la pelea
 ##      empieza cuando la canción entra de lleno. La llegada usa la percha y el
@@ -56,11 +58,29 @@ const BossScreen := preload("res://scripts/enemies/mythos/boss_screen.gd")
 
 @export_group("Bosque")
 ## Segundos del acto del bosque, del primer plano a la pantalla tapada por el fuego. Va sin canción.
-@export var forest_seconds: float = 6.0
+@export var forest_seconds: float = 5.7
 ## Segundos del final del bosque en que el fuego sube hasta tapar la pantalla.
-@export var cover_seconds: float = 1.4
+@export var cover_seconds: float = 1.2
 ## Sonido con que empieza el viaje (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
 @export var start_sfx: StringName = &"phoenix_call"
+## Cuánto se oscurecen los bordes mientras la sombra se acerca (0-1).
+@export_range(0.0, 1.0) var omen_dread: float = 0.8
+## Temblor de cámara (0-1) cuando la silueta pasa sobre el equipo.
+@export_range(0.0, 1.0) var shadow_shake: float = 0.6
+## Fuerza con que ese paso sacude la imagen (0-1).
+@export_range(0.0, 1.0) var shadow_hit: float = 0.55
+## Temblor de cámara (0-1) cuando estalla cada columna de fuego.
+@export_range(0.0, 1.0) var column_shake: float = 0.9
+## Fuerza con que cada columna sacude la imagen (0-1).
+@export_range(0.0, 1.0) var column_hit: float = 0.9
+## Líneas de velocidad (0-1) mientras las columnas suben al cielo.
+@export_range(0.0, 1.0) var rise_rush: float = 0.7
+
+@export_group("Túnel de fuego")
+## Segundos que el equipo va por el túnel de fuego, con la pantalla tapada: ahí dentro va el cambio de mundo.
+@export var tunnel_seconds: float = 1.1
+## Sonido del túnel (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
+@export var tunnel_sfx: StringName = &"fire_rush"
 
 @export_group("Cambio de mundo")
 ## Frames con la pantalla tapada y el equipo todavía en el mapa, antes del cambio de mundo: el mapa recupera su cielo y terminan de irse los enemigos que estaban cayendo.
@@ -80,8 +100,9 @@ var _boss: Mythos = null
 var _begin_calm: Callable = Callable()
 var _freeze: WorldFreeze = WorldFreeze.new()
 var _step: Step = Step.IDLE
-## Segundos de juego del bosque.
+## Segundos de juego del bosque y del túnel.
 var _clock: float = 0.0
+var _tunnel_clock: float = 0.0
 ## Frames que faltan con la pantalla tapada: antes del cambio de mundo y después.
 var _cover_left: int = 0
 var _warmup_left: int = 0
@@ -96,6 +117,7 @@ var _skipping: bool = false
 @onready var _overlay: MythosJourneyOverlay = $Overlay
 @onready var _arrival: MythosCinematic = $Arrival
 @onready var _forest: MythosJourneyForest = $Forest
+@onready var _punch: CinematicPunch = $Punch
 
 
 func _enter_tree() -> void:
@@ -104,6 +126,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_camera.add_to_group(CAMERA_GROUP)
+	_forest.shadow_crossed.connect(_on_shadow_crossed)
+	_forest.column_rose.connect(_on_column_rose)
 	set_process(false)
 
 
@@ -116,7 +140,7 @@ func _process(delta: float) -> void:
 		Step.FOREST:
 			_tick_forest(delta)
 		Step.SWAP:
-			_tick_swap()
+			_tick_swap(delta)
 		Step.PLAZA:
 			_tick_plaza(delta)
 
@@ -131,6 +155,7 @@ func play(host: BossArenaHost) -> void:
 	_host = host
 	_step = Step.FOREST
 	_clock = 0.0
+	_tunnel_clock = 0.0
 	_skip.reset()
 	_skipping = false
 	# El acto del bosque mide el mapa: tiene que pasar antes de congelarlo.
@@ -144,9 +169,11 @@ func play(host: BossArenaHost) -> void:
 			and not manager.is_connected("run_ended", _on_run_ended):
 		manager.connect("run_ended", _on_run_ended)
 	print("Boss cinematic: started calm=%.2fs song=%s audio=%s act=forest" % [
-			forest_seconds + _arrival.calm_seconds, _arrival.has_arrival_song(),
+			forest_seconds + tunnel_seconds + _arrival.calm_seconds, _arrival.has_arrival_song(),
 			AudioServer.get_driver_name()])
 	BossScreen.take(self, _camera)
+	_overlay.open(_arrival.bar_height_ratio())
+	_punch.set_dread(omen_dread)
 	_taken_over = true
 	Sfx.play(start_sfx)
 	set_process(true)
@@ -174,19 +201,19 @@ func is_calm_active() -> bool:
 	return _step != Step.IDLE
 
 
-## Segundos de juego que lleva el viaje: el bosque y la plaza (el cambio de
-## mundo no cuenta: ahí no corre ningún reloj).
+## Segundos de juego que lleva el viaje: el bosque, el túnel y la plaza.
 func calm_elapsed() -> float:
-	return _clock + (_arrival.calm_elapsed() if _step == Step.PLAZA else 0.0)
+	return _clock + _tunnel_clock + (_arrival.calm_elapsed() if _step == Step.PLAZA else 0.0)
 
 
 ## Avance del viaje (0-1).
 func calm_progress() -> float:
-	return clampf(calm_elapsed() / maxf(forest_seconds + _arrival.calm_seconds, 0.01), 0.0, 1.0)
+	return clampf(calm_elapsed() / maxf(forest_seconds + tunnel_seconds + _arrival.calm_seconds,
+			0.01), 0.0, 1.0)
 
 
-## En qué paso anda: "idle", "forest" (en el mapa), "swap" (el cambio de
-## mundo, con la pantalla tapada) o "plaza" (en el templo).
+## En qué paso anda: "idle", "forest" (en el mapa), "swap" (el túnel y el
+## cambio de mundo, con la pantalla tapada) o "plaza" (en el templo).
 func act_name() -> StringName:
 	return STEP_NAMES[_step]
 
@@ -203,15 +230,16 @@ func skip_action() -> StringName:
 
 ## Los segundos de viaje en que entra cada plano del bosque y cae cada golpe de la plaza.
 func shot_times() -> PackedFloat32Array:
-	var times := PackedFloat32Array([0.0, _forest.shadow_until, _forest.rise_from])
+	var times := PackedFloat32Array([0.0, _forest.eclipse_from, _forest.shadow_until,
+			_forest.rise_from])
 	for seconds: float in _arrival.beat_times():
-		times.append(forest_seconds + seconds)
+		times.append(forest_seconds + tunnel_seconds + seconds)
 	return times
 
 
 ## El segundo de viaje en que entra el cartel con su nombre.
 func title_seconds() -> float:
-	return forest_seconds + _arrival.title_seconds()
+	return forest_seconds + tunnel_seconds + _arrival.title_seconds()
 
 
 # --- los pasos --------------------------------------------------------------------
@@ -219,18 +247,27 @@ func title_seconds() -> float:
 func _tick_forest(delta: float) -> void:
 	_clock += delta
 	_overlay.cover((_clock - (forest_seconds - cover_seconds)) / maxf(cover_seconds, 0.01))
-	_shots.frame(_forest.advance(_clock, _camera), _clock, _camera, _forest.subjects())
+	var shot := _forest.advance(_clock, _camera)
+	_shots.frame(shot, _clock, _camera, _forest.subjects())
+	if shot == MythosJourneyForest.Shot.RISE:
+		_punch.set_dread(0.0)
+		_punch.set_rush(rise_rush)
+	_punch.tick(delta)
 	if _taken_over and _skip.tick(delta, skip_action_name, skip_hold_seconds):
 		_skipping = true
 	if _skipping or _clock >= forest_seconds:
 		_begin_swap()
 
 
-## El fuego tapó la pantalla: unos frames después, el cambio de mundo.
+## El fuego tapó la pantalla: empieza el túnel y, unos frames después, va el
+## cambio de mundo.
 func _begin_swap() -> void:
 	_step = Step.SWAP
 	_clock = minf(_clock, forest_seconds)
-	_overlay.cover(1.0)
+	_tunnel_clock = 0.0
+	_overlay.rush(0.0)
+	_punch.clear()
+	Sfx.play(tunnel_sfx)
 	_shots.clear()
 	_forest.stop()
 	if _host != null:
@@ -239,14 +276,20 @@ func _begin_swap() -> void:
 	_warmup_left = 0
 
 
-func _tick_swap() -> void:
+## Un frame del túnel: el fuego corre mientras, tapado por él, pasa el cambio
+## de mundo. Termina cuando el templo ya se dibujó y el túnel duró lo suyo (o
+## alguien lo saltó).
+func _tick_swap(delta: float) -> void:
+	if _tunnel_clock < tunnel_seconds:
+		_tunnel_clock += delta
+	_overlay.rush(_tunnel_clock)
 	if _cover_left > 0:
 		_cover_left -= 1
 		if _cover_left == 0:
 			_enter_world()
 		return
 	_warmup_left -= 1
-	if _warmup_left > 0:
+	if _warmup_left > 0 or (_tunnel_clock < tunnel_seconds and not _skipping):
 		return
 	_begin_plaza()
 
@@ -294,6 +337,7 @@ func _finish() -> void:
 	_step = Step.IDLE
 	set_process(false)
 	_overlay.clear()
+	_punch.clear()
 	_shots.clear()
 	if _host != null:
 		_host.settle_stage_loot()
@@ -322,12 +366,26 @@ func _teardown(reason: String) -> void:
 		_forest.stop()
 	if _overlay != null:
 		_overlay.clear()
+	if _punch != null:
+		_punch.clear()
 	if was_busy:
 		print("Boss cinematic: teardown reason=%s" % reason)
 
 
 func _on_run_ended(_victory: bool) -> void:
 	_teardown("run_ended")
+
+
+## La silueta del fénix pasó sobre el equipo: tapa el cielo un instante.
+func _on_shadow_crossed() -> void:
+	_forest.shake(shadow_shake)
+	_punch.hit(shadow_hit)
+
+
+## Estalló la columna de un raider.
+func _on_column_rose() -> void:
+	_forest.shake(column_shake)
+	_punch.hit(column_hit)
 
 
 # --- privados ---------------------------------------------------------------------

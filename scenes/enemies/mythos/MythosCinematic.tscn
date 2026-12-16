@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_cinematic.gd" id="1_cinematic"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/infernal_catharsis.mp3" id="11_first"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/enemies/mythos/mythos_rebirth_camera.gd" id="10_rebirth_camera"]
 [ext_resource type="Shader" path="res://assets/shaders/fire_spark.gdshader" id="12_spark"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/roar_of_the_jungle_dragon.mp3" id="3_track"]
+[ext_resource type="PackedScene" path="res://scenes/fx/CinematicPunch.tscn" id="13_punch"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ring"]
 shader = ExtResource("7_wall")
@@ -178,6 +179,8 @@ lead_seconds = 1.94
 bpm = 125.0
 first_beat_seconds = 0.112
 
+[node name="Punch" parent="." instance=ExtResource("13_punch")]
+
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 9
 visible = false
@@ -228,6 +231,22 @@ text = "Mythos"
 horizontal_alignment = 1
 vertical_alignment = 1
 uppercase = true
+
+[node name="Streak" type="ColorRect" parent="Overlay/Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.76
+anchor_right = 0.5
+anchor_bottom = 0.76
+offset_left = -360.0
+offset_top = 46.0
+offset_right = 360.0
+offset_bottom = 50.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.84, 0.42, 0)
 
 [node name="Subtitle" type="Label" parent="Overlay/Root"]
 unique_name_in_owner = true

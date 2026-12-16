@@ -138,7 +138,7 @@ func _close() -> void:
 		return  # la pausa (y el mouse) son de quien los tomó
 	_pause_owned = false
 	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	GameConfig.capture_mouse()
 
 
 func _hide_now() -> void:
