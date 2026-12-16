@@ -204,4 +204,4 @@ func _release_pause() -> void:
 	if not RunState.run_active or BlockingUi.other_open(get_tree(), self):
 		return
 	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	GameConfig.capture_mouse()

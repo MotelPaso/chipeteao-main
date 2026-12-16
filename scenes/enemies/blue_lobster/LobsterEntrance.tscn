@@ -11,6 +11,7 @@
 [ext_resource type="Shader" path="res://assets/shaders/flood_cover.gdshader" id="9_flood"]
 [ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_abduction_fx.gd" id="10_fx"]
 [ext_resource type="Shader" path="res://assets/shaders/water_column.gdshader" id="11_column"]
+[ext_resource type="PackedScene" path="res://scenes/fx/CinematicPunch.tscn" id="13_punch"]
 [ext_resource type="Script" path="res://scripts/enemies/blue_lobster/lobster_entrance_actors.gd" id="12_actors"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_backdrop"]
@@ -105,39 +106,59 @@ spot_angle = 58.0
 script = ExtResource("4_lobster_entrance_shot")
 act = 0
 subject = 1
-distance = 9.5
-around_degrees = 28.0
-height = 2.2
-look_lift = 0.6
-fov = 58.0
+distance = 6.0
+around_degrees = 24.0
+height = 0.5
+look_lift = 0.3
+fov = 44.0
 push_in = 1.8
-hit_shake = 0.7
+hit_shake = 0.25
+dread = 0.85
+sway = 0.06
 
 [node name="Abduction2" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
 act = 0
-at_seconds = 1.75
+at_seconds = 1.0
 subject = 1
-distance = 5.0
-height = 15.0
-fov = 62.0
-rise = 2.0
-orbit_degrees = 50.0
-hit_shake = 0.4
+distance = 11.0
+around_degrees = -32.0
+height = 1.2
+look_lift = 1.8
+fov = 64.0
+orbit_degrees = 18.0
+hit_shake = 0.85
+fov_punch = 16.0
+screen_hit = 0.75
+rush = 0.25
 
 [node name="Abduction3" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
 act = 0
-at_seconds = 3.4
+at_seconds = 2.35
 subject = 1
-distance = 6.5
-around_degrees = -35.0
-height = 0.3
-look_lift = 1.6
-fov = 64.0
-push_in = 1.2
-roll_degrees = -5.0
-hit_shake = 0.5
+distance = 5.0
+height = 17.0
+fov = 62.0
+rise = 3.0
+orbit_degrees = 60.0
+hit_shake = 0.45
+rush = 0.45
+
+[node name="Abduction4" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+act = 0
+at_seconds = 3.75
+subject = 3
+distance = 1.3
+around_degrees = 200.0
+height = -0.55
+look_lift = 13.0
+fov = 88.0
+orbit_degrees = 110.0
+hit_shake = 0.6
+screen_hit = 0.5
+rush = 0.85
 
 [node name="Seabed1" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
@@ -149,23 +170,12 @@ look_lift = 2.0
 fov = 68.0
 rise = -23.0
 hit_shake = 0.5
-event = &"bury"
+dread = 0.45
+event = &"prowl"
 
 [node name="Seabed2" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
 at_seconds = 1.27
-subject = 2
-distance = 34.0
-height = 20.0
-look_lift = 4.0
-fov = 64.0
-push_in = 3.0
-rise = -15.5
-hit_shake = 0.3
-
-[node name="Seabed3" type="Node" parent="Camera"]
-script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 2.36
 subject = 1
 distance = 7.0
 around_degrees = 180.0
@@ -174,79 +184,217 @@ look_lift = 0.8
 fov = 60.0
 push_in = 0.8
 hit_shake = 0.6
+screen_hit = 0.35
+dread = 0.45
 event = &"land"
+
+[node name="Seabed3" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 2.36
+distance = 4.6
+around_degrees = 35.0
+height = 0.6
+from_ground = true
+look_lift = 0.5
+fov = 58.0
+hit_shake = 0.5
+rush = 0.7
+dread = 0.5
+sfx = &"lobster_dig"
+
+[node name="Seabed3a" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 2.96
+subject = 1
+aim_at_boss = true
+distance = 6.5
+around_degrees = 225.0
+height = -0.5
+look_lift = 0.4
+fov = 50.0
+push_in = 0.6
+hit_shake = 0.3
+dread = 0.75
+sway = 0.05
+
+[node name="Seabed3b" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 3.5
+continues = true
+event = &"submerge"
 
 [node name="Seabed4" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 4.43
-focus = 2
-distance = 12.0
-around_degrees = 22.0
-height = 0.9
-from_ground = true
-look_lift = -1.0
-fov = 56.0
-push_in = 1.5
-hit_shake = 1.0
-event = &"erupt"
-pose = &"ERUPT"
-sfx = &"lobster_slam"
+at_seconds = 3.7
+subject = 1
+distance = 13.0
+around_degrees = 180.0
+height = 5.5
+look_lift = -0.5
+fov = 50.0
+push_in = 1.0
+dread = 0.9
 
 [node name="Seabed5" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 5.52
-focus = 1
-distance = 4.4
-around_degrees = -50.0
-height = 0.4
-look_lift = -0.1
-fov = 40.0
-push_in = 0.4
-roll_degrees = 6.0
-hit_shake = 0.6
-pose = &"STALK"
-gesture = &"clack"
-sfx = &"lobster_snap"
+at_seconds = 4.42
+focus = 2
+distance = 5.5
+around_degrees = 150.0
+height = 0.35
+from_ground = true
+fov = 70.0
+hit_shake = 1.0
+fov_punch = 18.0
+screen_hit = 1.0
+shockwave = 0.7
+rush = 0.55
+event = &"erupt"
+pose = &"ERUPT"
+sfx = &"boss_boom"
+
+[node name="Seabed5b" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 4.8
+continues = true
+pose = &"THREAT"
+snap_pose = false
+gesture = &"roar"
+
+[node name="Seabed5c" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 5.33
+continues = true
+pose = &"DIVE"
 
 [node name="Seabed6" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 7.58
-distance = 3.6
-around_degrees = 10.0
+at_seconds = 5.52
+focus = 2
+distance = 6.5
+around_degrees = 18.0
 height = 0.5
+from_ground = true
 look_lift = 0.4
-fov = 34.0
-push_in = 0.3
-roll_degrees = -3.0
-hit_shake = 0.5
+fov = 62.0
+push_in = 1.0
+orbit_degrees = 20.0
+hit_shake = 1.0
+fov_punch = 14.0
+screen_hit = 1.0
+shockwave = 1.0
+event = &"slam"
+pose = &"SLAM"
+sfx = &"lobster_slam"
+
+[node name="Seabed6b" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 6.02
+continues = true
+pose = &"REAR"
+snap_pose = false
+gesture = &"shake"
 
 [node name="Seabed7" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 8.69
-focus = 2
-distance = 14.5
-around_degrees = 20.0
-height = 1.4
-look_lift = -0.6
+at_seconds = 6.85
+distance = 3.0
+around_degrees = 8.0
+height = 0.55
+look_lift = 0.45
+fov = 30.0
+push_in = 0.5
+dread = 0.8
+sway = 0.03
+pose = &"STALK"
+snap_pose = false
+sfx = &"lobster_chitter"
+
+[node name="Seabed8" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 7.58
+focus = 1
+distance = 3.4
+around_degrees = -44.0
+height = 0.25
 fov = 46.0
+roll_degrees = 7.0
+hit_shake = 0.75
+fov_punch = 12.0
+screen_hit = 0.55
+gesture = &"snap_right"
+sfx = &"lobster_snap"
+
+[node name="Seabed8b" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 7.88
+continues = true
+hit_shake = 0.65
+screen_hit = 0.45
+gesture = &"snap_left"
+sfx = &"lobster_snap"
+
+[node name="Seabed8c" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 8.38
+continues = true
+pose = &"CROUCH"
+snap_pose = false
+
+[node name="Seabed9" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 8.68
+focus = 2
+distance = 7.0
+around_degrees = 12.0
+height = 0.35
+from_ground = true
+look_lift = 0.8
+fov = 58.0
 push_in = 1.0
-hit_shake = 0.8
+orbit_degrees = -14.0
+hit_shake = 0.9
+fov_punch = 10.0
+screen_hit = 0.85
+shockwave = 1.0
 pose = &"THREAT"
 gesture = &"roar"
 sfx = &"lobster_roar"
 
-[node name="Seabed8" type="Node" parent="Camera"]
+[node name="Seabed10" type="Node" parent="Camera"]
 script = ExtResource("4_lobster_entrance_shot")
-at_seconds = 10.72
-distance = 7.0
-around_degrees = 5.0
-height = 0.7
-look_lift = -1.55
-fov = 46.0
-push_in = -1.0
-hit_shake = 0.5
+at_seconds = 10.74
+subject = 2
+focus = 2
+aim_at_boss = true
+distance = 17.0
+around_degrees = -90.0
+height = 2.6
+look_lift = 1.0
+fov = 52.0
+push_in = 1.5
+hit_shake = 0.6
+fov_punch = 8.0
+screen_hit = 0.5
 pose = &"CROUCH"
 sfx = &"lobster_hiss"
+
+[node name="Seabed10b" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 11.12
+continues = true
+hit_shake = 0.4
+event = &"dart"
+sfx = &"lobster_whoosh"
+
+[node name="Seabed10c" type="Node" parent="Camera"]
+script = ExtResource("4_lobster_entrance_shot")
+at_seconds = 11.86
+continues = true
+hit_shake = 0.45
+pose = &"STALK"
+snap_pose = false
+gesture = &"tail_slap"
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 script = ExtResource("5_boss_song")
@@ -367,8 +515,30 @@ scale_amount_min = 0.3
 scale_amount_max = 0.8
 scale_amount_curve = SubResource("Curve_swell")
 
+[node name="Wake" type="CPUParticles3D" parent="Fx"]
+cast_shadow = 0
+emitting = false
+amount = 150
+lifetime = 2.6
+local_coords = false
+mesh = SubResource("SphereMesh_sand")
+emission_shape = 1
+emission_sphere_radius = 1.3
+direction = Vector3(0, 1, 0)
+spread = 60.0
+gravity = Vector3(0, -1.5, 0)
+initial_velocity_min = 1.5
+initial_velocity_max = 4.2
+damping_min = 1.0
+damping_max = 2.0
+scale_amount_min = 3.5
+scale_amount_max = 8.0
+scale_amount_curve = SubResource("Curve_swell")
+
 [node name="Actors" type="Node" parent="."]
 script = ExtResource("12_actors")
+
+[node name="Punch" parent="." instance=ExtResource("13_punch")]
 
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 9
@@ -395,6 +565,38 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="BarTop" type="ColorRect" parent="Overlay/Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="BarBottom" type="ColorRect" parent="Overlay/Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Streak" type="ColorRect" parent="Overlay/Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.78
+anchor_right = 1.0
+anchor_bottom = 0.78
+offset_top = -74.0
+offset_bottom = 74.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.92, 0.98, 1, 0)
 
 [node name="Card" type="Control" parent="Overlay/Root"]
 unique_name_in_owner = true
@@ -433,6 +635,45 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 66
 text = "Langosta Azul"
+horizontal_alignment = 1
+vertical_alignment = 1
+uppercase = true
+
+[node name="Tag" type="Control" parent="Overlay/Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.78
+anchor_right = 0.5
+anchor_bottom = 0.78
+offset_left = -50.0
+offset_top = 44.0
+offset_right = 380.0
+offset_bottom = 88.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TagFrame" type="Panel" parent="Overlay/Root/Tag"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Subtitle" type="Label" parent="Overlay/Root/Tag"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 22
+text = "Reina del Cementerio de barcos"
 horizontal_alignment = 1
 vertical_alignment = 1
 uppercase = true

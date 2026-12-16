@@ -5,21 +5,24 @@ extends Node3D
 ## de su fila en BossArenaCatalog: BossArenaHost la cuelga de sí mismo cuando
 ## empieza el viaje y llama a play().
 ##
-## DOS ACTOS, con los planos del nodo Camera (hijos Shot) de cada uno:
-##   1. EL RAPTO, en el mapa y sin canción (abduction_seconds): el agua brota
-##      del suelo, un remolino se cierra sobre el equipo y la pantalla se inunda.
-##   2. EL FONDO DEL MAR, con la canción (intro_seconds): el equipo cae entre
-##      rayos de luz, toca fondo, la langosta sale de la arena y entra el
-##      cartel. Cada plano entra en un golpe de la introducción, y la pelea
-##      empieza cuando la canción entra de lleno.
-## Entre los dos, con la pantalla tapada por el agua, va EL CAMBIO DE MUNDO
-## (BossArenaHost.enter_arena) y unos frames para que lo nuevo se dibuje una
-## vez: ahí no corre ningún reloj ni suena la canción, así un tirón no atrasa
-## ningún corte.
+## TRES PASOS, con los planos del nodo Camera (hijos Shot) de cada acto:
+##   1. EL RAPTO, en el mapa y sin canción (abduction_seconds): el suelo se
+##      moja y tiembla, el agua brota, un remolino se cierra sobre el equipo y
+##      la pantalla se inunda.
+##   2. LA CAÍDA, con la pantalla tapada (dive_seconds): el agua se vuelve un
+##      vórtice por el que cae el equipo. Ahí dentro va EL CAMBIO DE MUNDO
+##      (BossArenaHost.enter_arena) y unos frames para que lo nuevo se dibuje
+##      una vez: no suena la canción ni corre el reloj de ningún plano, así un
+##      tirón no atrasa ningún corte.
+##   3. EL FONDO DEL MAR, con la canción (intro_seconds): el vórtice se abre,
+##      el equipo toca fondo, algo ronda bajo la arena, la langosta sale
+##      frente a ellos, ruge y entra el cartel. Cada plano entra en un golpe de
+##      la introducción, y la pelea empieza cuando la canción entra de lleno.
 ## Este nodo es el DIRECTOR: lleva el reloj y decide qué plano entra. Cada
 ## hijo hace lo suyo: Camera encuadra, Actors mueve a la langosta y al equipo,
-## Fx pone el agua del mundo, Overlay la de la pantalla y el cartel, y Music
-## la canción.
+## Fx pone el agua y la arena del mundo, Punch sacude la imagen en los golpes,
+## Overlay pone el agua de la pantalla, las franjas y el cartel, y Music la
+## canción.
 ##
 ## Mientras dura, el MUNDO está congelado (WorldFreeze), el HUD oculto y en
 ## co-op queda una sola vista a pantalla completa. EL RELOJ es tiempo de
@@ -49,20 +52,39 @@ const BossScreen := preload("res://scripts/enemies/mythos/boss_screen.gd")
 const Act := LobsterEntranceShot.Act
 
 @export_group("Rapto")
-## Segundos del rapto en el mapa, del primer chorro a la pantalla inundada. Va sin canción.
-@export var abduction_seconds: float = 5.2
+## Segundos del rapto en el mapa, de la primera onda en el suelo a la pantalla inundada. Va sin canción.
+@export var abduction_seconds: float = 5.4
 ## Sonido con que empieza el rapto (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
 @export var start_sfx: StringName = &"lobster_rumble"
+## Temblor de cámara (0-1) con cada chorro que brota.
+@export_range(0.0, 1.0) var geyser_shake: float = 0.45
+## Fuerza con que cada chorro sacude la imagen (0-1).
+@export_range(0.0, 1.0) var geyser_hit: float = 0.3
 
-@export_group("Fondo del mar")
-## Segundos de introducción de la canción: lo que dura el acto del fondo del mar. La pelea empieza cuando la canción entra de lleno.
-@export var intro_seconds: float = 12.76
-## Plano del fondo del mar con el que entra el cartel con su nombre (1 = el primero de ese acto).
-@export var title_shot: int = 7
+@export_group("Caída")
+## Segundos que el equipo cae por el vórtice, con la pantalla tapada: ahí dentro va el cambio de mundo.
+@export var dive_seconds: float = 1.1
 ## Frames con la pantalla ya tapada y el equipo todavía en el mapa, antes del cambio de mundo. Ahí vuelve a verse lo que los planos del rapto escondieron, el mapa recupera su cielo y terminan de irse los enemigos que estaban cayendo: todo eso tiene que asentarse antes de que el mapa salga del árbol.
 @export var cover_frames: int = 2
 ## Frames con la pantalla tapada, ya en el fondo del mar, antes de que arranquen la canción y el reloj. Lo que se dibuja por primera vez ahí (la arena entera) cuesta un tirón: con la canción ya sonando, los cortes quedarían atrasados respecto de sus golpes.
 @export var warmup_frames: int = 6
+
+@export_group("Fondo del mar")
+## Segundos de introducción de la canción: lo que dura el acto del fondo del mar. La pelea empieza cuando la canción entra de lleno.
+@export var intro_seconds: float = 12.76
+## Nombre del nodo del plano con el que entra el cartel con su nombre.
+@export var title_shot: StringName = &"Seabed9"
+## Segundos después de ese corte en que el cartel empieza a caer: el golpe del plano va primero.
+@export var title_delay: float = 0.12
+## Nombre del nodo del plano con el que el cartel se va (vacío = se queda hasta el final).
+@export var title_out_shot: StringName = &"Seabed10"
+## Sonido del cartel al caer (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
+@export var title_sfx: StringName = &"boss_title"
+## Temblor de cámara (0-1) y sacudida de la imagen (0-1) cuando el cartel cae.
+@export_range(0.0, 1.0) var title_shake: float = 0.5
+@export_range(0.0, 1.0) var title_hit: float = 0.4
+## Segundos finales en que la cámara vuelve sola a la del raider, para que la pelea empiece sin corte (0 = corta con el destello; en co-op siempre corta).
+@export var return_seconds: float = 0.5
 ## Segundos que la canción puede adelantarse al reloj antes de que la cinemática salte a alcanzarla. 0 = no la alcanza (la canción se reacomoda sola).
 @export var catch_up_after: float = 0.06
 
@@ -85,14 +107,17 @@ var _elapsed: float = 0.0
 ## Frames que faltan con la pantalla tapada: antes del cambio de mundo y después.
 var _cover_left: int = 0
 var _warmup_left: int = 0
-## El plano en curso (-1 = ninguno todavía).
+## El plano o momento en curso (-1 = ninguno todavía).
 var _shot_index: int = -1
+## Chorros del rapto que ya sacudieron la cámara.
+var _geysers_felt: int = 0
 ## True mientras este nodo tiene tomados el HUD y la cámara.
 var _taken_over: bool = false
-var _skip_held: float = 0.0
-var _skip_armed: bool = false
+var _skip: MythosSkipHold = MythosSkipHold.new()
 ## True desde que alguien saltó la cinemática hasta que termina.
 var _skipping: bool = false
+## True si la cámara ya volvió sola a la del raider.
+var _returned: bool = false
 var _title: String = ""
 
 @onready var _camera: LobsterEntranceCamera = $Camera
@@ -100,11 +125,14 @@ var _title: String = ""
 @onready var _music: BossSong = $Music
 @onready var _overlay: LobsterEntranceOverlay = $Overlay
 @onready var _fx: LobsterAbductionFx = $Fx
+@onready var _punch: CinematicPunch = $Punch
+@onready var _cues := LobsterEntranceCues.new(_camera, _actors, _fx, _punch)
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
 	_camera.add_to_group(CAMERA_GROUP)
+	_overlay.card_landed.connect(_on_title_landed)
 	# En co-op salta J1: el ícono es el de su mando (o su teclado).
 	_overlay.set_skip_hint(String(Coop.action(0, skip_action_name)), skip_hint_text,
 			PadGlyphs.device_for(0) if Coop.is_coop() else InputHints.FOLLOW_LAST)
@@ -122,7 +150,7 @@ func _process(delta: float) -> void:
 		Step.ABDUCTION:
 			_tick_abduction(delta)
 		Step.SWAP:
-			_tick_swap()
+			_tick_swap(delta)
 		Step.SEABED:
 			_tick_seabed(delta)
 
@@ -141,9 +169,10 @@ func play(host: BossArenaHost) -> void:
 	_clock = 0.0
 	_elapsed = 0.0
 	_shot_index = -1
-	_skip_held = 0.0
-	_skip_armed = false
+	_geysers_felt = 0
+	_skip.reset()
 	_skipping = false
+	_returned = false
 	var party := host.party().bodies()
 	# El encuadre mide el mapa: tiene que pasar antes de congelarlo.
 	_camera.stage(Act.ABDUCTION, RunRoot.stage_parent(get_tree()) as Node3D, party, null)
@@ -162,7 +191,8 @@ func play(host: BossArenaHost) -> void:
 	_fx.begin_abduction(spots)
 	set_process(true)
 	print("Boss cinematic: started calm=%.2fs song=%s audio=%s act=abduction" % [
-			abduction_seconds + intro_seconds, _music.has_song(), AudioServer.get_driver_name()])
+			abduction_seconds + dive_seconds + intro_seconds, _music.has_song(),
+			AudioServer.get_driver_name()])
 	BossScreen.take(self, _camera)
 	_overlay.open(_title)
 	_taken_over = true
@@ -174,18 +204,19 @@ func is_calm_active() -> bool:
 	return _active
 
 
-## Segundos de juego que lleva la cinemática (el rapto y el fondo del mar).
+## Segundos de juego que lleva la cinemática (el rapto, la caída y el fondo del mar).
 func calm_elapsed() -> float:
 	return _elapsed
 
 
 ## Avance de la cinemática (0-1).
 func calm_progress() -> float:
-	return clampf(_elapsed / maxf(abduction_seconds + intro_seconds, 0.01), 0.0, 1.0)
+	return clampf(_elapsed / maxf(abduction_seconds + dive_seconds + intro_seconds, 0.01),
+			0.0, 1.0)
 
 
-## En qué paso anda: "idle", "abduction" (en el mapa), "swap" (el cambio de
-## mundo, con la pantalla tapada) o "seabed" (en el fondo del mar).
+## En qué paso anda: "idle", "abduction" (en el mapa), "swap" (la caída y el
+## cambio de mundo, con la pantalla tapada) o "seabed" (en el fondo del mar).
 func act_name() -> StringName:
 	return STEP_NAMES[_step]
 
@@ -200,20 +231,17 @@ func skip_action() -> StringName:
 	return skip_action_name
 
 
-## Los segundos de cinemática en que entra cada plano, de los dos actos.
+## Los segundos de cinemática en que entra cada plano o momento, de los dos actos.
 func shot_times() -> PackedFloat32Array:
 	var times := _camera.shot_times(Act.ABDUCTION)
 	for seconds: float in _camera.shot_times(Act.SEABED):
-		times.append(abduction_seconds + seconds)
+		times.append(abduction_seconds + dive_seconds + seconds)
 	return times
 
 
 ## El segundo de cinemática en que entra el cartel con su nombre.
 func title_seconds() -> float:
-	var times := _camera.shot_times(Act.SEABED)
-	if times.is_empty():
-		return abduction_seconds
-	return abduction_seconds + times[clampi(title_shot - 1, 0, times.size() - 1)]
+	return abduction_seconds + dive_seconds + _shot_seconds(title_shot) + title_delay
 
 
 ## La langosta murió: su canción se apaga de a poco.
@@ -228,19 +256,33 @@ func _tick_abduction(delta: float) -> void:
 	_elapsed += delta
 	_follow_shots(Act.ABDUCTION, delta)
 	_fx.show_abduction(_clock)
+	_feel_geysers()
+	_punch.tick(delta)
 	_overlay.flood_rising(_clock, abduction_seconds)
-	_overlay.show_progress(_elapsed, INF, _skip_held / maxf(skip_hold_seconds, 0.01))
-	if _tick_skip(delta):
+	_overlay.show_progress(_elapsed, INF, _skip.fraction(skip_hold_seconds))
+	if _taken_over and _skip.tick(delta, skip_action_name, skip_hold_seconds):
 		_skipping = true
 	if _skipping or _clock >= abduction_seconds:
 		_begin_swap()
 
 
-## El agua tapó la pantalla: el rapto se apaga y, unos frames después, va el
-## cambio de mundo.
+## Cada chorro que brota sacude la cámara y la imagen.
+func _feel_geysers() -> void:
+	var out := _fx.geysers_out()
+	if out <= _geysers_felt:
+		return
+	_geysers_felt = out
+	_camera.shake(geyser_shake)
+	_punch.hit(geyser_hit)
+
+
+## El agua tapó la pantalla: el rapto se apaga, empieza la caída y, unos
+## frames después, va el cambio de mundo.
 func _begin_swap() -> void:
 	_step = Step.SWAP
-	_overlay.show_flood(1.0, 0.0)
+	_clock = 0.0
+	_overlay.dive(0.0)
+	_punch.clear()
 	_fx.end_abduction()
 	_camera.show_hidden()
 	if _host != null:
@@ -267,14 +309,21 @@ func _enter_world() -> void:
 	_warmup_left = maxi(warmup_frames, 1)
 
 
-func _tick_swap() -> void:
+## Un frame de la caída: el vórtice gira mientras, tapado por él, pasa el
+## cambio de mundo. Termina cuando el mundo nuevo ya se dibujó y la caída
+## duró lo suyo (o alguien la saltó).
+func _tick_swap(delta: float) -> void:
+	if _clock < dive_seconds:
+		_clock += delta
+		_elapsed += delta
+	_overlay.dive(_clock)
 	if _cover_left > 0:
 		_cover_left -= 1
 		if _cover_left == 0:
 			_enter_world()
 		return
 	_warmup_left -= 1
-	if _warmup_left > 0:
+	if _warmup_left > 0 or (_clock < dive_seconds and not _skipping):
 		return
 	_music.start(intro_seconds)
 	if _skipping:
@@ -294,24 +343,37 @@ func _tick_seabed(delta: float) -> void:
 	_clock += delta
 	_elapsed += delta
 	_catch_up_with_song()
+	_actors.tick(delta, _camera.global_position, _fx)
 	_follow_shots(Act.SEABED, delta)
+	_return_camera()
 	_fx.follow(_camera)
-	_actors.tick(delta, _camera.global_position)
+	_punch.tick(delta)
 	_overlay.flood_clearing(_clock)
-	_overlay.show_progress(_elapsed, title_seconds(), _skip_held / maxf(skip_hold_seconds, 0.01))
+	_overlay.show_progress(_elapsed, title_seconds(), _skip.fraction(skip_hold_seconds))
 	_music.follow(_clock, delta)
-	if _tick_skip(delta):
+	if _taken_over and _skip.tick(delta, skip_action_name, skip_hold_seconds):
 		_finish(true)
 	elif _clock >= intro_seconds:
 		_finish(false)
 
 
-## Entra el plano que le toca al segundo de ahora de `act` y corre el que está.
+## Entra el plano o momento que le toca al segundo de ahora de `act` y corre
+## el plano que está.
 func _follow_shots(act: Act, delta: float) -> void:
 	var index := _camera.shot_at(act, _clock)
 	if index >= 0 and index != _shot_index:
 		_enter_shot(index)
 	_camera.shoot(delta)
+
+
+## En los últimos return_seconds la cámara vuelve sola a la del raider: la
+## pelea empieza sin corte. En co-op no: ahí la pantalla vuelve a dividirse.
+func _return_camera() -> void:
+	var left := intro_seconds - _clock
+	if return_seconds <= 0.0 or left >= return_seconds or Coop.is_coop():
+		return
+	_camera.return_to(BossScreen.camera_before(self), 1.0 - left / return_seconds)
+	_returned = true
 
 
 ## Si la canción quedó adelante del reloj (un frame tardó de más: el motor le
@@ -329,7 +391,8 @@ func _catch_up_with_song() -> void:
 		_clock = heard
 
 
-## Entra el plano `index`: lo que pasa en la escena, la cámara y su línea de log.
+## Entra el plano o momento `index`: el cartel y la pantalla, que son del
+## director, y sus indicaciones (LobsterEntranceCues).
 func _enter_shot(index: int) -> void:
 	var shot := _camera.shot(index)
 	if shot == null:
@@ -338,20 +401,28 @@ func _enter_shot(index: int) -> void:
 	if shot.act == Act.SEABED:
 		# El primer corte del fondo del mar destapa la pantalla.
 		_overlay.begin_uncover(_clock)
-	_actors.play(shot.event, _fx, _host.boss_arena() if _host != null else null)
-	if _boss != null and not shot.pose.is_empty() and LobsterRig.Pose.has(String(shot.pose)):
-		_boss.rig.set_pose(LobsterRig.Pose[String(shot.pose)])
-		_boss.rig.snap_to_pose()
-	_camera.cut_to(index)
-	if _boss != null and not shot.gesture.is_empty():
-		_boss.rig.gesture(shot.gesture)
-	if not shot.sfx.is_empty():
-		Sfx.play(shot.sfx)
-	var view := _camera.party_in_view()
-	print(("Boss cinematic: shot=%d at=%.2fs song=%s isolated=%s hidden=%d act=%s"
-			+ " blocking=%d view=%d/%d") % [index + 1, _clock, _music.position_text(),
-			shot.isolated, _camera.hidden_count(), act_name(), _camera.blocking_count(),
-			view.x, view.y])
+		if shot.name == title_out_shot:
+			_overlay.dismiss_card()
+	var party: Array[Node3D] = []
+	if _host != null:
+		party = _host.party().bodies()
+	_cues.enter(index, _clock, act_name(), _boss if _step == Step.SEABED else null,
+			_host.boss_arena() if _host != null else null, party, _music.position_text())
+
+
+## El cartel terminó de caer: su golpe.
+func _on_title_landed() -> void:
+	if not _active:
+		return
+	_camera.shake(title_shake)
+	_punch.hit(title_hit)
+	Sfx.play(title_sfx)
+
+
+## Segundo de su acto en que entra el plano del nodo `shot_name` (0 si no existe).
+func _shot_seconds(shot_name: StringName) -> float:
+	var shot := _camera.get_node_or_null(NodePath(String(shot_name))) as LobsterEntranceShot
+	return shot.at_seconds if shot != null else 0.0
 
 
 ## La cinemática terminó (o alguien la saltó): devuelve todo y avisa a la langosta.
@@ -367,7 +438,7 @@ func _finish(skipped: bool) -> void:
 	# Desde aquí la canción ya no sigue a la cinemática: no se corta con las
 	# pausas del juego (subidas de nivel, vendedor, menú de pausa).
 	_music.set_pausable(false)
-	_overlay.close()
+	_overlay.close(_returned and not skipped)
 	print(("Boss cinematic: ended after=%.2fs skipped=%s song_target=%.2f song_actual=%s"
 			+ " resyncs=%d act=seabed") % [_elapsed, skipped, song_target,
 			_music.position_text(), _music.resyncs()])
@@ -381,6 +452,8 @@ func _release() -> void:
 	_freeze.thaw()
 	if _fx != null:
 		_fx.clear()
+	if _punch != null:
+		_punch.clear()
 	if _actors != null:
 		_actors.release()
 	if not _taken_over:
@@ -412,22 +485,3 @@ func _teardown(reason: String) -> void:
 
 func _on_run_ended(_victory: bool) -> void:
 	_teardown("run_ended")
-
-
-# --- privados ---------------------------------------------------------------------
-
-## True cuando algún raider mantuvo la acción de saltar lo suficiente. Quien
-## la venía manteniendo desde antes (cargando un altar, reanimando) primero
-## tiene que soltarla: nadie salta la cinemática por accidente.
-func _tick_skip(delta: float) -> bool:
-	if not _taken_over:
-		return false
-	var pressed := false
-	for slot: int in maxi(Coop.player_count, 1):
-		if Input.is_action_pressed(Coop.action(slot, skip_action_name)):
-			pressed = true
-	if not _skip_armed:
-		_skip_armed = not pressed
-		pressed = false
-	_skip_held = _skip_held + delta if pressed else 0.0
-	return _skip_held >= skip_hold_seconds

@@ -44,6 +44,7 @@ func stage(boss: Mythos, camera: MythosCinematicCamera, entrance: MythosEntrance
 	camera.set_stage(perch, boss_point, flight, entrance.glide_fraction)
 	camera.frame(ring_center, away, radius, entrance.impact_fraction, seconds)
 	entrance.begin(boss, ring_center, camera.side(), radius, seconds, perch)
+	camera.set_flyby_spot(entrance.path_point(camera.flyby_from + camera.flyby_lead))
 	return camera.hero_side()
 
 

@@ -14,6 +14,8 @@ extends RefCounted
 ## y de los jefes 4 < HUD 5 < tutorial 6 < mapa de Tab 8 < cinemática de jefe
 ## 9 < cartas 10 < modales 15 < fin de partida 20 < pausa 30 < fundido 100 <
 ## velo de reposo 110.
+## El golpe de imagen de las cinemáticas de jefe (fx/CinematicPunch.tscn) va en
+## la 7: sobre el mundo, bajo el cartel de la cinemática (9), que no se deforma.
 
 ## Viñeta de daño de Juice (juice.gd): sobre el mundo 3D y bajo el HUD.
 const JUICE_VIGNETTE := 4

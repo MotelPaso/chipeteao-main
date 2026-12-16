@@ -640,7 +640,7 @@ func _close() -> void:
 	if was_live or not RunState.run_active or BlockingUi.other_open(get_tree(), self):
 		return
 	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	GameConfig.capture_mouse()
 
 
 ## Un altar que se libera con su elección abierta o en cola la cobra ya, con la

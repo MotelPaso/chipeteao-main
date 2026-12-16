@@ -1,7 +1,7 @@
 class_name MythosSkipHold
 extends RefCounted
-## MANTENER PARA SALTAR una cinemática de Mythos (la usan MythosCinematic y
-## MythosJourney): cualquier raider mantiene su acción de saltar el tiempo
+## MANTENER PARA SALTAR una cinemática de jefe (la usan MythosCinematic,
+## MythosJourney y LobsterEntrance): cualquier raider mantiene su acción de saltar el tiempo
 ## pedido. Quien ya la venía manteniendo al empezar (cargando un altar,
 ## reanimando) primero tiene que soltarla: así nadie salta por accidente.
 

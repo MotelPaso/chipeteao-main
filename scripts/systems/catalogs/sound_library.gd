@@ -163,6 +163,21 @@ const ROWS: Dictionary[StringName, Dictionary] = {
 	&"return_portal": {
 		"stream": preload("res://assets/audio/sfx/return_portal.wav"), "volume_db": -5.0,
 	},
+	&"abduction_drip": {
+		"stream": preload("res://assets/audio/sfx/abduction_drip.wav"), "volume_db": -6.0,
+	},
+	&"abduction_dive": {
+		"stream": preload("res://assets/audio/sfx/abduction_dive.wav"), "volume_db": -3.0,
+	},
+	&"fire_rush": {
+		"stream": preload("res://assets/audio/sfx/fire_rush.wav"), "volume_db": -3.0,
+	},
+	&"boss_boom": {
+		"stream": preload("res://assets/audio/sfx/boss_boom.wav"), "volume_db": -1.0,
+	},
+	&"boss_title": {
+		"stream": preload("res://assets/audio/sfx/boss_title.wav"), "volume_db": -3.0,
+	},
 	&"boss_die": {
 		"stream": preload("res://assets/audio/sfx/boss_die.wav"), "volume_db": -2.0,
 	},

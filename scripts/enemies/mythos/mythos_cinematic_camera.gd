@@ -3,10 +3,12 @@ extends Camera3D
 ## La cámara de la cinemática de Mythos (nodo Camera de MythosCinematic.tscn).
 ## La cinemática le dice dónde aterriza el jefe, de qué lado está la party y
 ## el radio del anillo de fuego (frame) y después, en cada frame, cuánto
-## avanzó la calma y dónde va el fénix (shoot). Con eso arma cuatro planos:
+## avanzó la calma y dónde va el fénix (shoot). Con eso arma cinco planos:
 ##   COMETA  a ras de suelo, junto al anillo: lo ve bajar del cielo con un
 ##           teleobjetivo que se abre, hasta que le pasa por al lado
 ##   ANILLO  una grúa alta: el anillo de fuego entero alrededor de la party
+##   PASADA  desde el suelo, bajo su vuelta: a media vuelta el fénix le pasa
+##           por encima a la cámara
 ##   CIELO   a ras de suelo, mirando hacia arriba: el ascenso, la picada y
 ##           el golpe contra el suelo
 ##   HÉROE   a ras de suelo, girando despacio a su alrededor y acercándose,
@@ -18,12 +20,13 @@ extends Camera3D
 ## la cinemática se lo pide (shake).
 ## En una arena con PERCHA (set_stage: el ídolo del templo) el cometa se filma
 ## desde el CAMINO DE LLEGADA de la arena (la cámara vuela sobre la jungla
-## hasta la plaza), el cielo y el héroe miran la percha, y se suma un quinto
-## plano:
-##   PLANEO  a ras de suelo del lado del equipo: lo ve bajar de la percha y
-##           aterrizar donde pelea
+## hasta la plaza), el cielo y el héroe miran la percha, y se suma un plano:
+##   PLANEO  a ras de suelo del lado del equipo: lo ve bajar de la percha
+##           hacia la cámara y quedar donde pelea
+## En los últimos segundos puede volver a la cámara del raider (return_to):
+## la pelea empieza sin corte.
 
-enum Shot { COMET, RING, SKY, HERO, GLIDE }
+enum Shot { COMET, RING, SKY, HERO, GLIDE, FLYBY }
 
 ## Lugares que prueban, de a uno, los planos a ras de suelo buscando uno sin
 ## árboles delante: metros hacia un costado (x) y metros hacia atrás (y).
@@ -63,6 +66,18 @@ const OPEN_SPOT_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(8.0, 0.0),
 ## Campo de visión, en grados.
 @export var ring_fov: float = 62.0
 
+@export_group("Plano de la pasada")
+## Fracción de la calma (0-1) en que empieza: el fénix le pasa por encima a la cámara a media vuelta. Dura hasta que termina la vuelta.
+@export_range(0.0, 1.0) var flyby_from: float = 0.3438
+## Fracción de la calma (0-1) que el fénix tarda en llegar hasta donde lo espera la cámara.
+@export_range(0.0, 0.2) var flyby_lead: float = 0.009
+## Metros que la cámara se corre hacia adentro del anillo desde donde pasa el fénix.
+@export var flyby_inside: float = 14.0
+## Altura de la cámara, en metros sobre el suelo.
+@export var flyby_eye_height: float = 1.6
+## Campo de visión, en grados (abierto: le pasa cerca).
+@export var flyby_fov: float = 78.0
+
 @export_group("Plano del cielo")
 ## Segundos después del golpe contra el suelo en que corta al plano héroe (cuando la onda de fuego ya le pasó a esa cámara).
 @export var sky_after_impact: float = 0.63
@@ -79,15 +94,15 @@ const OPEN_SPOT_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(8.0, 0.0),
 ## Campo de visión con el fénix cerca del suelo, en grados.
 @export var sky_fov: float = 60.0
 ## Campo de visión con el fénix en lo alto, en grados (cerrado: se lo ve abrir las alas).
-@export var sky_fov_high: float = 32.0
+@export var sky_fov_high: float = 18.0
 ## Altura del fénix, en metros, a la que el plano queda cerrado del todo.
 @export var sky_zoom_height: float = 52.0
 
 @export_group("Plano héroe")
 ## Distancia al jefe al empezar el plano héroe, en metros.
-@export var hero_distance_start: float = 20.0
+@export var hero_distance_start: float = 16.0
 ## Distancia al jefe al terminar el plano héroe, en metros.
-@export var hero_distance_end: float = 14.0
+@export var hero_distance_end: float = 10.5
 ## Altura de la cámara en el plano héroe, en metros sobre el suelo (baja: lo mira desde abajo).
 @export var hero_height: float = 1.8
 ## Grados que la cámara gira alrededor del jefe durante el plano héroe.
@@ -99,7 +114,7 @@ const OPEN_SPOT_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(8.0, 0.0),
 ## Campo de visión al empezar el plano héroe, en grados.
 @export var camera_fov: float = 60.0
 ## Campo de visión al final del plano héroe, en grados (más cerrado = más imponente).
-@export var hero_fov: float = 50.0
+@export var hero_fov: float = 44.0
 
 @export_group("Vista despejada")
 ## Grados hacia cada lado que prueba, de a uno, buscando un lado sin árboles en medio.
@@ -129,10 +144,14 @@ const OPEN_SPOT_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(8.0, 0.0),
 @export var perch_sky_side: float = 7.0
 @export var perch_sky_height: float = 3.0
 ## Metros detrás de donde pelea (del lado del equipo) y sobre el suelo del plano del planeo.
-@export var glide_eye_back: float = 20.0
-@export var glide_eye_height: float = 2.6
-## Campo de visión del plano del planeo, en grados.
-@export var glide_fov: float = 62.0
+@export var glide_eye_back: float = 9.0
+@export var glide_eye_height: float = 1.5
+## Campo de visión del plano del planeo cuando el fénix ya llegó, en grados.
+@export var glide_fov: float = 66.0
+## Alto de cuadro, en metros, que el plano mantiene alrededor del fénix mientras viene: la apertura se va abriendo a medida que se acerca, así no se achica a lo lejos (menos = más grande).
+@export var glide_frame_metres: float = 11.0
+## Campo de visión más cerrado de ese plano, en grados (con el fénix lejos).
+@export var glide_fov_far: float = 9.0
 
 var _boss_point: Vector3 = Vector3.ZERO
 var _away: Vector3 = Vector3.BACK
@@ -160,6 +179,8 @@ var _body: Vector3 = Vector3.ZERO
 var _flight: Path3D = null
 ## Avance de la calma (0-1) en que empieza el planeo (más de 1: sin planeo).
 var _glide_from: float = 2.0
+## Dónde se para la cámara de la pasada (INF: sin pasada).
+var _flyby_eye: Vector3 = Vector3.INF
 
 
 ## Una arena con percha: el fénix golpea `perch`, pelea en `body`, la cámara
@@ -196,10 +217,36 @@ func frame(boss_point: Vector3, away: Vector3, ring_radius: float, impact_progre
 		# El plano del cielo se queda adentro del anillo de fuego, lejos de su muro.
 		_sky_from = _spot(_sky_eye(_away), [-_away], _radius - sky_wall_clearance)
 	_shot = -1
+	_flyby_eye = Vector3.INF
 	fov = camera_fov
 	_shake_left = 0.0
 	h_offset = 0.0
 	v_offset = 0.0
+
+
+## El fénix va a pasar por `spot` (un punto de su vuelta) en el plano de la
+## pasada: la cámara lo espera ahí abajo, corrida hacia adentro del anillo. Se
+## llama después de frame().
+func set_flyby_spot(spot: Vector3) -> void:
+	var inward := _boss_point - spot
+	inward.y = 0.0
+	var eye := spot + inward.normalized() * flyby_inside if inward.length_squared() > 0.01 \
+			else spot
+	var terrain := Terrain.find(get_tree())
+	var floor_y := terrain.height_at(eye.x, eye.z) if terrain != null else _boss_point.y
+	_flyby_eye = Vector3(eye.x, floor_y + flyby_eye_height, eye.z)
+
+
+## Lleva la cámara hacia `target` (la del raider): con `weight` en 0 queda
+## donde la puso el plano y en 1, igual que ella. Se llama después de shoot().
+func return_to(target: Camera3D, weight: float) -> void:
+	if target == null or weight <= 0.0:
+		return
+	var eased := smoothstep(0.0, 1.0, clampf(weight, 0.0, 1.0))
+	global_transform = global_transform.interpolate_with(target.global_transform, eased)
+	fov = lerpf(fov, target.fov, eased)
+	h_offset *= 1.0 - eased
+	v_offset *= 1.0 - eased
 
 
 ## El lado desde el que filma (a ras de suelo, desde el jefe): el más despejado.
@@ -243,10 +290,13 @@ func shoot(progress: float, bird: Vector3, body_height: float, delta: float) -> 
 			from = _shoot_sky(bird)
 		Shot.GLIDE:
 			from = _shoot_glide(bird)
+		Shot.FLYBY:
+			from = _shoot_flyby(bird)
 		_:
 			from = _shoot_hero(progress, body_height)
 	# Los planos que siguen al fénix lo alcanzan de a poco; un corte, de golpe.
-	var follows := shot == Shot.COMET or shot == Shot.SKY or shot == Shot.GLIDE
+	var follows := shot == Shot.COMET or shot == Shot.SKY or shot == Shot.GLIDE \
+			or shot == Shot.FLYBY
 	if cut or not follows or delta <= 0.0:
 		_look = _aim
 	else:
@@ -270,7 +320,7 @@ func _shot_at(progress: float) -> Shot:
 	if progress < comet_shot_until:
 		return Shot.COMET
 	if progress < ring_shot_until:
-		return Shot.RING
+		return Shot.FLYBY if progress >= flyby_from and _flyby_eye.is_finite() else Shot.RING
 	if progress < _sky_shot_until:
 		return Shot.SKY
 	return Shot.HERO
@@ -324,11 +374,21 @@ func _shoot_flight(progress: float, bird: Vector3) -> Vector3:
 	return eye
 
 
+## Desde el suelo, bajo su vuelta: lo ve venir, pasarle por encima y alejarse.
+func _shoot_flyby(bird: Vector3) -> Vector3:
+	fov = flyby_fov
+	_aim = bird
+	return _flyby_eye
+
+
 ## Del lado del equipo, a ras de suelo: lo ve bajar de la percha y aterrizar.
 func _shoot_glide(bird: Vector3) -> Vector3:
-	fov = glide_fov
+	var eye := _body + _away * glide_eye_back + Vector3.UP * glide_eye_height
+	var reach := maxf(eye.distance_to(bird), 0.1)
+	fov = clampf(rad_to_deg(2.0 * atan(glide_frame_metres * 0.5 / reach)), glide_fov_far,
+			glide_fov)
 	_aim = bird
-	return _body + _away * glide_eye_back + Vector3.UP * glide_eye_height
+	return eye
 
 
 ## A ras de suelo, girando despacio y acercándose.

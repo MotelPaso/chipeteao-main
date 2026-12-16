@@ -51,6 +51,8 @@ const ACT_NAMES: Array[String] = ["arrival", "rebirth"]
 @export var calm_seconds: float = 15.24
 ## Segundos de calma al principio de la canción de la segunda fase: lo que dura el renacer.
 @export var rebirth_seconds: float = 9.7
+## Segundos finales de la llegada en que la cámara vuelve sola a la del raider, para que la pelea empiece sin corte (0 = corta con el destello; en co-op siempre corta).
+@export var return_seconds: float = 0.35
 
 @export_group("Saltar")
 ## Acción que cada raider mantiene para saltar una cinemática.
@@ -65,6 +67,12 @@ const ACT_NAMES: Array[String] = ["arrival", "rebirth"]
 @export var subtitle_text: String = "El fénix de las brasas"
 ## Texto bajo su nombre nuevo en el renacer.
 @export var reborn_subtitle_text: String = "Renacido de sus cenizas"
+## Sonido del nombre al caer (fila de Sfx.SOUND_LIBRARY; vacío = ninguno).
+@export var title_sfx: StringName = &"boss_title"
+## Temblor de cámara cuando el nombre cae, en metros de pantalla.
+@export var title_shake: float = 0.25
+## Fuerza con que el nombre sacude la imagen al caer (0-1).
+@export_range(0.0, 1.0) var title_hit: float = 0.4
 
 var _boss: Mythos = null
 var _transformation: HellTransformation = null
@@ -80,6 +88,8 @@ var _taken_over: bool = false
 var _skip: MythosSkipHold = MythosSkipHold.new()
 ## Dónde pasa la llegada: donde aparece, o la percha de la arena del viaje.
 var _arrival_stage: MythosArrivalStage = MythosArrivalStage.new()
+## True si la cámara ya volvió sola a la del raider.
+var _returned: bool = false
 
 @onready var _camera: MythosCinematicCamera = $Camera
 @onready var _entrance: MythosEntrance = $Entrance
@@ -88,6 +98,7 @@ var _arrival_stage: MythosArrivalStage = MythosArrivalStage.new()
 @onready var _music: BossSong = $Music
 @onready var _music_reborn: BossSong = $MusicReborn
 @onready var _overlay: MythosCinematicOverlay = $Overlay
+@onready var _punch: CinematicPunch = $Punch
 
 
 func _ready() -> void:
@@ -96,6 +107,9 @@ func _ready() -> void:
 	_rebirth_camera.add_to_group(CAMERA_GROUP)
 	_entrance.shake_requested.connect(_camera.shake)
 	_entrance.flash_requested.connect(_overlay.flash)
+	_entrance.hit_requested.connect(_on_hit_requested)
+	_entrance.rush_requested.connect(_punch.set_rush)
+	_overlay.title_landed.connect(_on_title_landed)
 	_rebirth.shake_requested.connect(_rebirth_camera.shake)
 	_rebirth.flash_requested.connect(_overlay.flash)
 	# En co-op salta J1: el ícono es el de su mando (o su teclado).
@@ -117,6 +131,7 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	_advance_act(calm_progress(), delta)
+	_punch.tick(delta)
 	_overlay.show_progress(_elapsed, _title_fraction() * _act_seconds,
 			_skip.fraction(skip_hold_seconds))
 	_song.follow(_elapsed, delta)
@@ -214,6 +229,12 @@ func has_arrival_song() -> bool:
 	return _music.has_song()
 
 
+## Alto de cada franja negra del cartel, como fracción del alto de la
+## pantalla (el viaje pone las suyas iguales desde el bosque).
+func bar_height_ratio() -> float:
+	return _overlay.bar_height_ratio
+
+
 ## Los segundos de la llegada en que caen sus golpes: el anillo, el ascenso,
 ## la cima, el golpe contra el suelo, la salida de la columna y el grito.
 func beat_times() -> PackedFloat32Array:
@@ -252,6 +273,7 @@ func _begin_act(act: Act, seconds: float, song: BossSong) -> void:
 	_elapsed = 0.0
 	_skip.reset()
 	_active = true
+	_returned = false
 	# El encuadre mide la escenografía: tiene que pasar antes de congelarla.
 	_stage_act()
 	_take_over()
@@ -292,6 +314,7 @@ func _advance_act(progress: float, delta: float) -> void:
 	if _act == Act.ARRIVAL:
 		_entrance.advance(progress)
 		_camera.shoot(progress, _entrance.bird_point(), _boss.rig.body_height(), delta)
+		_return_camera()
 	else:
 		_rebirth.advance(progress)
 		_rebirth_camera.shoot(progress, _boss.rig.body_height(), delta)
@@ -304,6 +327,33 @@ func _advance_act(progress: float, delta: float) -> void:
 
 func _act_camera() -> Camera3D:
 	return _camera if _act == Act.ARRIVAL else _rebirth_camera
+
+
+## En los últimos return_seconds de la llegada la cámara vuelve sola a la del
+## raider: la pelea empieza sin corte. En co-op no: ahí la pantalla vuelve a
+## dividirse.
+func _return_camera() -> void:
+	var left := _act_seconds - _elapsed
+	if return_seconds <= 0.0 or left >= return_seconds or Coop.is_coop():
+		return
+	_camera.return_to(BossScreen.camera_before(self), 1.0 - left / return_seconds)
+	_returned = true
+
+
+## La entrada pide un golpe en la imagen, centrado en el fénix.
+func _on_hit_requested(strength: float, wave: float) -> void:
+	var at := CinematicPunch.screen_point(_act_camera(), _entrance.bird_point())
+	_punch.hit(strength, at)
+	_punch.shockwave(wave, at)
+
+
+## El nombre terminó de caer: su golpe.
+func _on_title_landed() -> void:
+	if not _active:
+		return
+	_act_camera().call(&"shake", title_shake, 0.35)
+	_punch.hit(title_hit)
+	Sfx.play(title_sfx)
 
 
 ## Fracción del acto (0-1) en que aparece el nombre: con el grito.
@@ -339,7 +389,7 @@ func _finish(skipped: bool) -> void:
 	# Desde aquí la canción ya no sigue a la cinemática: no se corta con las
 	# pausas del juego (subidas de nivel, vendedor, menú de pausa).
 	_song.set_pausable(false)
-	_overlay.flash_end()
+	_overlay.flash_end(_returned and not skipped)
 	print(("Boss cinematic: ended after=%.2fs skipped=%s song_target=%.2f song_actual=%s"
 			+ " resyncs=%d act=%s") % [_elapsed, skipped, song_target, _song.position_text(),
 			_song.resyncs(), ACT_NAMES[_act]])
@@ -382,6 +432,7 @@ func _release() -> void:
 	# cinemática de jefe que suelta la pantalla (BossScreen).
 	BossScreen.release(self, _act_camera())
 	_overlay.close()
+	_punch.clear()
 	if _transformation != null and is_instance_valid(_transformation):
 		_transformation.set_focus(Vector3.INF)
 

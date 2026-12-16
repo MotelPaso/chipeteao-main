@@ -8,8 +8,10 @@ extends SceneTree
 ## (las de sus ataques de patrones, en SfxMythosPatterns; las de las plumas
 ## solares y el Rito del sol, en SfxMythosRite), las del viaje a la arena de
 ## la langosta en SfxAbduction y las de su pelea (burbujas, remolino,
-## géiseres, minas y caparazón) en SfxLobsterFight (todos en
-## scripts/tools/generate_sfx/); las demás recetas están aquí.
+## géiseres, minas y caparazón) en SfxLobsterFight, y las de las cinemáticas
+## de jefe (el vórtice, el túnel de fuego, el gran golpe y el cartel) en
+## SfxCinematic (todos en scripts/tools/generate_sfx/); las demás recetas
+## están aquí.
 ## Córrelo desde la raíz del proyecto cada vez que cambies una receta:
 ##
 ##     godot --headless --path . -s res://scripts/tools/generate_sfx.gd
@@ -33,6 +35,8 @@ const Wave := SfxDsp.Wave
 const RiteRecipes := preload("res://scripts/tools/generate_sfx/sfx_mythos_rite.gd")
 ## Recetas de la pelea con la Langosta Azul (mismo motivo: se cargan por ruta).
 const LobsterFightRecipes := preload("res://scripts/tools/generate_sfx/sfx_lobster_fight.gd")
+## Recetas de las cinemáticas de jefe (mismo motivo: se cargan por ruta).
+const CinematicRecipes := preload("res://scripts/tools/generate_sfx/sfx_cinematic.gd")
 
 var _failed := false
 
@@ -75,6 +79,11 @@ func _init() -> void:
 	_save_wav(SFX_DIR, "abduction_flood", SfxAbduction.flood())
 	_save_wav(SFX_DIR, "seabed_landing", SfxAbduction.seabed_landing())
 	_save_wav(SFX_DIR, "return_portal", SfxAbduction.return_portal())
+	_save_wav(SFX_DIR, "abduction_drip", CinematicRecipes.drip())
+	_save_wav(SFX_DIR, "abduction_dive", CinematicRecipes.dive())
+	_save_wav(SFX_DIR, "fire_rush", CinematicRecipes.fire_rush())
+	_save_wav(SFX_DIR, "boss_boom", CinematicRecipes.boom())
+	_save_wav(SFX_DIR, "boss_title", CinematicRecipes.title_stamp())
 	_save_wav(SFX_DIR, "lobster_sonic", LobsterFightRecipes.sonic_snap())
 	_save_wav(SFX_DIR, "lobster_sonic_big", LobsterFightRecipes.sonic_snap_big())
 	_save_wav(SFX_DIR, "lobster_vortex", LobsterFightRecipes.vortex())

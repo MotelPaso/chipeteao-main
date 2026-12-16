@@ -3,13 +3,16 @@ shader_type canvas_item;
 // El AGUA que inunda la pantalla en el rapto de la Langosta Azul (nodo Flood
 // del Overlay de LobsterEntrance.tscn): sube desde abajo con el borde
 // ondulado y espuma, con burbujas que suben y franjas de luz. Con level en 1
-// tapa la pantalla entera; con dissolve se va en burbujas y deja ver el
-// fondo del mar.
+// tapa la pantalla entera; con vortex se vuelve el VÓRTICE por el que cae el
+// equipo (brazos de espuma que se enroscan hacia un centro oscuro), y con eye
+// ese centro se abre y deja ver el fondo del mar.
 
 // Cuánto subió el agua: 0 = nada, 1 = tapa toda la pantalla.
 uniform float level : hint_range(0.0, 1.0) = 0.0;
-// Cuánto se fue ya en burbujas: 0 = agua entera, 1 = no queda nada.
-uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+// Cuánto gira ya como un vórtice: 0 = agua quieta, 1 = vórtice entero.
+uniform float vortex : hint_range(0.0, 1.0) = 0.0;
+// Cuánto se abrió el centro del vórtice: 0 = cerrado, 1 = no queda agua.
+uniform float eye : hint_range(0.0, 1.0) = 0.0;
 
 group_uniforms Color;
 // Agua del fondo, agua junto a la superficie y espuma.
@@ -26,6 +29,18 @@ uniform float foam_width : hint_range(0.0, 0.2) = 0.03;
 // Burbujas por ancho de pantalla y rapidez con que suben (pantallas por segundo).
 uniform float bubble_scale = 22.0;
 uniform float bubble_speed = 0.45;
+
+group_uniforms Vortice;
+// Color del centro del vórtice, hacia donde se cae.
+uniform vec3 abyss_color : source_color = vec3(0.0, 0.02, 0.09);
+// Brazos de espuma, cuánto se enroscan hacia el centro y rapidez con que giran (radianes por segundo).
+uniform float vortex_arms = 5.0;
+uniform float vortex_twist = 2.6;
+uniform float vortex_spin = 2.4;
+// Rapidez con que la espuma se va hacia afuera: la sensación de caer hacia el centro.
+uniform float vortex_pull = 2.6;
+// Radio del centro abierto del todo, en altos de pantalla (más que la diagonal: no queda agua).
+uniform float eye_reach = 1.3;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -75,8 +90,35 @@ void fragment() {
 	water = mix(water, foam_color, bubble * 0.7);
 	float foam = (1.0 - smoothstep(0.0, foam_width, line - up)) * under;
 	water = mix(water, foam_color, foam * 0.85);
-	// Se va en burbujas: el agua se aclara entera y cada burbuja aguanta un poco más.
-	float grain = noise2(vec2(UV.x * aspect, up - TIME * bubble_speed) * 46.0);
-	float gone = smoothstep(0.0, 1.0, dissolve * 1.5 - grain * 0.3 - bubble * 0.25);
-	COLOR = vec4(water, under * (1.0 - gone));
+	float alpha = under;
+	if (vortex > 0.0 || eye > 0.0) {
+		// Alrededor del centro de la pantalla, en altos de pantalla.
+		vec2 around = (UV - vec2(0.5)) * vec2(aspect, 1.0);
+		float far = length(around);
+		float angle = atan(around.y, around.x);
+		if (vortex > 0.0) {
+			// Pasos iguales de `inward` son pasos iguales de profundidad: un túnel.
+			float inward = log(far + 0.05);
+			float twist = angle + inward * vortex_twist - TIME * vortex_spin;
+			float flow = inward * 2.2 + TIME * vortex_pull;
+			float arm = sin(twist * vortex_arms + sin(flow * 1.7) * 0.8);
+			float fine = sin(twist * 13.0 + flow * 5.0);
+			float froth = smoothstep(0.55, 0.95, arm) * 0.8 + smoothstep(0.8, 1.0, fine) * 0.35;
+			vec3 tunnel = mix(deep_color, shallow_color, smoothstep(0.1, 0.8, far));
+			tunnel = mix(abyss_color, tunnel, smoothstep(0.02, 0.42, far));
+			// Burbujas que giran con el agua (14 celdas por vuelta: calzan en la costura).
+			vec2 polar = vec2(mod(twist / TAU * 14.0, 14.0), flow * 2.0);
+			froth = max(froth, bubbles(polar) * 0.7);
+			tunnel = mix(tunnel, foam_color, froth * smoothstep(0.05, 0.3, far));
+			water = mix(water, tunnel, vortex);
+		}
+		if (eye > 0.0) {
+			// El centro se abre con el borde deshilachado y espuma en el filo.
+			float ragged = (noise2(vec2(cos(angle), sin(angle)) * 3.0 + TIME * 1.5) - 0.5) * 0.12;
+			float hole = eye * eye_reach + ragged * eye;
+			water = mix(water, foam_color, (1.0 - smoothstep(0.0, 0.07, abs(far - hole))) * 0.9);
+			alpha *= smoothstep(hole - 0.012, hole + 0.012, far);
+		}
+	}
+	COLOR = vec4(water, alpha);
 }

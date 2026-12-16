@@ -30,6 +30,16 @@ static func take(holder: Node, camera: Camera3D) -> void:
 	camera.make_current()
 
 
+## La cámara que había en pantalla antes de que `holder` la tomara (null si no
+## la tiene o ya no existe): a ella vuelve una cinemática que termina sin corte.
+static func camera_before(holder: Node) -> Camera3D:
+	var index := _holders.find(holder)
+	if index < 0 or not is_instance_valid(_previous[index]):
+		return null
+	var camera := _previous[index] as Camera3D
+	return camera if camera != null and camera.is_inside_tree() else null
+
+
 ## `holder` suelta la pantalla; `camera` es la suya. Se puede llamar siempre.
 static func release(holder: Node, camera: Camera3D) -> void:
 	var index := _holders.find(holder)

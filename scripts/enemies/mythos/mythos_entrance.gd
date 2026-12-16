@@ -5,7 +5,8 @@ extends Node3D
 ## avanzó la calma (advance) y este nodo mueve el modelo (MythosRig.fly_at)
 ## y dispara cada momento a su tiempo:
 ##   COMETA   cae del cielo en picada y queda rasante, con su estela
-##   ANILLO   da una vuelta alrededor de la party y deja un anillo de fuego
+##   ANILLO   da una vuelta alrededor de la party y deja un anillo de fuego;
+##            a media vuelta pasa rasante sobre la cámara
 ##   ASCENSO  sube en espiral y abre las alas en lo alto, con un fogonazo
 ##   PICADA   cae a plomo y golpea el suelo: ondas de fuego y escombros
 ##   COLUMNA  una columna de fuego lo tapa; sale de ella abriendo las alas
@@ -20,24 +21,24 @@ extends Node3D
 ## Si la arena tiene una PERCHA (el ídolo del templo), el anillo gira
 ## alrededor del centro de la arena, golpea la percha, se queda arriba hasta el
 ## grito y al final PLANEA hasta donde pelea (MythosEntrancePerch). Los efectos
-## del golpe los arma MythosEntranceFx.
+## del golpe los arma MythosEntranceFx y la lista de momentos la lleva
+## MythosEntranceBeats. En cada momento fuerte pide además un golpe en la
+## imagen entera (hit_requested) y líneas de velocidad (rush_requested): cómo
+## se ven lo decide el nodo Punch de la cinemática.
 
 ## Pide un temblor de cámara: `strength` en metros de pantalla, durante `seconds`.
 signal shake_requested(strength: float, seconds: float)
 ## Pide un destello a pantalla completa de opacidad `alpha` (0-1).
 signal flash_requested(alpha: float)
+## Pide un golpe en la imagen entera de fuerza `strength` (0-1) y una onda de
+## choque de fuerza `wave` (0-1) desde donde va el fénix.
+signal hit_requested(strength: float, wave: float)
+## Pide líneas de velocidad sostenidas (0-1): el fénix va rápido.
+signal rush_requested(amount: float)
 
 ## Los braseros de la arena (grupo TempleBrazier.GROUP) se encienden cuando
 ## la onda del golpe los alcanza. Una arena sin braseros no tiene ninguno.
 const BRAZIER_GROUP: StringName = TempleBrazier.GROUP
-
-
-## Un momento de la entrada: en qué fracción de la calma pasa y qué hace.
-class Beat:
-	extends RefCounted
-	var at: float = 0.0
-	var run: Callable = Callable()
-
 
 @export_group("Cometa")
 ## Fracción de la calma (0-1) en que termina de bajar y entra al anillo.
@@ -74,6 +75,12 @@ class Beat:
 @export var bank_max_degrees: float = 60.0
 ## Graznido al empezar la vuelta (fila de Sfx.SOUND_LIBRARY).
 @export var ring_sfx: StringName = &"phoenix_caw"
+## Fracción de la calma (0-1) en que pasa rasante junto a la cámara, a media vuelta.
+@export_range(0.0, 1.0) var flyby_fraction: float = 0.3438
+## Sonido de esa pasada (fila de Sfx.SOUND_LIBRARY).
+@export var flyby_sfx: StringName = &"strafe_pass"
+## Temblor de cámara de esa pasada, en metros de pantalla.
+@export var flyby_shake: float = 0.35
 
 @export_group("Ascenso y picada")
 ## Fracción de la calma (0-1) en que llega a lo alto y abre las alas.
@@ -120,6 +127,8 @@ class Beat:
 @export var impact_shake_seconds: float = 1.2
 ## Sonido del golpe (fila de Sfx.SOUND_LIBRARY).
 @export var impact_sfx: StringName = &"fireball_blast"
+## Golpe grave que suena debajo (fila de Sfx.SOUND_LIBRARY).
+@export var impact_boom_sfx: StringName = &"boss_boom"
 ## Escena de las ondas de fuego que salen del golpe (FireWave). Vacío = sin ondas.
 @export var wave_scene: PackedScene = preload("res://scenes/fx/FireWave.tscn")
 ## Ondas que salen, una tras otra (la cámara corta al plano héroe cuando la última ya le pasó).
@@ -157,15 +166,35 @@ class Beat:
 
 @export_group("Grito")
 ## Fracción de la calma (0-1) en que grita de frente a la cámara.
-@export_range(0.0, 1.0) var roar_fraction: float = 0.892
+@export_range(0.0, 1.0) var roar_fraction: float = 0.8755
 ## Su grito (fila de Sfx.SOUND_LIBRARY).
 @export var roar_sfx: StringName = &"phoenix_screech"
 ## Temblor de cámara del grito, en metros de pantalla.
 @export var roar_shake: float = 0.3
 
+@export_group("Golpes en la imagen")
+## Líneas de velocidad (0-1) mientras baja como cometa.
+@export_range(0.0, 1.0) var comet_rush: float = 0.3
+## Líneas de velocidad (0-1) mientras da la vuelta del anillo.
+@export_range(0.0, 1.0) var ring_rush: float = 0.5
+## Líneas de velocidad (0-1) mientras cae en picada.
+@export_range(0.0, 1.0) var plunge_rush: float = 0.9
+## Fuerza (0-1) con que sacude la imagen al entrar al anillo.
+@export_range(0.0, 1.0) var ring_hit: float = 0.35
+## Fuerza (0-1) con que sacude la imagen la pasada rasante.
+@export_range(0.0, 1.0) var flyby_hit: float = 0.55
+## Fuerza (0-1) con que sacude la imagen el fogonazo de lo alto.
+@export_range(0.0, 1.0) var apex_hit: float = 0.6
+## Fuerza (0-1) con que sacude la imagen el golpe contra el suelo: la más fuerte.
+@export_range(0.0, 1.0) var impact_hit: float = 1.0
+## Fuerza (0-1) con que sacude la imagen al abrir las alas.
+@export_range(0.0, 1.0) var reveal_hit: float = 0.8
+## Fuerza (0-1) de la onda de choque del grito.
+@export_range(0.0, 1.0) var roar_wave: float = 0.9
+
 @export_group("Percha")
 ## Fracción de la calma (0-1) en que deja la percha y planea hasta donde pelea (solo con percha).
-@export_range(0.0, 1.0) var glide_fraction: float = 0.915
+@export_range(0.0, 1.0) var glide_fraction: float = 0.9285
 ## Metros que sube el arco del planeo sobre la recta de la percha a la pelea.
 @export var glide_arc: float = 7.0
 ## Curva de la bajada del cometa con percha: más baja que la de siempre, para que pase alto sobre la jungla y caiga en picada al anillo.
@@ -180,8 +209,7 @@ var _live: bool = false
 ## True desde que golpea el suelo: ahí deja el recorrido y vuelve a sus poses.
 var _grounded: bool = false
 var _bird: Vector3 = Vector3.ZERO
-var _beats: Array[Beat] = []
-var _next_beat: int = 0
+var _beats: MythosEntranceBeats = MythosEntranceBeats.new()
 var _veil: MythosHordeVeil = MythosHordeVeil.new()
 var _perch: MythosEntrancePerch = MythosEntrancePerch.new()
 
@@ -227,9 +255,7 @@ func begin(boss: Mythos, center: Vector3, toward: Vector3, radius: float,
 func advance(progress: float) -> void:
 	if not _live:
 		return
-	while _next_beat < _beats.size() and progress >= _beats[_next_beat].at:
-		_next_beat += 1
-		_beats[_next_beat - 1].run.call()
+	_beats.run_until(progress)
 	if _grounded:
 		var since := (progress - impact_fraction) * _seconds
 		_bird = _perch.advance(progress, _boss.rig.body_height()) if _perch.is_active() \
@@ -244,6 +270,12 @@ func advance(progress: float) -> void:
 	_trail.global_position = at.point - _forward(at) * trail_back
 	var lap := maxf(ring_until - comet_until, 0.001) / maxf(ring_laps, 0.01)
 	_ring.draw((progress - comet_until) / lap, lap * _seconds)
+
+
+## Dónde va a estar el fénix, en el mundo, con la calma en `progress` (0-1),
+## mientras vuela (la cámara de la pasada se para ahí). Vale desde begin().
+func path_point(progress: float) -> Vector3:
+	return _path.point_at(progress)
 
 
 ## Dónde está el fénix ahora, en el mundo (lo que sigue la cámara).
@@ -271,32 +303,26 @@ func stop() -> void:
 ## Arma la lista de momentos, en orden.
 func _plan_beats() -> void:
 	_beats.clear()
-	_add_beat(0.0, _on_omen)
-	_add_beat(level_fraction, _on_level)
-	_add_beat(comet_until, _on_ring_entered)
-	_add_beat(ring_until, _on_climb)
-	_add_beat(apex_fraction, _on_apex)
-	_add_beat(plunge_fraction, _on_plunge)
-	_add_beat(impact_fraction, _on_impact)
+	_beats.add(0.0, _on_omen)
+	_beats.add(level_fraction, _on_level)
+	_beats.add(comet_until, _on_ring_entered)
+	_beats.add(flyby_fraction, _on_flyby)
+	_beats.add(ring_until, _on_climb)
+	_beats.add(apex_fraction, _on_apex)
+	_beats.add(plunge_fraction, _on_plunge)
+	_beats.add(impact_fraction, _on_impact)
 	for index: int in range(1, waves):
-		_add_beat(impact_fraction + wave_interval * float(index) / _seconds, _send_wave)
-	_add_beat(rear_fraction, _on_rear)
-	_add_beat(rise_fraction, _on_rise)
-	_add_beat(reveal_fraction, _on_reveal)
-	_add_beat(roar_fraction, _on_roar)
-	_beats.sort_custom(func(a: Beat, b: Beat) -> bool: return a.at < b.at)
-	_next_beat = 0
-
-
-func _add_beat(at: float, run: Callable) -> void:
-	var beat := Beat.new()
-	beat.at = at
-	beat.run = run
-	_beats.append(beat)
+		_beats.add(impact_fraction + wave_interval * float(index) / _seconds, _send_wave)
+	_beats.add(rear_fraction, _on_rear)
+	_beats.add(rise_fraction, _on_rise)
+	_beats.add(reveal_fraction, _on_reveal)
+	_beats.add(roar_fraction, _on_roar)
+	_beats.arrange()
 
 
 func _on_omen() -> void:
 	Sfx.play(omen_sfx)
+	rush_requested.emit(comet_rush)
 
 
 ## Sale de la picada: abre las alas y sigue rasante.
@@ -307,11 +333,21 @@ func _on_level() -> void:
 
 func _on_ring_entered() -> void:
 	Sfx.play(ring_sfx)
+	rush_requested.emit(ring_rush)
+	hit_requested.emit(ring_hit, 0.0)
+
+
+## Pasa rasante junto a la cámara, a media vuelta.
+func _on_flyby() -> void:
+	Sfx.play(flyby_sfx)
+	shake_requested.emit(flyby_shake, 0.6)
+	hit_requested.emit(flyby_hit, 0.0)
 
 
 func _on_climb() -> void:
 	_boss.rig.gesture(&"flap")
 	Sfx.play(climb_sfx)
+	rush_requested.emit(0.0)
 
 
 ## En lo alto: alas abiertas y un fogonazo, como un segundo sol.
@@ -322,11 +358,13 @@ func _on_apex() -> void:
 	rig.burst()
 	Sfx.play(apex_sfx)
 	shake_requested.emit(apex_shake, apex_flash_seconds)
+	hit_requested.emit(apex_hit, apex_hit)
 
 
 func _on_plunge() -> void:
 	_boss.rig.set_pose(MythosRig.Pose.DIVE)
 	Sfx.play(plunge_sfx)
+	rush_requested.emit(plunge_rush)
 
 
 ## Golpea el suelo: deja el recorrido, y salen el fogonazo, los escombros, la
@@ -349,6 +387,9 @@ func _on_impact() -> void:
 			(reveal_fraction - impact_fraction) * _seconds - pillar_form_seconds)
 	MythosEntranceFx.light_braziers(get_tree(), _center, wave_start_radius, wave_speed)
 	Sfx.play(impact_sfx)
+	Sfx.play(impact_boom_sfx)
+	rush_requested.emit(0.0)
+	hit_requested.emit(impact_hit, impact_hit)
 	shake_requested.emit(impact_shake, impact_shake_seconds)
 	flash_requested.emit(impact_flash_alpha)
 
@@ -370,12 +411,14 @@ func _on_reveal() -> void:
 	rig.pop_nova(reveal_flash_radius, reveal_flash_seconds)
 	Sfx.play(reveal_sfx)
 	shake_requested.emit(reveal_shake, reveal_flash_seconds)
+	hit_requested.emit(reveal_hit, 0.0)
 
 
 func _on_roar() -> void:
 	_boss.rig.gesture(&"roar")
 	Sfx.play(roar_sfx)
 	shake_requested.emit(roar_shake, 1.0)
+	hit_requested.emit(0.0, roar_wave)
 
 
 # --- efectos ----------------------------------------------------------------------
